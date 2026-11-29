@@ -32,16 +32,22 @@ baseline and every head run of one pass take the same path.
 `scripts/deslop-install.sh` installs the native binary and its indexers from
 `config/deslop-please.pins`.
 
-The container path runs `scripts/deslop-run.sh <tree> [deslop-please
-arguments]` from the deployed harness copy, as `scripts/ab-probe.sh` runs:
-`/opt/my-harness-wrapper` in a cloud session, or the directory
-`env.HARNESS_DIR` names in a local one. It runs the pinned tool in a Linux
-container on a copy of `<tree>`, which it mounts read-only. `--allow <path>`
-and `--update-allow <path>` work as with the native binary. It passes the
-tool's exit code through; a runner failure exits 2 with one line naming it. It
-builds the image `deslop-please:<pinned commit>` at first use and keeps it. No
-host variable or credential enters the container, and the container has
-Docker's default bridge network.
+The container path runs `scripts/deslop-run.sh <tree> [--env-from <commit>]
+[deslop-please arguments]` from the deployed harness copy, as
+`scripts/ab-probe.sh` runs: `/opt/my-harness-wrapper` in a cloud session, or
+the directory `env.HARNESS_DIR` names in a local one. `<tree>` is a git work
+tree. The runner mounts no tree: it streams `<tree>`'s tracked files into a
+Linux container and runs the pinned tool on them. Only tracked files enter the
+container; no untracked file, an untracked `.env` among them, reaches it.
+`--env-from <commit>` builds a `.env` beside each tracked `.env.example` with
+no tracked `.env` beside it, from that example at `<commit>` where `<commit>`
+holds a regular file at that path. Before the tool runs, the runner prints a configuration block on stderr naming each `.env` it
+built, with its names and values. `--allow <path>` and `--update-allow <path>`
+work as with the native binary. It passes the tool's exit code through; a
+runner failure exits 2 with one line naming it. It builds the image
+`deslop-please:<pinned commit>` at first use and keeps it. No host variable or
+credential enters the container, and the container has Docker's default bridge
+network.
 
 ## Baseline
 
@@ -65,10 +71,13 @@ Then the baseline run, on the native path:
 or on the container path, `$harness` being the deployed harness copy:
 
 ```bash
-"$harness/scripts/deslop-run.sh" "$scratch/base" --update-allow "$scratch/allow"
+"$harness/scripts/deslop-run.sh" "$scratch/base" --env-from "$base" --update-allow "$scratch/allow"
 ```
 
-Each run uses only its pass's path.
+Each run uses only its pass's path. On the container path the `.env.example`
+files are read from the merge base once, through `--env-from "$base"`, and the
+baseline and the head run of the pass get the same built `.env` files. The baseline
+stays a git clone, since the runner refuses a tree that is not a git work tree.
 
 `--update-allow` writes every finding of the baseline into the allowlist, and
 cannot be combined with `--json`. No JSON field counts baseline findings. The
@@ -88,8 +97,11 @@ deslop-please --allow "$scratch/allow" --json
 On the container path:
 
 ```bash
-"$harness/scripts/deslop-run.sh" "$(git rev-parse --show-toplevel)" --allow "$scratch/allow" --json
+"$harness/scripts/deslop-run.sh" "$(git rev-parse --show-toplevel)" --env-from "$base" --allow "$scratch/allow" --json
 ```
+
+On the container path a file the change adds reaches the container once it is
+tracked, staged or committed.
 
 | Exit | Meaning |
 | --- | --- |
@@ -183,6 +195,8 @@ declined with no third run, and the report marks the branch as made at the cap.
 The pass ends with one report line stating:
 
 - the path the pass took: the native binary or the container;
+- on the container path, each run's configuration block, quoted: each `.env`
+  built, with its names and values;
 - each run, with its exit code and the time it ran;
 - each new finding, with its fixing commit or its decline reason;
 - the count of baseline findings;
@@ -203,3 +217,4 @@ npm's `.cmd` shims and exits 2 with "scip-typescript is not installed" or
 on native Windows was not checked. A pass on native Windows takes the
 container path, whether or not `deslop-please` is on `PATH`; where the runner
 fails there, as where `docker info` fails, the pass is skipped under "Exit 2".
+Only the tree's tracked files enter the container there.

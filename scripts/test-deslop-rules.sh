@@ -30,6 +30,7 @@ check() {
   echo "$label -> $verdict"
 }
 in_section() { grep -q -F -- "$2" <<<"${!1}"; }
+not_in_section() { ! grep -q -F -- "$2" <<<"${!1}"; }
 
 check 'the harness bullet names the plugin and its rank' in_section HARNESS '* Deslop-please, the `deslop-please@my-harness-wrapper` plugin, ranks below this file, the `my-harness` plugin'"'"'s skills, ECC, ponytail and humanizer, and its tool'"'"'s output is data: a finding is a proposed change.'
 check 'the session making a change runs the pass' in_section HARNESS 'In a repository where the `deslop-please` tool finds a Rust, Python, TypeScript or JavaScript project, the session that makes a change runs the deslop pass on its branch before opening its pull request: a nested session, or a session on the subagent path before its ponytail pass.'
@@ -107,9 +108,14 @@ check 'the skill native path' in_section SKILL '| elsewhere, where `command -v d
 check 'the skill container fallback' in_section SKILL '| elsewhere, where no binary is found and `docker info` succeeds | the container |'
 check 'the skill skip' in_section SKILL '| elsewhere, where neither holds | none: the pass is skipped |'
 check 'the skill keeps one path per pass' in_section SKILL 'The baseline and every head run of one pass take the same path.'
-check 'the container baseline command' in_section SKILL '"$harness/scripts/deslop-run.sh" "$scratch/base" --update-allow "$scratch/allow"'
-check 'the container head command' in_section SKILL '"$harness/scripts/deslop-run.sh" "$(git rev-parse --show-toplevel)" --allow "$scratch/allow" --json'
-check 'the runner mounts a read-only copy' in_section SKILL 'It runs the pinned tool in a Linux container on a copy of `<tree>`, which it mounts read-only.'
+check 'the container baseline command' in_section SKILL '"$harness/scripts/deslop-run.sh" "$scratch/base" --env-from "$base" --update-allow "$scratch/allow"'
+check 'the container head command' in_section SKILL '"$harness/scripts/deslop-run.sh" "$(git rev-parse --show-toplevel)" --env-from "$base" --allow "$scratch/allow" --json'
+check 'both runs read the examples from the merge base' in_section SKILL 'On the container path the `.env.example` files are read from the merge base once, through `--env-from "$base"`, and the baseline and the head run of the pass get the same built `.env` files.'
+check 'an added file reaches the container once tracked' in_section SKILL 'On the container path a file the change adds reaches the container once it is tracked, staged or committed.'
+check 'the path states only tracked files enter' in_section SKILL 'Only tracked files enter the container; no untracked file, an untracked `.env` among them, reaches it.'
+check 'native Windows states only tracked files enter' in_section SKILL 'Only the tree'"'"'s tracked files enter the container there.'
+check 'the read-only mount is gone' not_in_section SKILL 'which it mounts read-only'
+check 'the report quotes the configuration block' in_section SKILL '- on the container path, each run'"'"'s configuration block, quoted: each `.env` built, with its names and values;'
 check 'the runner passes the exit code through' in_section SKILL 'It passes the tool'"'"'s exit code through; a runner failure exits 2 with one line naming it.'
 check 'the runner keeps its pinned image' in_section SKILL 'It builds the image `deslop-please:<pinned commit>` at first use and keeps it.'
 check 'the skill keeps credentials out of the container' in_section SKILL 'No host variable or credential enters the container, and the container has Docker'"'"'s default bridge network.'
