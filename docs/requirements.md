@@ -418,6 +418,7 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | The log has no rotation. | `scripts/test-denial-log.sh` |
 | 20 concurrent denials give 20 lines, each valid JSON. | `scripts/test-denial-log.sh` |
 | An allowed call writes no line. | `scripts/test-denial-log.sh` |
+| The guard's `"ask"` writes no line. | `scripts/test-denial-log.sh` |
 | The web gate's and the attribution guard's decisions are the same with the log as without it. | `scripts/test-web-guidance-gate.sh`; `scripts/test-attribution-guard.sh` |
 
 ## Plugin inventory
