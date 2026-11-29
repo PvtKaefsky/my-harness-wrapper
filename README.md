@@ -111,7 +111,7 @@ every session.
 | `scripts/install-local.sh` | The local delivery step. Run by the user from any checkout. Writes `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, the deployed copy under it, and the global git config's signing keys. |
 | `scripts/plugin-dependencies.sh` | Installs a delivered plugin's npm dependencies where any is unresolved, and runs nothing otherwise. Run by both delivery scripts after each plugin's install. Needs `npm` only where it installs. |
 | `scripts/deslop-install.sh` | Builds the `deslop-please` tool with `cargo` and installs its indexers with `npm` at the versions `config/deslop-please.pins` fixes, skipping each without its toolchain and both on native Windows, and skipping an indexer already at its pinned version or without the tool on `PATH`. Run by both delivery scripts after the plugin rows. |
-| `scripts/deslop-run.sh` | Runs the pinned `deslop-please` in a Linux container on a copy of a read-only tree: the deslop pass's container path. Run by sessions from the deployed copy, and by hand. |
+| `scripts/deslop-run.sh` | Runs the pinned `deslop-please` in a Linux container on the tracked files of a git work tree, which it streams in with the `.env` files it builds from `--env-from <commit>`: the deslop pass's container path. Run by sessions from the deployed copy, and by hand. |
 | `scripts/docker-lib.sh` | The Docker helpers `scripts/ab-probe.sh` and `scripts/deslop-run.sh` source. |
 | `scripts/test-deslop-run.sh` | Runs the `scripts/deslop-run.sh` of its own tree with a stub `docker`, one line per case. Run by hand only. |
 | `scripts/test-deslop-install.sh` | Runs the `scripts/deslop-install.sh` of its own tree with stub tools, one line per case. Run by hand only. |
