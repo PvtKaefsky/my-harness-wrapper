@@ -45,6 +45,7 @@ fi
 
 SRC_SETTINGS="$SRC/config/settings.json"
 DST_SETTINGS="$CONFIG_DIR/settings.json"
+AGT_POLICY="$SRC/config/agt-policy.json"
 echo "command -v jq -> $(command -v jq || echo none)"
 echo "test -f $SRC_SETTINGS -> $([ -f "$SRC_SETTINGS" ] && echo yes || echo no)"
 echo "test -f $DST_SETTINGS -> $([ -f "$DST_SETTINGS" ] && echo yes || echo no)"
@@ -54,9 +55,9 @@ if [ -f "$SRC_SETTINGS" ] && [ -f "$DST_SETTINGS" ]; then
   if [ "$rc" -ne 0 ] || [ -z "${TMP:-}" ]; then
     fails=$((fails + 1))
   else
-    MERGE='def union($l; $p; $k): [$l, $p] | map(.permissions | if . == null then {} elif type == "object" then . else error("permissions is not an object") end | .[$k] | if . == null then [] elif type == "array" then . else error("permissions.\($k) is not an array") end) | reduce .[1][] as $x (.[0]; if any(.[]; . == $x) then . else . + [$x] end); .[0] as $l | .[1] as $p | $l * $p | .permissions.allow = union($l; $p; "allow") | .permissions.deny = union($l; $p; "deny")'
-    jq -s "$MERGE" "$DST_SETTINGS" "$SRC_SETTINGS" > "$TMP"; rc=$?
-    echo "jq -s '$MERGE' $DST_SETTINGS $SRC_SETTINGS -> exit=$rc"
+    MERGE='def union($l; $p; $k): [$l, $p] | map(.permissions | if . == null then {} elif type == "object" then . else error("permissions is not an object") end | .[$k] | if . == null then [] elif type == "array" then . else error("permissions.\($k) is not an array") end) | reduce .[1][] as $x (.[0]; if any(.[]; . == $x) then . else . + [$x] end); .[0] as $l | .[1] as $p | $l * $p * {env: {AGT_CLAUDE_POLICY_PATH: $a}} | .permissions.allow = union($l; $p; "allow") | .permissions.deny = union($l; $p; "deny")'
+    jq -s --arg a "$AGT_POLICY" "$MERGE" "$DST_SETTINGS" "$SRC_SETTINGS" > "$TMP"; rc=$?
+    echo "jq -s --arg a $AGT_POLICY '$MERGE' $DST_SETTINGS $SRC_SETTINGS -> exit=$rc"
     if [ "$rc" -eq 0 ]; then
       chmod 644 "$TMP"; ch_rc=$?
       echo "chmod 644 $TMP -> exit=$ch_rc"
@@ -78,8 +79,9 @@ if [ -f "$SRC_SETTINGS" ] && [ -f "$DST_SETTINGS" ]; then
     fi
   fi
 elif [ -f "$SRC_SETTINGS" ]; then
-  cp "$SRC_SETTINGS" "$DST_SETTINGS"; rc=$?
-  echo "cp $SRC_SETTINGS $DST_SETTINGS -> exit=$rc"
+  jq --arg a "$AGT_POLICY" '. * {env: {AGT_CLAUDE_POLICY_PATH: $a}}' "$SRC_SETTINGS" > "$DST_SETTINGS.new" && chmod 644 "$DST_SETTINGS.new" && mv "$DST_SETTINGS.new" "$DST_SETTINGS"; rc=$?
+  echo "jq --arg a $AGT_POLICY $SRC_SETTINGS > $DST_SETTINGS.new, chmod 644, mv to $DST_SETTINGS -> exit=$rc"
+  [ "$rc" -eq 0 ] || rm -f "$DST_SETTINGS.new"
   [ "$rc" -eq 0 ] || fails=$((fails + 1))
 else
   fails=$((fails + 1))

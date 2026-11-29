@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "mode": "advisory",
+  "denyOnPolicyError": false,
+  "toolPolicies": {
+    "allowedTools": [],
+    "blockedTools": [],
+    "reviewTools": [],
+    "defaultEffect": "allow"
+  },
+  "blockedToolCalls": [],
+  "directResourcePolicies": {
+    "pathRules": [],
+    "urlRules": []
+  },
+  "poisoningPatterns": [],
+  "additionalContext": []
+}
