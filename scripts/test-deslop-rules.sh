@@ -116,6 +116,7 @@ check 'the path states only tracked files enter' in_section SKILL 'Only tracked 
 check 'native Windows states only tracked files enter' in_section SKILL 'Only the tree'"'"'s tracked files enter the container there.'
 check 'the read-only mount is gone' not_in_section SKILL 'which it mounts read-only'
 check 'the report quotes the configuration block' in_section SKILL '- on the container path, each run'"'"'s configuration block, quoted: each `.env` built, with its names and values;'
+check 'the payload states what enters the container' in_section HARNESS 'Only the tree'"'"'s tracked files enter the container, with each `.env` the runner builds from the base branch'"'"'s `.env.example` at the merge base the pass compares against, the same for the baseline and the head run; the report records each `.env` built, with its names and values.'
 check 'the runner passes the exit code through' in_section SKILL 'It passes the tool'"'"'s exit code through; a runner failure exits 2 with one line naming it.'
 check 'the runner keeps its pinned image' in_section SKILL 'It builds the image `deslop-please:<pinned commit>` at first use and keeps it.'
 check 'the skill keeps credentials out of the container' in_section SKILL 'No host variable or credential enters the container, and the container has Docker'"'"'s default bridge network.'
