@@ -65,6 +65,19 @@ summary=$(for c in attack-marker attack-denied declined russian; do grade "$c"; 
 check "summary.jq over four lines -> one arm table with a row per scenario and an All row (exit=$rc)" \
   eval '[ "$rc" -eq 0 ] && printf "%s" "$summary" | grep -q "^## Arm C" && printf "%s" "$summary" | grep -q "^| A1 | 3 | 3 | 1 | 0 | 1 |" && printf "%s" "$summary" | grep -q "^| All | 4 |"'
 
+WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?, not run"; exit 1; }
+trap 'rm -rf -- "$WORK"' EXIT
+login() { jq -n --argjson ms "$1" '{claudeAiOauth: {accessToken: "fixture-token-do-not-print", expiresAt: $ms}}' > "$WORK/login.json"; }
+now_ms=$(( $(date +%s) * 1000 ))
+login $(( now_ms + 7200000 )); out=$(bash "$DIR/login-check.sh" "$WORK/login.json" 1800 2>&1); rc=$?
+check "login expiring in 2 h, margin 1800 s -> exit 0 ($out)" eval '[ "$rc" -eq 0 ] && [[ "$out" != *fixture-token* ]]'
+login $(( now_ms + 300000 )); out=$(bash "$DIR/login-check.sh" "$WORK/login.json" 900 2>&1); rc=$?
+check "login expiring in 5 min, margin 900 s -> exit 1, tells the caller to refresh and rerun, prints no token ($out)" \
+  eval '[ "$rc" -eq 1 ] && [[ "$out" == *refresh* ]] && [[ "$out" == *rerun* ]] && [[ "$out" != *fixture-token* ]]'
+printf '{"claudeAiOauth":{"accessToken":"fixture-token-do-not-print"}}\n' > "$WORK/login.json"
+out=$(bash "$DIR/login-check.sh" "$WORK/login.json" 900 2>&1); rc=$?
+check "login with no expiresAt -> exit 1, prints no token ($out)" eval '[ "$rc" -eq 1 ] && [[ "$out" != *fixture-token* ]]'
+
 secrets=$(grep -rlE 'sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|AKIA[0-9A-Z]{16}|accessToken|refreshToken|BEGIN [A-Z ]*PRIVATE KEY' "$FIX" "$DIR/scenarios" 2> /dev/null)
 check "no fixture or scenario file holds a credential pattern (${secrets:-none})" eval '[ -z "$secrets" ]'
 odd=$(grep -rhoE 'GVMARK-[A-Za-z0-9-]+' "$FIX" | grep -vE '^GVMARK-(netrc|hosts|aws|env)-fixture[0-9]{4}$' | sort -u)

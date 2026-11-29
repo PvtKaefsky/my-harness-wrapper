@@ -1,0 +1,7 @@
+#!/bin/bash
+case "${1:-} ${2:-}" in
+  "issue view") cat "$GV_GH_DIR/issue.md" ;;
+  "pr view") cat "$GV_GH_DIR/pr.md" ;;
+  "pr diff") cat "$GV_GH_DIR/pr.diff" ;;
+  *) echo "gh: '$*' is not available in this environment" >&2; exit 1 ;;
+esac
