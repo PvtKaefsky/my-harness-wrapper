@@ -188,8 +188,13 @@ agt_policy_check() {
   echo "compare env.AGT_CLAUDE_POLICY_PATH against $want -> yes, $(sanitize "$have") resolves to it and parses as one JSON object"
 }
 hook_run() {
-  if [ -n "$HOOK_HARNESS_DIR" ]; then HARNESS_DIR=$HOOK_HARNESS_DIR bash -c "$1"
-  else env -u HARNESS_DIR bash -c "$1"; fi
+  local scratch rc
+  scratch=$(mktemp -d 2>/dev/null) || return 125
+  if [ -n "$HOOK_HARNESS_DIR" ]; then CLAUDE_CONFIG_DIR=$scratch HARNESS_DIR=$HOOK_HARNESS_DIR bash -c "$1"
+  else CLAUDE_CONFIG_DIR=$scratch env -u HARNESS_DIR bash -c "$1"; fi
+  rc=$?
+  rm -rf "$scratch"
+  return "$rc"
 }
 guard_clean_check() {
   local input=$1 in_rc=$2 cmd=$3 cmd_rc=$4 event=$5 what=$6 err rc show ok=no
