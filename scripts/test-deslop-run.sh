@@ -62,8 +62,9 @@ EOF
 printf '#!/bin/bash\nfind . | LC_ALL=C sort > "${0%%/*}/copied"\n' > "$BIN/deslop-please"
 chmod +x "$BIN/docker" "$BIN/deslop-please"
 printf '%s\n' "$WORK/host/secret" > "$BIN/secret-path"
-for d in node_modules/.bin .venv venv .cargo src; do mkdir -p "$WORK/copytree/$d"; done
-printf 'echo indexer from the tree\n' > "$WORK/copytree/node_modules/.bin/scip-typescript"
+CTRL=$'a\tb'
+for d in node_modules/.bin "$CTRL/node_modules/.bin" .venv venv .cargo src; do mkdir -p "$WORK/copytree/$d"; done
+printf 'echo indexer from the tree\n' | tee "$WORK/copytree/$CTRL/node_modules/.bin/scip-typescript" > "$WORK/copytree/node_modules/.bin/scip-typescript"
 printf 'x = 1\n' | tee "$WORK/copytree/.venv/a.py" "$WORK/copytree/venv/b.py" > "$WORK/copytree/src/m.py"
 : | tee "$WORK/copytree/pyvenv.cfg" "$WORK/copytree/venv/pyvenv.cfg" > "$WORK/copytree/.cargo/config.toml"
 mkdir -p "$WORK/copytree/tools/.bin" "$WORK/copytree/pkg" "$WORK/copytree/env"
@@ -130,6 +131,8 @@ run copy "$WORK/copytree"
 check 'the copy keeps the source file, .cargo and a tree root holding pyvenv.cfg' \
   eval '[ "$code" -eq 0 ] && has ./src/m.py "$BIN/copied" && has ./.cargo/config.toml "$BIN/copied" && has ./pyvenv.cfg "$BIN/copied"'
 check 'the copy leaves out node_modules, .venv and a venv holding pyvenv.cfg' no '^\./(node_modules|\.venv|venv)(/|$)' "$BIN/copied"
+check 'the copy leaves out a node_modules under a path holding a control character' \
+  eval 'has "./$CTRL" "$BIN/copied" && ! grep -qF -- "./$CTRL/node_modules" "$BIN/copied"'
 if [ "$links" = yes ]; then
   check 'the copy leaves out a symlinked node_modules, dot-name and pyvenv.cfg' no '^\./(pkg/node_modules|pkg/\.tool|env)(/|$)' "$BIN/copied"
 else

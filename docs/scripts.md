@@ -729,8 +729,12 @@ directory named `target` holding a `CACHEDIR.TAG` file. The tree
 root is never left out. Every other directory is copied, so the copy keeps every
 source file the tool reads. A path holding a control character is never written
 to the list of paths left out, so a directory whose path holds one is copied even
-where a rule names it, apart from `.git`, which `tar --exclude=.git` leaves out
-at every depth.
+where a rule names it, apart from `.git` and `node_modules`, which
+`tar --exclude=.git --exclude=node_modules` leaves out at every depth. A hidden
+or `pyvenv.cfg` directory under such a path is copied. At the pinned commit,
+`skipped_directory` in the tool's `src/languages/detect.rs` keeps project
+detection out of both, so neither becomes a project root whose
+`node_modules/.bin` indexer the tool runs.
 
 `docker run` gets `--rm`, `--name deslop-run-<pid>-<random>`,
 `--pids-limit 4096`, `--cap-drop ALL` and `--security-opt no-new-privileges`. It
@@ -3248,6 +3252,7 @@ Docker. It exits 1 with `fail -> not run` where one of the four files is absent.
 | The tool exiting 0, 1, then 2 | The same exit. |
 | A run | The tree mounted at `<tree>:/src:ro`; `--cap-drop ALL`, `--security-opt no-new-privileges` and `--pids-limit 4096`; no `--privileged`, Docker socket, host network, `-e`, `--env` or `--env-file`; no host canary variable in `docker run`'s environment; the tool's arguments passed; the tag `deslop-please:<rev>`; the container removed. |
 | A tree holding `node_modules/.bin/scip-typescript`, a `.venv`, a `venv` that holds `pyvenv.cfg`, a `.cargo/config.toml`, a `pyvenv.cfg` at its root and a source file | The copy holds the source file, `.cargo/config.toml` and the root `pyvenv.cfg`, and nothing under `node_modules`, `.venv` or `venv`. |
+| The same tree with a directory `a<TAB>b` holding `node_modules/.bin/scip-typescript` | The copy holds `a<TAB>b` and nothing under its `node_modules`. |
 | The same tree with symbolic links `pkg/node_modules` and `pkg/.tool` to a directory holding `.bin/scip-typescript`, and `env/pyvenv.cfg` to a file | The copy holds none of the three links. Where `ln -s` makes no symbolic link, the line reads `not run`. |
 | `docker run` exiting 125 | Exit 2 and its failure line. |
 | `--allow <path>` and `--allow=<path>` | The file mounted read-only at `/deslop/allow`, and `/deslop/allow` passed. |
