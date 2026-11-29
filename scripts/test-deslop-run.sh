@@ -17,8 +17,34 @@ cp "$SRC/scripts/deslop-run.sh" "$SRC/scripts/docker-lib.sh" "$WORK/harness/scri
 cp "$SRC/config/deslop-please.pins" "$SRC/config/deslop-please.Dockerfile" "$WORK/harness/config/"
 RUNNER="$WORK/harness/scripts/deslop-run.sh"
 REV=$(sed -n -E 's/^rev=([0-9a-f]+).*/\1/p' "$SRC/config/deslop-please.pins")
-printf 'x = 1\n' > "$WORK/tree/src/m.py"
 printf 'secret\n' > "$WORK/host/secret"
+
+repo() {
+  git init -q "$1" && git -C "$1" config user.name test && git -C "$1" config user.email test@example.invalid &&
+    git -C "$1" config core.autocrlf false && git -C "$1" config commit.gpgsign false
+}
+commit() { git -C "$1" add -A -f && git -C "$1" commit -q -m "$2" && git -C "$1" rev-parse HEAD; }
+repo "$WORK/tree"
+printf 'x = 1\n' | tee "$WORK/tree/gone.py" > "$WORK/tree/src/m.py"
+commit "$WORK/tree" tree > /dev/null
+rm "$WORK/tree/gone.py"
+printf 'note\n' > "$WORK/tree/notes.txt"
+printf 'KEY=untracked\n' > "$WORK/tree/.env"
+mkdir -p "$WORK/plain" "$WORK/tree/sub"
+printf 'x\n' > "$WORK/tree/sub/inner"
+git -C "$WORK/tree" update-index --add --cacheinfo "160000,$(git -C "$WORK/tree" rev-parse HEAD),sub"
+
+repo "$WORK/envtree"
+mkdir -p "$WORK/envtree/svc/api" "$WORK/envtree/cfg" "$WORK/envtree/new"
+printf 'A=1\nB=two\n' > "$WORK/envtree/.env.example"
+printf 'PORT=8080\n' > "$WORK/envtree/svc/api/.env.example"
+printf 'TOKEN=\n' > "$WORK/envtree/cfg/.env.example"
+printf 'TOKEN=base\n' > "$WORK/envtree/cfg/.env"
+BASE=$(commit "$WORK/envtree" base)
+printf 'A=1\nB=three\nC=4\n' > "$WORK/envtree/.env.example"
+printf 'NEW=1\n' > "$WORK/envtree/new/.env.example"
+printf 'TOKEN=head\n' > "$WORK/envtree/cfg/.env"
+commit "$WORK/envtree" head > /dev/null
 
 cat > "$BIN/docker" <<'EOF'
 #!/bin/bash
@@ -31,6 +57,7 @@ case $1 in
   build) [ "$mode" = buildfail ] && { echo "build step failed" >&2; exit 1; }; echo sha256:fake ;;
   rm) ;;
   run)
+    cat > "$here/stream.tar"
     prev=""
     for a in "$@"; do
       if [ "$prev" = -v ] && [ "${a%:/deslop/out}" != "$a" ]; then
@@ -46,13 +73,13 @@ case $1 in
     if [ "$mode" = copy ]; then
       prev=""
       for a in "$@"; do
-        [ "$prev" = -v ] && [ "${a%:/src:ro}" != "$a" ] && src=${a%:/src:ro}
         [ "$prev" = -c ] && script=$a
         prev=$a
       done
-      script=${script//\/tmp\/skip/$'\001'} script=${script//\/work/$'\002'} script=${script//\/src/$'\003'}
-      script=${script//$'\001'/$here/skip} script=${script//$'\002'/$here/w} script=${script//$'\003'/$src}
-      mkdir -p "$here/w" && cd "$here/w" && bash -o pipefail -c "$script" deslop-run
+      script=${script//\/tmp\/skip/$'\001'} script=${script//\/work/$'\002'} script=${script//\/tmp\/src/$'\003'}
+      script=${script//$'\001'/$here/skip} script=${script//$'\002'/$here/w} script=${script//$'\003'/$here/s}
+      rm -rf "$here/s" "$here/w" && mkdir -p "$here/w" && cd "$here/w" &&
+        bash -o pipefail -c "$script" deslop-run < "$here/stream.tar"
       exit
     fi
     case $mode in exit1) exit 1 ;; exit2) exit 2 ;; exit125) exit 125 ;; esac ;;
@@ -73,6 +100,12 @@ links=no
 for l in node_modules .tool; do MSYS=winsymlinks:nativestrict ln -s ../tools "$WORK/copytree/pkg/$l" 2>/dev/null && links=yes; done
 MSYS=winsymlinks:nativestrict ln -s ../venv/pyvenv.cfg "$WORK/copytree/env/pyvenv.cfg" 2>/dev/null || links=no
 [ -L "$WORK/copytree/pkg/node_modules" ] && [ -L "$WORK/copytree/pkg/.tool" ] || links=no
+repo "$WORK/copytree" && commit "$WORK/copytree" copy > /dev/null
+ctrl=no
+git -C "$WORK/copytree" ls-files -z | tr '\0' '\n' | grep -qF -- "$CTRL/" && ctrl=yes
+repo "$WORK/linktree" && mkdir -p "$WORK/linktree/lk" && printf 'x\n' > "$WORK/linktree/lk/secret"
+commit "$WORK/linktree" link > /dev/null && rm -r "$WORK/linktree/lk"
+MSYS=winsymlinks:nativestrict ln -s "$WORK/host" "$WORK/linktree/lk" 2>/dev/null
 
 export DESLOP_RUN_CANARY=host-value
 STUB_PATH="$BIN:$PATH"
@@ -111,10 +144,19 @@ rm_named() {
 }
 next_is() { grep -A1 -xF -- "$1" "$BIN/args-run" | tail -n 1 | grep -qxF -- "$2"; }
 reset_allow() { printf 'old\n' > "$WORK/host/allow.txt"; }
+sent() { tar -tif "$BIN/stream.tar" > "$WORK/sent" && has "$1" "$WORK/sent"; }
+body() { tar -xiOf "$BIN/stream.tar" "$1"; }
+block() { [ "$(cat "$WORK/err")" = "$(printf '%s\n' "$@")" ]; }
 
 run '' "$WORK/tree" --language python
 check 'the tool exit 0 passes through' [ "$code" -eq 0 ]
-check 'the tree is mounted read-only at /src' has "$(host "$WORK/tree"):/src:ro" "$BIN/args-run"
+check 'no mount of the tree: no -v, the stream on standard input' \
+  eval 'no "^-v$|:/src" "$BIN/args-run" && ! grep -qF -- "$(host "$WORK/tree")" "$BIN/args-run" && has -i "$BIN/args-run"'
+check 'the stream leaves out the untracked notes.txt and the untracked .env, and holds the tracked src/m.py' \
+  eval 'sent ./src/m.py && ! has ./notes.txt "$WORK/sent" && ! has ./.env "$WORK/sent"'
+check 'the stream leaves out the tracked gone.py deleted from the working tree' eval '! sent ./gone.py'
+check 'the stream leaves out the submodule sub' eval 'sent ./src/m.py && ! grep -qE "^\./sub(/|$)" "$WORK/sent"'
+check 'with no .env.example and no tracked .env the block is one line' block 'deslop-run config -> no .env.example and no tracked .env'
 check 'no --privileged' no '^--privileged' "$BIN/args-run"
 check 'all capabilities are dropped' next_is --cap-drop ALL
 check 'no-new-privileges is set' next_is --security-opt no-new-privileges
@@ -131,13 +173,44 @@ run copy "$WORK/copytree"
 check 'the copy keeps the source file, .cargo and a tree root holding pyvenv.cfg' \
   eval '[ "$code" -eq 0 ] && has ./src/m.py "$BIN/copied" && has ./.cargo/config.toml "$BIN/copied" && has ./pyvenv.cfg "$BIN/copied"'
 check 'the copy leaves out node_modules, .venv and a venv holding pyvenv.cfg' no '^\./(node_modules|\.venv|venv)(/|$)' "$BIN/copied"
-check 'the copy leaves out a node_modules under a path holding a control character' \
-  eval 'has "./$CTRL" "$BIN/copied" && ! grep -qF -- "./$CTRL/node_modules" "$BIN/copied"'
+if [ "$ctrl" = yes ]; then
+  check 'the copy leaves out a node_modules under a path holding a control character' \
+    eval 'has "./$CTRL" "$BIN/copied" && ! grep -qF -- "./$CTRL/node_modules" "$BIN/copied"'
+else
+  echo "check the copy leaves out a node_modules under a path holding a control character -> not run, git records the name without its control character here"
+fi
 if [ "$links" = yes ]; then
   check 'the copy leaves out a symlinked node_modules, dot-name and pyvenv.cfg' no '^\./(pkg/node_modules|pkg/\.tool|env)(/|$)' "$BIN/copied"
+  check 'the stream sends the tracked link pkg/.tool as a link' eval 'tar -tvif "$BIN/stream.tar" | grep -qE "^l.* \./pkg/\.tool -> \.\./tools$"'
+  run '' "$WORK/linktree"
+  check 'the stream leaves out a tracked file below a symbolically linked directory' eval '[ "$code" -eq 0 ] && ! sent ./lk/secret'
 else
   echo "check the copy leaves out a symlinked node_modules, dot-name and pyvenv.cfg -> not run, ln -s makes no symbolic link here"
+  echo "check the stream leaves out a tracked file below a symbolically linked directory -> not run, ln -s makes no symbolic link here"
 fi
+
+status_before=$(git -C "$WORK/envtree" status --porcelain)
+run '' "$WORK/envtree" --env-from "$BASE" --json
+check '--env-from does not reach the tool' eval '[ "$code" -eq 0 ] && ! has --env-from "$BIN/args-run" && ! has "$BASE" "$BIN/args-run"'
+check 'a .env is built from the --env-from commit'"'"'s example where the head changed it' eval '[ "$(body ./.env)" = "$(printf "A=1\nB=two")" ]'
+check 'two examples at different depths each get their .env' eval 'sent ./.env && sent ./svc/api/.env && [ "$(body ./svc/api/.env)" = PORT=8080 ]'
+check 'an example the commit lacks gets no .env' eval '! sent ./new/.env'
+check 'a tracked .env is sent unchanged' eval '[ "$(body ./cfg/.env)" = TOKEN=head ]'
+check 'the block lists each built .env with the example'"'"'s lines, the example the commit lacks, and the tracked .env by path' block \
+  'deslop-run config -> begin' "env built .env from $BASE" '| A=1' '| B=two' \
+  "env not built new/.env.example -> $BASE holds no regular file at that path" \
+  "env built svc/api/.env from $BASE" '| PORT=8080' 'env tracked cfg/.env' 'deslop-run config -> end'
+check 'the block never prints the tracked .env'"'"'s content' eval '! grep -qF TOKEN=head "$WORK/err"'
+check 'the tree'"'"'s git status is the same after the run' [ "$(git -C "$WORK/envtree" status --porcelain)" = "$status_before" ]
+
+run '' "$WORK/envtree"
+check 'without --env-from no .env is built, and the block says so' block 'deslop-run config -> begin' \
+  'env not built .env.example -> no --env-from' 'env not built new/.env.example -> no --env-from' \
+  'env not built svc/api/.env.example -> no --env-from' 'env tracked cfg/.env' 'deslop-run config -> end'
+run '' "$WORK/envtree" --env-from=nosuch
+check 'an --env-from value that is no commit exits 2 with the runner line' exits2 '--env-from nosuch -> not a commit, deslop pass not run'
+run '' "$WORK/plain"
+check 'a tree that is not a git work tree exits 2 with the runner line' exits2 "tree $WORK/plain -> not a git work tree, deslop pass not run"
 
 run exit1 "$WORK/tree"
 check 'the tool exit 1 passes through' [ "$code" -eq 1 ]

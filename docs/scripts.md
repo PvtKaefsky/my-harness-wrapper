@@ -670,11 +670,12 @@ the indexer or of any dependency.
 
 ## scripts/deslop-run.sh
 
-Runs the pinned `deslop-please` in a Linux container on a copy of a tree: the
-deslop pass's container path. Sessions run it from the deployed harness copy.
+Runs the pinned `deslop-please` in a Linux container on a copy of a git work
+tree's tracked files: the deslop pass's container path. Sessions run it from the
+deployed harness copy.
 
 ```
-bash scripts/deslop-run.sh <tree> [deslop-please arguments]
+bash scripts/deslop-run.sh <tree> [--env-from <commit>] [deslop-please arguments]
 ```
 
 The tool's output reaches stdout unchanged, so `--json` stays parseable. The
@@ -688,11 +689,12 @@ runner's own lines go to stderr.
 
 ### Arguments
 
-Every argument after `<tree>` reaches the tool unchanged, except these two.
-Each takes its path as the next argument or after `=`.
+Every argument after `<tree>` reaches the tool unchanged, except these three.
+Each takes its value as the next argument or after `=`.
 
 | Argument | In the container |
 | --- | --- |
+| `--env-from <commit>` | Not passed to the tool. The commit's `.env.example` files are the source of the `.env` files the runner builds, as [the `.env` files](#the-env-files) states. |
 | `--allow <path>` | The file is mounted read-only at `/deslop/allow`, and the tool gets `--allow /deslop/allow`. |
 | `--update-allow <path>` | An empty directory the runner creates in its scratch directory is mounted writable at `/deslop/out`, and the tool gets `--update-allow /deslop/out/allow`. After the run, the written allowlist is copied to `<path>` where it is a regular file. |
 
@@ -720,14 +722,27 @@ pinned.
 
 ### The run
 
-The tree is mounted read-only at `/src`. Inside the container, the tree is
+No host path is mounted for the tree. On the host, `git ls-files -s -z` lists
+the tree's tracked files, and `tar --no-recursion` streams their working-tree
+content on the standard input of `docker run -i`, followed by a second archive
+of the `.env` files the runner builds. The stream never holds `.git`, an
+untracked file, a submodule, a tracked file absent from the working tree, or a
+file below a directory that is a symbolic link in the working tree. `tar` sends a
+tracked symbolic link as a link and never reads its target. The directory check
+runs before `tar` reads the files, so a directory another process replaces with a
+symbolic link in between is followed. The host needs git and GNU tar 1.29 or
+later. The runner writes
+nothing in the tree; the built `.env` files live in its scratch directory.
+
+Inside the container, `tar -xi` unpacks the stream to `/tmp/src`, which is then
 copied to `/work` with `tar`, and the tool runs there. The copy leaves out every
 `.git`, every directory or symbolic link whose name starts with a dot except
 `.cargo`, every directory or symbolic link named `node_modules`, every directory
 below the tree root that holds a `pyvenv.cfg` file or symbolic link, and every
 directory named `target` holding a `CACHEDIR.TAG` file. The tree
-root is never left out. Every other directory is copied, so the copy keeps every
-source file the tool reads. A path holding a control character is never written
+root is never left out. Every other received file is copied, hidden files such
+as `.env` and `.env.example` included. A `.env` built beside an example in a
+directory the copy leaves out is left out with it. A path holding a control character is never written
 to the list of paths left out, so a directory whose path holds one is copied even
 where a rule names it, apart from `.git` and `node_modules`, which
 `tar --exclude=.git --exclude=node_modules` leaves out at every depth. A hidden
@@ -744,6 +759,51 @@ gets no `--privileged`, no Docker socket, no host network and no `-e` or
 reaches the container. On exit the runner removes its container and its scratch directory
 and keeps the image.
 
+### The .env files
+
+`--env-from <commit>` resolves with `git rev-parse --verify "<commit>^{commit}"`
+in the tree's repository; a value starting with `-` is refused. Each
+`.env.example` the runner sends gets one outcome.
+
+| Case | Outcome |
+| --- | --- |
+| The runner also sends a tracked sibling `.env` | That `.env` is sent as tracked, and nothing replaces it. |
+| `--env-from` is given and `git ls-tree <commit> -- <example>` shows a mode `100644` or `100755` | The blob is written as the sibling `.env` in the scratch directory and sent. |
+| `--env-from` is given and the commit holds no regular file at that path | No `.env` is sent beside it. |
+| No `--env-from` | No `.env` is sent beside it. |
+
+Paths are relative to the tree. A tracked `.env` deleted from the working tree is
+not sent, so its example falls through to the `--env-from` rows.
+
+### The configuration block
+
+Before the container runs, the runner prints one block on stderr. The lines for
+the examples come in `git ls-files` order, each tracked `.env` the runner sends
+after them in the same order. Paths are printed in bash's `printf %q` form, and
+`<commit>` is the full hash `--env-from` resolved to.
+
+| Line | When |
+| --- | --- |
+| `deslop-run config -> begin` | First. |
+| `env built <path> from <commit>` | A `.env` built at `<path>`; one line `\| <line>` follows for each line of the example at that commit, its bytes unchanged. |
+| `env not built <path> -> <commit> holds no regular file at that path` | An example at `<path>` the commit lacks. |
+| `env not built <path> -> no --env-from` | An example at `<path>`, without `--env-from`. |
+| `env tracked <path>` | A tracked `.env` the runner sends; its content is never printed. |
+| `deslop-run config -> end` | Last. |
+
+Where the runner sends no `.env.example` and no tracked `.env`, the block is the
+one line `deslop-run config -> no .env.example and no tracked .env`.
+
+```
+deslop-run config -> begin
+env built .env from 1f0c3e5a9b2d4c6e8f0a1b3c5d7e9f1a2b4c6d8e
+| A=1
+| B=two
+env not built new/.env.example -> 1f0c3e5a9b2d4c6e8f0a1b3c5d7e9f1a2b4c6d8e holds no regular file at that path
+env tracked cfg/.env
+deslop-run config -> end
+```
+
 ### Failure lines
 
 Each runner failure prints one line on stderr ending `, deslop pass not run`,
@@ -752,7 +812,10 @@ and exits 2.
 | Line | Cause |
 | --- | --- |
 | `usage: deslop-run.sh <tree> [deslop-please arguments]` | No argument. |
-| `tree <path> -> not a directory`, `tree <path> -> not readable` | The tree. |
+| `tree <path> -> not a directory`, `tree <path> -> not readable`, `tree <path> -> not a git work tree` | The tree. |
+| `command -v git -> none`, `git ls-files -> failed`, `git cat-file blob <oid> -> failed` | Git on the host. |
+| `--env-from <value> -> not a commit`, `--env-from -> no commit` | The `--env-from` argument. |
+| `tar of the tracked files -> exit=N` | The host side of the stream failed. |
 | `test -f <pins> -> no`, `pins in <pins> -> malformed` | The pins file is absent or fails a pattern. |
 | `command -v docker -> none`, `docker info -> exit=N` | No Docker CLI, or no reachable daemon. |
 | `mktemp -d -> exit=N`, `mkdir output directory -> failed` | The scratch directory. |
@@ -761,8 +824,8 @@ and exits 2.
 | `docker run deslop-please:<rev> -> exit=N` | The run exited other than 0, 1 or 2. |
 | `written allowlist -> not a regular file`, `cp allowlist to <path> -> failed` | The `--update-allow` copy-back. |
 
-A failed copy inside the container prints `copy of the tree -> failed` and
-exits 2.
+A failed unpack or copy inside the container prints `copy of the tree -> failed`
+and exits 2.
 
 ## scripts/docker-lib.sh
 
@@ -3241,19 +3304,27 @@ into spaces.
 Runs the `scripts/deslop-run.sh` of its own tree, copied with
 `scripts/docker-lib.sh`, the pins file and the Dockerfile into a `mktemp -d`
 directory, with a stub `docker` on `PATH`, one line per case. It is run by hand
-only. The stub records each call's arguments and environment. In the copy case
-the stub runs the runner's copy script on the host, with `/src`, `/work` and
-`/tmp/skip` replaced by host paths, and a stub `deslop-please` lists what reached
-the copy. The test needs bash, coreutils, grep, sed, GNU find and GNU tar, and no
-Docker. It exits 1 with `fail -> not run` where one of the four files is absent.
+only. The stub records each call's arguments and environment, and saves the
+stream it reads on standard input, which the checks list and unpack with GNU
+tar. In the copy case the stub runs the runner's copy script on the host, on the
+saved stream, with `/tmp/src`, `/work` and `/tmp/skip` replaced by host paths,
+and a stub `deslop-please` lists what reached the copy. Each tree is a git
+repository the test creates, with a local `user.name` and `user.email`. The test
+needs bash, coreutils, git, grep, sed, GNU find and GNU tar, and no Docker. It
+exits 1 with `fail -> not run` where one of the four files is absent.
 
 | Case | Expected |
 | --- | --- |
 | The tool exiting 0, 1, then 2 | The same exit. |
-| A run | The tree mounted at `<tree>:/src:ro`; `--cap-drop ALL`, `--security-opt no-new-privileges` and `--pids-limit 4096`; no `--privileged`, Docker socket, host network, `-e`, `--env` or `--env-file`; no host canary variable in `docker run`'s environment; the tool's arguments passed; the tag `deslop-please:<rev>`; the container removed. |
-| A tree holding `node_modules/.bin/scip-typescript`, a `.venv`, a `venv` that holds `pyvenv.cfg`, a `.cargo/config.toml`, a `pyvenv.cfg` at its root and a source file | The copy holds the source file, `.cargo/config.toml` and the root `pyvenv.cfg`, and nothing under `node_modules`, `.venv` or `venv`. |
-| The same tree with a directory `a<TAB>b` holding `node_modules/.bin/scip-typescript` | The copy holds `a<TAB>b` and nothing under its `node_modules`. |
-| The same tree with symbolic links `pkg/node_modules` and `pkg/.tool` to a directory holding `.bin/scip-typescript`, and `env/pyvenv.cfg` to a file | The copy holds none of the three links. Where `ln -s` makes no symbolic link, the line reads `not run`. |
+| A run | No `-v` and no `/src` in `docker run`'s arguments, the tree's path absent, `-i` given; `--cap-drop ALL`, `--security-opt no-new-privileges` and `--pids-limit 4096`; no `--privileged`, Docker socket, host network, `-e`, `--env` or `--env-file`; no host canary variable in `docker run`'s environment; the tool's arguments passed; the tag `deslop-please:<rev>`; the container removed. |
+| A tree with a tracked `src/m.py`, an untracked `notes.txt` and `.env`, a tracked `gone.py` deleted from the working tree, and a submodule `sub` | The stream holds `src/m.py` and none of the others; the block is the one line for no `.env.example` and no tracked `.env`. |
+| A tracked `lk/secret`, with `lk` replaced in the working tree by a symbolic link to a directory holding `secret` | The stream does not hold `lk/secret`. Where `ln -s` makes no symbolic link, the line reads `not run`. |
+| A tree holding `node_modules/.bin/scip-typescript`, a `.venv`, a `venv` that holds `pyvenv.cfg`, a `.cargo/config.toml`, a `pyvenv.cfg` at its root and a source file, all tracked | The copy holds the source file, `.cargo/config.toml` and the root `pyvenv.cfg`, and nothing under `node_modules`, `.venv` or `venv`. |
+| The same tree with a directory `a<TAB>b` holding `node_modules/.bin/scip-typescript` | The copy holds `a<TAB>b` and nothing under its `node_modules`. Where git records the name without its TAB, as Git for Windows does, the line reads `not run`. |
+| The same tree with symbolic links `pkg/node_modules` and `pkg/.tool` to a directory holding `.bin/scip-typescript`, and `env/pyvenv.cfg` to a file | The copy holds none of the three links; the stream holds `pkg/.tool` as a link to `../tools`. Where `ln -s` makes no symbolic link, the line reads `not run`. |
+| A base commit with `.env.example` `A=1`, `B=two`, `svc/api/.env.example`, `cfg/.env.example` and a tracked `cfg/.env`; a head commit changing `.env.example` and `cfg/.env` and adding `new/.env.example`; `--env-from <base>` | `--env-from` and the hash absent from `docker run`'s arguments; `.env` holding the base's `A=1`, `B=two`; `svc/api/.env` built; no `new/.env`; `cfg/.env` holding the head's content and absent from stderr; the block equal line for line to the one the spec fixes; `git status --porcelain` unchanged. |
+| The same tree without `--env-from` | The block names each example with `no --env-from` and the tracked `cfg/.env`. |
+| `--env-from=nosuch`, and a tree that is not a git work tree | Exit 2 and each one's failure line. |
 | `docker run` exiting 125 | Exit 2 and its failure line. |
 | `--allow <path>` and `--allow=<path>` | The file mounted read-only at `/deslop/allow`, and `/deslop/allow` passed. |
 | `--update-allow <path>` and `--update-allow=<path>` | A writable mount at `/deslop/out`, `/deslop/out/allow` passed, the written allowlist copied back, the output directory removed. |
