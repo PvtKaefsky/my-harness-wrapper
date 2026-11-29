@@ -59,7 +59,7 @@ rm -f "$LOG"; helper s-1 h r t "$(printf 'a\342\200\250b\342\200\251c')"
 check 'matched with U+2028 and U+2029 -> both replaced by ?' jq -e -s '.[0].matched == "a?b?c"' "$LOG" >/dev/null
 
 rm -f "$LOG"; HUGE=$(head -c 300000 /dev/zero | tr '\0' h)
-helper s-1 h r t "$HUGE"
+( . "$HELPER"; denial_log s-1 h r t "$HUGE" )
 check 'matched of 300,000 characters -> one line, matched cut to 200' jq -e -s 'length == 1 and (.[0].matched | length == 200)' "$LOG" >/dev/null
 
 rm -f "$LOG"; WIDE=$(printf '%1000s' '' | sed 's/ /\xf0\x9f\x98\x80/g'); QUOTES=$(printf '%1000s' '' | tr ' ' '"')
