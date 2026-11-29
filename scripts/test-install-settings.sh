@@ -35,7 +35,7 @@ check() {
   echo "$label -> $verdict"
 }
 merge() { jq -s --arg h /deploy --arg w no --arg v "" "$MERGE" "$1" "$PAYLOAD" > "$2"; }
-cloud() { jq -s "$CLOUD" "$1" "$PAYLOAD" > "$2"; }
+cloud() { jq -s --arg a /deploy/config/agt-policy.json "$CLOUD" "$1" "$PAYLOAD" > "$2"; }
 once() { jq -e -s --arg k "$1" '.[0].permissions[$k] as $n | all(.[1].permissions[$k][]; . as $x | [$n[] | select(. == $x)] | length == 1)' "$2" "$PAYLOAD"; }
 show() { jq -c ".permissions.$1" "$2"; }
 
@@ -110,6 +110,36 @@ check 'verify fails a live env with another nested model' carry 'does not carry'
 printf '%s\n' '{"x":["a"]}' > "$WORK/want-x.json"
 printf '%s\n' '{"x":["a","b"]}' > "$WORK/live-x.json"
 check 'verify keeps equality for an array under another key' carry 'does not carry' "$WORK/live-x.json" "$WORK/want-x.json" x
+
+holds() { jq -e -s --arg w /deploy/config/agt-policy.json '.[0].env.AGT_CLAUDE_POLICY_PATH == $w' "$1"; }
+check 'the local merge sets AGT_CLAUDE_POLICY_PATH to the deployed policy' holds "$WORK/first.json"
+check 'the local merge with no live file sets it too' holds "$WORK/none-out.json"
+check 'the bootstrap merge sets AGT_CLAUDE_POLICY_PATH to the deployed policy' holds "$WORK/cloud.json"
+check 'the bootstrap names the deployed policy' grep -q -x -F 'AGT_POLICY="$SRC/config/agt-policy.json"' "$BOOTSTRAP"
+FRESH=$(grep -m 1 -F "jq --arg a \"\$AGT_POLICY\" '" "$BOOTSTRAP" | sed "s/^[^']*'//; s/'.*//")
+jq --arg a /deploy/config/agt-policy.json "$FRESH" "$PAYLOAD" > "$WORK/cloud-fresh.json"
+check 'the bootstrap with no live file sets it too' holds "$WORK/cloud-fresh.json"
+check 'the bootstrap with no live file keeps the rest of the payload' jq -e -s '(.[0] | del(.env.AGT_CLAUDE_POLICY_PATH)) == .[1]' "$WORK/cloud-fresh.json" "$PAYLOAD"
+
+AGT=$(sed -n '/^agt_policy_check() {$/,/^}$/p; /^canon_path() {$/,/^}$/p; /^sanitize() {/p' "$VERIFY")
+CYGPATH=$(command -v cygpath || echo none)
+eval "$AGT"
+mkdir -p "$WORK/deploy/config" "$WORK/empty/config"
+cp "$ROOT/config/agt-policy.json" "$WORK/deploy/config/agt-policy.json"
+printf '{\n' > "$WORK/other.json"
+cp "$WORK/other.json" "$WORK/empty/config/agt-policy.json"
+points() { jq -n --arg p "$1" '{env: {AGT_CLAUDE_POLICY_PATH: $p}}' > "$WORK/agt.json"; }
+verdict() { local out; out=$(agt_policy_check "$WORK/agt.json" "$2/config/agt-policy.json"); grep -q -F -- "$1" <<<"$out"; }
+points "$WORK/deploy/config/agt-policy.json"
+check 'verify passes a path naming the deployed policy' verdict 'resolves to it and parses as one JSON object' "$WORK/deploy"
+printf '%s\n' '{"env":{}}' > "$WORK/agt.json"
+check 'verify fails an unset AGT_CLAUDE_POLICY_PATH' verdict 'actual unset' "$WORK/deploy"
+points "$WORK/other.json"
+check 'verify fails a path naming another file' verdict "other.json (resolves to" "$WORK/deploy"
+points "$WORK/absent/config/agt-policy.json"
+check 'verify fails a path naming an absent file' verdict 'actual absent' "$WORK/absent"
+points "$WORK/empty/config/agt-policy.json"
+check 'verify fails a policy that does not parse' verdict 'to parse as one JSON object, actual it does not' "$WORK/empty"
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
