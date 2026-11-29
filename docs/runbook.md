@@ -407,8 +407,14 @@ on Windows, Docker Desktop with the Linux engine, used from Git Bash.
 `docs/scripts.md` carries its arguments, image, run flags and failure lines.
 
 ```bash
-bash <harness>/scripts/deslop-run.sh <tree> --allow <allowlist> --json
+bash <harness>/scripts/deslop-run.sh <tree> --env-from <merge base> --allow <allowlist> --json
 ```
+
+`<tree>` is a git work tree, and only its tracked files enter the container.
+Beside each tracked `.env.example` with no tracked `.env`, the runner builds a
+`.env` from that example at `<merge base>` where `<merge base>` holds it as a
+regular file, and prints each one built in its
+configuration block on stderr.
 
 Measured for pull request #173 on native Windows 11 with Docker Desktop 29.9.3:
 
