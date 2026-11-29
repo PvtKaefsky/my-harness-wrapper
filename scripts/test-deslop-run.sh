@@ -111,7 +111,9 @@ export DESLOP_RUN_CANARY=host-value
 STUB_PATH="$BIN:$PATH"
 NO_DOCKER_PATH="$WORK/nodocker:$(printf '%s' "$PATH" | tr ':' '\n' | while IFS= read -r d; do
   [ -x "$d/docker" ] || [ -x "$d/docker.exe" ] || printf '%s:' "$d"; done)"
-PATH=$NO_DOCKER_PATH command -v dirname >/dev/null 2>&1 || ln -s "$(command -v dirname)" "$WORK/nodocker/dirname"
+for t in dirname git; do
+  PATH=$NO_DOCKER_PATH command -v "$t" >/dev/null 2>&1 || ln -s "$(command -v "$t")" "$WORK/nodocker/$t"
+done
 
 check() {
   local name=$1 verdict=FAIL
