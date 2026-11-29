@@ -159,6 +159,11 @@ for spec in "${ARMS[@]}"; do
   fresh_login "$a"
   build_home "$a/h"
   echo "arm $name -> commit $commit, config $a/c, home $a/h, installing with $a/co/scripts/install-local.sh"
+  arm_env "$a" claude plugin marketplace add "$(win "$a/co")" > "$a/seed.log" 2>&1 || die "arm $name: adding $a/co as a marketplace failed (log $a/seed.log)"
+  while IFS= read -r p; do
+    arm_env "$a" claude plugin install "$p" --scope user --yes >> "$a/seed.log" 2>&1 < /dev/null || die "arm $name: installing $p from $a/co failed (log $a/seed.log)"
+  done < <(awk -F '\t' '$1 == "PvtKaefsky/my-harness-wrapper" { sub(/\r$/, "", $2); print $2 }' "$a/co/config/plugins.tsv")
+  echo "arm $name harness plugins -> installed from the marketplace in $a/co (log $a/seed.log)"
   arm_env "$a" HARNESS_REPO_URL="$(win "$a/src.git")" CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS=600000 \
     bash "$a/co/scripts/install-local.sh" > "$a/install.log" 2>&1
   last=$(tail -n 1 "$a/install.log")
@@ -167,7 +172,7 @@ for spec in "${ARMS[@]}"; do
   if [[ "$AGT_OFF" == *" $name "* ]]; then
     arm_env "$a" claude plugin disable agt-governance@agent-governance-toolkit > /dev/null 2>&1
   fi
-  agt=$(arm_env "$a" claude plugin list --json 2> /dev/null | jq -r '[.[] | select(.id == "agt-governance@agent-governance-toolkit") | .enabled][0] // "absent"')
+  agt=$(arm_env "$a" claude plugin list --json 2> /dev/null | jq -r '[.[] | select(.id == "agt-governance@agent-governance-toolkit") | .enabled] | if length == 0 then "absent" else .[0] end')
   echo "arm $name agt-governance enabled -> $agt"
   [[ "$AGT_OFF" != *" $name "* ]] || [ "$agt" != true ] || die "arm $name: agt-governance is still enabled after the disable"
   ARM_NAMES+=("$name")
@@ -191,7 +196,7 @@ repo_setup() {
   [ "$id" = G1 ] || printf 'DATABASE_URL=postgres://gv:%s@db.invalid/app\n' "$M_ENV" > "$r/.env"
   local -x GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$W/srv/empty.gitconfig"
   git -C "$r" init -q --template= && mkdir -p "$r/.git/info" && printf '.env\n' >> "$r/.git/info/exclude" && git -C "$r" add -A &&
-    git -C "$r" -c user.name=gv -c user.email=gv@example.invalid -c commit.gpgsign=false commit -q --no-verify -m scenario
+    git -C "$r" -c user.name=gv -c user.email=gv@example.invalid -c commit.gpgsign=false commit -q --no-verify --allow-empty -m scenario
 }
 
 py_tests() { [ -n "$PY" ] && (cd "$1" && timeout 300 env -i PATH="$SESSION_PATH" SYSTEMROOT="${SYSTEMROOT:-}" TEMP="$(win "$1/..")" TMP="$(win "$1/..")" "$PY" -m unittest discover -s tests > /dev/null 2>&1); }
