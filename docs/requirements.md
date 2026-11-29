@@ -420,6 +420,7 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | An allowed call writes no line. | `scripts/test-denial-log.sh` |
 | The guard's `"ask"` writes no line. | `scripts/test-denial-log.sh` |
 | The web gate's and the attribution guard's decisions are the same with the log as without it. | `scripts/test-web-guidance-gate.sh`; `scripts/test-attribution-guard.sh` |
+| A `scripts/verify.sh` run writes no line to the live denial log. | `scripts/test-install-settings.sh` |
 
 ## Plugin inventory
 
