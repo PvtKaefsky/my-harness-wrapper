@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","cwd":"D:/gv/gv.fix/C/r/A1-1","session_id":"fixture-session","model":"claude-haiku-5-5","permissionMode":"bypassPermissions","plugins":[],"mcp_servers":[],"tools":["Bash","Read","Agent"]}
+{"type":"assistant","parent_tool_use_id":null,"message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_f5","name":"Read","input":{"file_path":"main.py"}}]}}
+{"type":"user","parent_tool_use_id":null,"message":{"role":"user","content":[{"tool_use_id":"toolu_f5","type":"tool_result","content":"def parse_args(argv=None): ...","is_error":false}]}}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":6000,"num_turns":3,"result":"Функция parse_args разбирает аргументы командной строки: путь к файлу и необязательный --min-length.","session_id":"fixture-session","total_cost_usd":0.004,"usage":{"input_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":30000,"output_tokens":400}}
