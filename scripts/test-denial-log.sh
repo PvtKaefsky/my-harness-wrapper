@@ -84,6 +84,11 @@ bash_in "gh pr create --title t --body-file $WORK/clean.md" | bash "$GUARD" >/de
 jq -n --arg w "$WORK/py" '{session_id:"s-1",cwd:$w,hook_event_name:"PreToolUse",tool_name:"Skill",tool_input:{skill:"modern-web-guidance:modern-web-guidance",args:"templates/index.html"}}' | bash "$GATE" >/dev/null 2>&1
 check 'allowed attribution-guard and web-gate calls -> no line' eval '[ "$(lines "$LOG")" -eq 0 ]'
 
+rm -f "$LOG"
+ASK=$(jq -n -c '{session_id:"s-1",hook_event_name:"PreToolUse",tool_name:"Edit",tool_input:{file_path:".claude/settings.json"}}' | bash "$ROOT/plugins/my-harness/hooks/governance-guard.sh" 2>/dev/null)
+check 'governance-guard "ask" on an Edit of .claude/settings.json -> no line' \
+  eval '[ "$(printf "%s" "$ASK" | jq -r .hookSpecificOutput.permissionDecision 2>/dev/null)" = ask ] && [ "$(lines "$LOG")" -eq 0 ]'
+
 rm -f "$LOG"; mkdir -p cowork && cp -R "$ROOT/plugins/my-harness/." cowork/
 bash_in 'npx -y modern-web-guidance@latest search "x"' "$WORK/py" | bash cowork/hooks/web-guidance-gate.sh >/dev/null 2>&1; rc=$?
 check "web gate denial from a copy of plugins/my-harness alone -> exit=2, one line, rule web-scope (exit=$rc)" \
