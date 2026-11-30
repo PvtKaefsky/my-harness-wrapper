@@ -1530,7 +1530,7 @@ Read on 2026-11-30 under `docs/environment-changes.md`, "Checking a plugin sourc
 
 ### The row is not pinned
 
-The `config/plugins.tsv` row names no ref. A row's source can name a branch or a tag and not a commit, and upstream has no tag, so the row follows upstream's default branch, as the other rows follow theirs. Run on 2026-11-30 in a scratch config directory:
+The `config/plugins.tsv` row names no ref. `#main`, a branch, is accepted. A commit SHA after `#` in the full-URL form is rejected as an unknown remote branch. The two short forms with a SHA exit 1 with an error that does not name the ref, so they do not show the cause. A tag was not tried, and upstream has none. No form tried pins `c2b58ff`, so the row follows upstream's default branch, as the other rows follow theirs. Run on 2026-11-30 in a scratch config directory:
 
 | Command | Result |
 | --- | --- |
