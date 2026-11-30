@@ -1399,6 +1399,48 @@ silence and its failure are never the same line.
 `claude plugin list`, so it cannot witness what these checks assert. In a
 restored session it is also an artifact of a different container.
 
+### The diagrams kit lines
+
+After the `plugin ids ->` line, `diagrams_report` reports what the kit of
+`diagrams@meklon-skills` would run with. It installs nothing. Its lines never
+hold `FAIL` and never change the exit status. They do not print where
+`FAIL live config dir path` ends the run.
+
+| Line | Value |
+| --- | --- |
+| `diagrams kit, <command> --version -> <version>, too old, the kit needs 3.10 or later` | Printed for each of `python3`, `python` and `py -3` that reports a version older than 3.10, up to the first one that qualifies. |
+| `diagrams kit, the first of python3, python and py -3 that reports 3.10 or later -> ...` | `<command>, <version>`, or `absent`. A missing command, a non-zero exit and output without a `Python <version>` line count as not found. |
+| `diagrams kit, Pillow -> ...` | The version; `absent` where no Python qualifies, `import PIL` raises `ImportError` or `PIL` has no `__version__`; or `not read, exit=N` where the probe program ends before it reports Pillow. |
+| `diagrams kit, the first renderer in the kit's order whose probe passes (a passing probe does not show that the renderer draws) -> ...` | The first value below that applies. |
+
+| Renderer value | Where |
+| --- | --- |
+| `probes not run, no Python 3.10 or later was found` | No Python qualifies. |
+| `probes not run, error: exit=N before Pillow was read` | The probe program ends before it reports Pillow. |
+| `probes not run, the kit needs Pillow` | Pillow is `absent`. |
+| `probes not run, error: claude plugin list --json was not read` | `CLI_PLUGINS` is `unknown`. |
+| `probes not run, diagrams@meklon-skills is not installed` | The list does not hold the id. |
+| `probes not run, error: claude plugin list --json gives no single installPath for diagrams@meklon-skills` | The entries give no `installPath`, or several different ones. |
+| `<renderer>` or `absent` | The first renderer whose probe passes, or `absent` where the probes ran and none passed. |
+| `probes not run, error: <type>: <message>` | The probe program raises an exception after it reports Pillow: no `kit.py` in an absolute `<installPath>/skills/illustration/scripts`, a failed import, an unknown renderer name reached in the order, or a probe that raises. Earlier probes may have run. |
+| `probes not run, error: exit=N without a result` | The probe program ends after it reports Pillow with no other result. `timeout` exits 124 at its limit, and a kit can exit 124 itself. |
+
+`DIAGRAMS_PROBE` is the probe program. It imports Pillow, then the installed
+plugin's `kit.py`, and calls the probes of the kit's `RENDERERS`. The order is
+the comma-separated names in `KIT_RENDERER` where it is set and not empty, else
+the order of `RENDERERS`. Output from the imports and probes goes to the null
+device. The program runs with `-B`, so it writes no bytecode beside the kit.
+
+`diagrams_run` runs each command from `/` with standard input from `/dev/null`.
+It unsets `PYLAUNCHER_ALLOW_INSTALL` and `PYLAUNCHER_ALWAYS_INSTALL` and sets
+`PYTHON_MANAGER_AUTOMATIC_INSTALL=false`. Where `timeout` exists, it limits each
+`--version` call to 5 seconds and the probe program to 10, and kills a command
+still running 2 seconds later. Those limits add up to 33 seconds of the 75
+`scripts/session-check.sh` allows. Without `timeout`, nothing limits them.
+
+`diagrams_show` cuts each version, Pillow value and renderer value to its first
+line and 120 bytes, passes it through `sanitize` and turns `FAIL` into `fail`.
+
 ### The expected version
 
 `docs/runbook.md`, under "The version line", carries where the expectation is
@@ -3333,6 +3375,43 @@ exits 1 with `fail -> not run` where one of the four files is absent.
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 
+## scripts/test-diagrams-rules.sh
+
+Reads the Diagrams bullet in the `## Harness` section of the file its first
+optional argument names, or of its own tree's `config/CLAUDE.md`, and the rows
+of the file its second names, or of its own tree's `config/plugins.tsv`. It
+prints one line per check. It exits 1 with `fail -> not run` where the bullet is
+absent.
+
+| Source | What the checks cover |
+| --- | --- |
+| `config/plugins.tsv` | exactly one Diagrams row, of two fields and no ref |
+| `config/CLAUDE.md`, the Diagrams bullet, verbatim | the rank; invoking the skill by name, and the exclusions; who draws; no model question and no drawing subagent; the picture's language; the hand-over with no upload; the committed form; documentation text kept; the cap of six renders; the interpreter order; no Python with Pillow; no renderer; any other unmet rule |
+
+The checks read text, not what a session does. The last line is `fail -> N`,
+and the exit status is 0 only where N is 0.
+
+## scripts/test-verify-diagrams.sh
+
+Runs its own tree's `scripts/verify.sh`, or the one its optional argument
+names, whole, with stub commands on a restricted `PATH` and fixtures under a
+`mktemp -d` directory. It prints one line per check, and exits 1 with
+`fail -> not run` where the script under test is absent.
+
+| Cases | Expected |
+| --- | --- |
+| No Python; `python3` at 3.9.18 | The exact report lines, and, on an installed-harness fixture, exit 0, `fail -> 0` and no `FAIL`. |
+| Store stubs, then `py -3` without Pillow; `python3` at 3.9.18, then `python` at 3.10.0 without the plugin; `python3` at 4.0.0 with neither Pillow nor the plugin; an unreadable plugin list; no `installPath`; a Python that prints `FAIL` and exits 3 | The exact report lines. The fixture's missing manifest is the only `FAIL`, with exit 1. |
+| The launcher's install variables set | The probe program gets `PYTHON_MANAGER_AUTOMATIC_INSTALL=false` and neither `PYLAUNCHER_` variable. |
+| With a real Python: no Pillow; every probe failing; the order of `RENDERERS`, an empty `KIT_RENDERER`, another order, only a failing renderer and an unknown one; a kit that prints and raises `FAIL`, exits 3 or hangs | As the second row. |
+| With a real Python: no `kit.py`; the kit directory after the cases | The `FileNotFoundError` renderer value; only `kit.py`. |
+
+Without a real Python 3.10 or later, it prints
+`the kit cases -> not run, no Python 3.10 or later`, and `fail -> 0` does not
+cover them. The hang case runs only where `timeout` exists. No case covers
+several different `installPath` values or a run without `timeout`. The last line
+is `fail -> N`, and the exit status is 0 only where N is 0.
+
 ## scripts/test-experiment-template.sh
 
 Runs the `repository-setup` skill's `templates/python-experiment/` of its own
@@ -3420,9 +3499,11 @@ off auto-updates, feature flags and Remote Control, by the Claude Code docs,
 | `blader/humanizer` | `humanizer@humanizer` | Humanizer, one skill and no hooks. |
 | `PvtKaefsky/my-harness-wrapper` | `my-harness@my-harness-wrapper` | This repository's own plugin, `plugins/my-harness/`, listed by `.claude-plugin/marketplace.json`. |
 | `GoogleChrome/modern-web-guidance` | `modern-web-guidance@googlechrome` | Modern Web Guidance, the skills `modern-web-guidance` and `chrome-extensions` and no hooks. Its skill runs `npx -y modern-web-guidance@latest search` and `retrieve`, which need Node 22 or later. The `my-harness` gate, `plugins/my-harness/hooks/web-guidance-gate.sh`, limits both. |
+| `meklon/meklon_skills` | `diagrams@meklon-skills` | Diagrams, the skill `diagrams:illustration` and no hooks. Its Python kit needs Python 3.10 or later and Pillow, and a renderer for a PNG. The installers install none of them. The row follows upstream's default branch. `docs/environment.md`, "Diagrams", records the plugin and the source forms tried for the row. |
 
 `config/CLAUDE.md` ranks ponytail and humanizer below itself and the
-`my-harness` skills, and Modern Web Guidance below all of those and ECC. That
+`my-harness` skills, and Modern Web Guidance and Diagrams below all of those
+and ECC. That
 rank is an instruction to the session, and a hook still runs and its text
 still reaches context. `config/CLAUDE.md` also tells a session to invoke
 `modern-web-guidance:modern-web-guidance` by name for every task that creates
