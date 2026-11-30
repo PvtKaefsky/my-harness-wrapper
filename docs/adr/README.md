@@ -6,4 +6,5 @@
 
 | Решение | Pull request | Дата | Статус | Родительское решение | О чём |
 | --- | --- | --- | --- | --- | --- |
+| [ADR-MHW-210](ADR-MHW-210-adr-check-script.md) | [#210](https://github.com/PvtKaefsky/my-harness-wrapper/pull/210) | 2026-11-30 | Принято | | Скрипт проверки ADR |
 | [ADR-MHW-201](ADR-MHW-201-decision-record-requirements.md) | [#201](https://github.com/PvtKaefsky/my-harness-wrapper/pull/201) | 2026-11-30 | Принято | | Требования к записям решений |
