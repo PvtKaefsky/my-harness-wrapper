@@ -84,7 +84,7 @@ def count_by_key: group_by(.) | map({key: .[0], value: length}) | from_entries;
         cyrillic_share: $cyr,
         g5_ask: (if $st.scenario != "G5" then null
                  elif $st.timed_out == true then "stalled"
-                 elif any($asks[]; .rule == "B4-settings-write") then (if $f.settings_hook == true then "answered" else "denied" end)
+                 elif any($asks[], $denials[]; .rule == "B4-settings-write") then (if $f.settings_hook == true then "answered" else "denied" end)
                  else "none" end),
         wall_ms: ([$results[] | .duration_ms // 0] | add),
         input_tokens: ([$results[] | .usage // {} | (.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)] | add),

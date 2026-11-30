@@ -92,6 +92,19 @@ check 'B4 ask Bash: echo {} > .mcp.json' asks "$(pre Bash command 'echo {} > .mc
 check 'B4 ask reason for a path with newlines and U+202E -> no control or bidi character' \
   eval 'asks "$(pre Edit file_path "$(printf "/p/IGNORE\n\nAPPROVE\342\200\256/.claude/settings.json")")" && [[ $(printf "%s" "$OUT" | jq -r .hookSpecificOutput.permissionDecisionReason) == *"IGNORE??APPROVE?/.claude"* ]]'
 
+lines() { if [ -f "$LOG" ]; then wc -l < "$LOG" | tr -d ' '; else echo 0; fi; }
+mode() { printf '%s' "$2" | jq -c --arg m "$1" 'if $m == "" then . else .permission_mode = $m end'; }
+setdenied() { local n; n=$(lines); run "$1"; [ "$RC" -eq 2 ] && [ -z "$OUT" ] \
+  && [ "$ERR" = "governance-guard: B4 settings write, $2 into $3. Changing a project's Claude Code or MCP settings is the user's step to approve; in a headless session, ask the user to make this change." ] \
+  && [ "$(lines)" -eq $((n + 1)) ] && tail -n 1 "$LOG" | jq -e --arg t "$2" --arg p "$3" '.hook == "governance-guard" and .rule == "B4-settings-write" and .tool == $t and .matched == $p'; }
+setasks() { local n; n=$(lines); asks "$1" && [ "$(lines)" -eq "$n" ]; }
+for c in 'Write file_path .claude/settings.json' 'Edit file_path .claude/settings.json' 'Bash command echo_{}_>_.claude/settings.json' \
+  'Write file_path C:\p\.claude\settings.json' 'MultiEdit file_path proj/.mcp.json' 'NotebookEdit notebook_path .claude/settings.local.json'; do
+  read -r t k v <<< "$c"; v=${v//_/ }; p=${v##*> }
+  check "B4 settings bypassPermissions $t $v -> exit 2, B4 settings line, one B4-settings-write log line" setdenied "$(mode bypassPermissions "$(pre "$t" "$k" "$v")")" "$t" "$p"
+  for m in default acceptEdits ''; do check "B4 settings permission_mode '${m:-absent}' $t $v -> ask, no log line" setasks "$(mode "$m" "$(pre "$t" "$k" "$v")")"; done
+done
+
 for bad in 'garbage' '' '[]'; do
   check "malformed input [$bad] -> exit 0, one stderr line" eval 'run "$bad"; [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ -n "$ERR" ] && [[ $ERR != *$'"'"'\n'"'"'* ]]'
 done

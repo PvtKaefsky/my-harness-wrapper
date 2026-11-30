@@ -1542,7 +1542,7 @@ Observed with AGT at `3233be2` on Windows 11 Pro 10.0.26200, native with Git Bas
 | AGT revisions | `3233be2` is the head of AGT's `main` and carries no tag. The newest tag, `v5.0.0`, is `c57d9d9`, 780 commits behind it, and its plugin files differ. |
 | Concurrency of the audit log | 20 concurrent `PreToolUse` calls, three runs on each platform, recorded 15, 11 and 14 entries on Windows and 14, 8 and 12 on Linux. The hash chain of the recorded entries was valid, and every call exited 0. `appendAuditEntry` in `lib/audit.mjs` reads the file, adds the entry and renames a temporary file over it, with no lock. |
 | A concurrent append on Windows | One run returned `AGT advisory: policy evaluation failed: EPERM ... rename`. |
-| A hook's `"ask"` in a headless session | A `PreToolUse` `"ask"` is denied at once in `default`, `acceptEdits`, `bypassPermissions` and `dontAsk`, with 8 to 10 s per run. The tool's error text is the hook's reason. |
+| A hook's `"ask"` in a headless session | Measured on 2026-11-30, CLI 2.1.317, Windows 11, with the guard returning `"ask"` for a `Write` to `.claude/settings.json` in a `claude -p` session. In `default` and `acceptEdits` the write was refused with "Claude requested permissions to write to ..., but you haven't granted it yet". In `dontAsk` it was refused with "Permission to use Write has been denied because Claude Code is running in don't ask mode". In `bypassPermissions` the write went through, and the debug log reads `Hook returned 'ask' for Write, but an ask rule, a safety check, a ToolHost's person-only ask or plan mode requires the full permission pipeline`. An `"ask"` for a `Bash` write to the same file was denied in `bypassPermissions`, with the hook's reason as the tool error. `Edit`, `MultiEdit` and `NotebookEdit` were not measured. |
 | A hook's `"ask"` in a nested desktop session | Not established. The probe's hook did not load. |
 | `PostToolUse` `additionalContext` | It reaches the model for `Bash` and for an MCP tool, shown with AGT's own tool in place of a GitHub MCP read tool. For `WebFetch` it reaches the model inside the `web-fetch` subagent. |
 | MCP server | `plugin:agt-governance:agt_governance` connects on native Windows. |
@@ -1652,11 +1652,11 @@ Accepted bypasses for B1 to B4 are a shell variable (`f=.env; cat $f`), an inter
 | Field | Record |
 | --- | --- |
 | Incident | The incident is none, adopted on the user's request |
-| Blocked input | `echo hook > .git/hooks/pre-commit`: exit 2 with a `B4 protected write` line. An `Edit` of `.claude/settings.json` returns `"ask"`. |
+| Blocked input | `echo hook > .git/hooks/pre-commit`: exit 2 with a `B4 protected write` line. An `Edit` of `.claude/settings.json` returns `"ask"`, and is denied with a `B4 settings write` line where `permission_mode` is `bypassPermissions`. |
 | Permitted neighbour | `echo x > hooks/pre-commit` and an `Edit` of `src/settings.json`: exit 0 with no decision. |
 | Bypass | The accepted bypasses above. The `>\|` redirection. Writers the guard does not name, such as `sed -i`. Profiles it does not name, such as `~/.zshenv`. `git config core.hooksPath`. |
 | Host and revision | The host above, at `49b1785`. The headless result of an `"ask"` is under "AGT facts verified on 2026-11-29". |
-| Cost | False blocks: a write to any file named `.bashrc`, `.bash_profile`, `.profile` or `.zshrc`, inside a project too. A headless session cannot approve an `"ask"`, so the settings change becomes the user's step. Latency: the guard times above. Upkeep: a new path needs a change to `protected` or `settings` and a test case. |
+| Cost | False blocks: a write to any file named `.bashrc`, `.bash_profile`, `.profile` or `.zshrc`, inside a project too. A headless session cannot approve an `"ask"`, and a `bypassPermissions` session gets a denial, so the settings change becomes the user's step. Latency: the guard times above. Upkeep: a new path needs a change to `protected` or `settings` and a test case. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
