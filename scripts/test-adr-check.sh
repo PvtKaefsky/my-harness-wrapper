@@ -88,7 +88,8 @@ expect 'a valid child with its parent line' 0 "$R" children combined -- "$A/ADR-
 body "$(link ADR-TST-4-topic.md)"
 expect 'a valid combined ADR' 0 "$R" main combined "$BODY" 4 -- "$C children -> pass" 'pull request body -> pass'
 from single && echo x > code.txt && save
-body "$(link ADR-TST-2-single.md)"$'\r' ''
+cr=$'\r'
+body "$(link ADR-TST-2-single.md)$cr" ''
 expect 'a mechanical body with CRLF lines linking its parent' 0 "$R" single case "$BODY" 2 -- 'pull request body -> pass' "! $S name"
 expect 'a base that moved after the merge base' 0 "$R" ahead single -- "$S status -> pass" "! $A/ADR-TST-1-first.md status"
 from main && git rm -q "$A/ADR-TST-1-first.md" && sed -i '/ADR-TST-1/d' "$I" && save
