@@ -2859,7 +2859,7 @@ reads the hook input from stdin and decides, and bash prints the result.
 | Decision | Exit | Output |
 | --- | --- | --- |
 | Deny (B1 to B4) | 2 | One line on stderr, and one denial-log line. |
-| Ask (B4 on settings files) | 0 | A `permissionDecision` `"ask"` with its reason on stdout. No denial-log line. |
+| Ask (B4 on settings files, `permission_mode` not `bypassPermissions`) | 0 | A `permissionDecision` `"ask"` with its reason on stdout. No denial-log line. |
 | Added context (B6) | 0 | An `additionalContext` object on stdout. |
 | Allowed | 0 | None. |
 | `jq` absent, or input that is empty, malformed or not an object | 0 | One stderr line stating that the call was not checked. |
@@ -2871,6 +2871,7 @@ reads the hook input from stdin and decides, and bash prints the result.
 | `B2-metadata-endpoint` | The matched text around the address. |
 | `B3-download-exec` | The first and last words of the match, as in `curl ... sh`. |
 | `B4-protected-write` | The target path. |
+| `B4-settings-write` | The settings file path, in `bypassPermissions` mode. |
 
 The guard replaces control characters, U+2028, U+2029, U+202A to U+202E and
 U+2066 to U+2069 with `?` in its output and in the logged fields. It cuts
