@@ -125,7 +125,7 @@ scripts/adr-check.sh <repo> <base> <head> [<pr body file> <pr number>]
 | Mechanical, where the parent was opened before the rules merged and has no ADR to link | Not run |
 | In a repository with its own ADR convention | Not run |
 
-Exit 0 is a pass, 1 a failed check, and 2 a check that could not run, where the session stops and asks.
+Exit 0 is a pass, 1 a failed check, and 2 a check that did not run. After exit 2, the session corrects the cause the script prints and runs the check again; where that cannot be done, the session stops and asks.
 
 ## Specs, research records and sources
 
