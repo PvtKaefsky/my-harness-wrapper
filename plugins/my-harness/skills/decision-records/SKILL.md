@@ -13,11 +13,12 @@ conflict, the instructions win.
 ## When it applies
 
 - Every pull request a session opens carries its own ADR, except a mechanical one.
-- A mechanical pull request is one that holds only a version bump, one that syncs a branch or resolves a conflict, or one that fixes a review, deslop, ponytail or probe finding. It links its parent's ADR.
+- A mechanical pull request is one that holds only a version bump, one that syncs a branch or resolves a conflict, or one that fixes a review, deslop, ponytail or probe finding. It links its parent's ADR, except as "Statuses" states.
 - A fix that changes a recorded decision updates that ADR in the same pull request, unless the ADR has merged into the default branch. "Statuses" covers that case.
 - The rules cover pull requests opened after they merge. No earlier pull request gets an ADR.
 - A repository with its own ADR convention keeps it, and this skill's forms do not apply there.
 - In a major change, `my-harness:task-delegation` decides who writes each ADR and the combined one.
+- Where an ADR rule cannot be met, as where the check cannot run, the session stops and asks, and an open pull request stays a draft.
 
 ## Language
 
@@ -96,8 +97,8 @@ defaults are the agent's.
 
 After its merge into the default branch, an ADR changes only in its `Статус`
 line. A later ADR's pull request sets that line and the `Статус` cell of its
-index row. A fix that changes a decision in a merged ADR records the new
-decision in its own ADR.
+index row. A fix that changes a decision in such an ADR carries its own ADR,
+even where it would be mechanical.
 
 ## The link line
 
@@ -124,7 +125,7 @@ scripts/adr-check.sh <repo> <base> <head> [<pr body file> <pr number>]
 | Mechanical, where the parent was opened before the rules merged and has no ADR to link | Not run |
 | In a repository with its own ADR convention | Not run |
 
-Exit 0 is a pass, 1 a failed check, and 2 a check that could not run.
+Exit 0 is a pass, 1 a failed check, and 2 a check that could not run, where the session stops and asks.
 
 ## Specs, research records and sources
 
