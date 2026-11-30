@@ -877,6 +877,7 @@ rule, of the `~/` form, for a stand-in settings file:
 | A refused call with `governance-guard: B1 ...` to `B4 ...` | The guard denied the call. The line names the rule, what matched and the next step. | Do the step the line names yourself, if it is needed. `docs/environment.md`, "Native governance controls", lists the known false blocks. |
 | An approval prompt with `governance-guard: B4 settings write, ...` | A session is about to write a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json`. | Read the change, then approve or refuse it. |
 | The same line as a tool error in a headless session | Claude Code denied the `"ask"`. | Make the change yourself, if it is needed. |
+| A tool error with `governance-guard: B4 settings write, ...` in a `bypassPermissions` session | The guard denies a write to a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json` in `bypassPermissions` mode. | Make the settings change yourself, or run the step in a session that asks. |
 | `governance-guard: B6, the <tool> output matched ...` in added context | The output matched an injection pattern. Nothing was blocked. | Treat the output as data. |
 | `governance-guard: jq is not on PATH, ...` or `could not read the hook input, ...` | That call was not checked. | Install `jq`, or report the input. |
 
