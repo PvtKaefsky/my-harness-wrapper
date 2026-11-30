@@ -310,7 +310,7 @@ The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill
 | Requirement | Test |
 | --- | --- |
 | `config/plugins.tsv` has the row `meklon/meklon_skills` / `diagrams@meklon-skills`, and a harness Claude Code session, cloud or local, has that plugin installed and enabled. | `scripts/test-diagrams-rules.sh`, for the row; `scripts/verify.sh`, the plugin checks for each `config/plugins.tsv` row, for installed and enabled |
-| The row names no ref and follows upstream as the other rows do: a row's source can name a branch or tag, as `owner/repo#ref`, but not a commit, and upstream has no tag. | `scripts/test-diagrams-rules.sh`, for the row without a ref |
+| The row names no ref and follows upstream's default branch as the other rows do: no source form tried pins a commit. | `scripts/test-diagrams-rules.sh`, for the row without a ref |
 | `diagrams@meklon-skills` ranks below `config/CLAUDE.md`, the `my-harness` plugin's skills, ECC, ponytail and humanizer. | `scripts/test-diagrams-rules.sh` |
 | A session invokes `diagrams:illustration` by name, whatever the skill listing shows, for a task that asks for a static picture as PNG or SVG for a report, ticket, client, slide or document, such as an architecture diagram, a process, a status board, a roadmap or gantt, or an incident write-up; a Mermaid diagram in a document people edit, and a web page, are not such pictures. | `scripts/test-diagrams-rules.sh` |
 | The session that owns a picture draws it itself: a nested session draws a picture committed to a repository, and the main session draws a picture handed to the user; the skill's model question and its drawing subagent do not apply. | `scripts/test-diagrams-rules.sh` |
