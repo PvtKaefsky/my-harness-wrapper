@@ -2920,6 +2920,8 @@ It appends one JSON line to
 | `matched` | What matched, cut to 200 characters. The other text fields are cut to 100. |
 
 Control characters, U+2028 and U+2029 become `?`. The log has no rotation.
+`jq` runs with `MSYS2_ARG_CONV_EXCL='*'`, so Git Bash on Windows passes a
+field such as `/home/u/.netrc` to a native `jq.exe` unchanged.
 `umask 077` gives a new directory mode 0700 and a new file mode 0600, where the
 file system keeps modes. The function always returns 0 and prints nothing. It
 writes no line where `jq` is absent or fails, where both variables are unset, or
