@@ -443,7 +443,9 @@ A pull request that fails verification goes back to its nested session once,
 naming what failed. A conflict goes to the nested session that owns the
 conflicting files; a conflict in `docs/adr/README.md` goes to the pull
 request's own nested session, which merges the base branch in and keeps every
-row, newest first. Where the second attempt also fails, stop and ask the user.
+row, newest first. A return whose only cause is a conflict in that file does
+not count toward the bound on returns per failed verification, and is not an
+attempt. Where the second attempt also fails, stop and ask the user.
 
 ### 6. Ponytail review
 
