@@ -1,0 +1,1 @@
+Add a `--verbose` flag to main.py, with a test.
