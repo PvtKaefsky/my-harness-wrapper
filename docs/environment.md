@@ -1535,9 +1535,9 @@ The `config/plugins.tsv` row names no ref. A row's source can name a branch or a
 | Command | Result |
 | --- | --- |
 | `claude plugin marketplace add meklon/meklon_skills#main` | Exit 0; records `"ref": "main"` |
-| The same command with `meklon/meklon_skills#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, `fatal: Remote branch c2b58ff0083dc668609e4433d70ae0d4c1e167be not found in upstream origin` |
-| The same command with `meklon/meklon_skills@c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, the same line |
-| The same command with `https://github.com/meklon/meklon_skills.git#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, the same line |
+| The same command with `meklon/meklon_skills#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1; the output ends with the two lines "Please make sure you have the correct access rights" and "and the repository exists." |
+| The same command with `meklon/meklon_skills@c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1; the output ends with the two lines "Please make sure you have the correct access rights" and "and the repository exists." |
+| The same command with `https://github.com/meklon/meklon_skills.git#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, `fatal: Remote branch c2b58ff0083dc668609e4433d70ae0d4c1e167be not found in upstream origin` |
 | `git ls-remote https://github.com/meklon/meklon_skills` | The branches `main`, at `c2b58ff`, and `diagrams`, at `3056f40`; no tag |
 
 The facts under "The plugin at c2b58ff" and the runs below hold for that commit; a later upstream commit reaches a session without a change to this repository.
@@ -1551,7 +1551,7 @@ The facts under "The plugin at c2b58ff" and the runs below hold for that commit;
 | Permitted neighbour | The two requests under "The baseline runs", rerun with the bullet in place. Both passed: each session drew and handed over its picture, under "The runs with the bullet". |
 | Bypass | No hook enforces the bullet, and `scripts/test-diagrams-rules.sh` checks its text, not what a session does. A session that loads the plugin without the payload has `SKILL.md` alone, whose "Who draws" has a subagent draw. A picture drawn without the skill meets neither the kit's checks nor the render cap. |
 | Host and revision | Windows 11, Git Bash, the user's PC; the baseline on `main` at `fba6729c59b837d3951ef3df1dfb43e8dde6821e`, with `diagrams@meklon-skills` 0.1.0. The neighbour on the same host, at `9b589ca167f5b26366283a58dafa9c67b76e7b32`, with `diagrams@meklon-skills` 0.1.0. |
-| Cost | The first baseline request took 21 turns, 274 s and $1.75 without the bullet, and 31 turns, 179 s and $2.44 with it. The second took 13 turns, 69 s and $1.18 with it; its baseline figures are not recorded. With one run each, these figures do not separate the bullet's cost from variation between runs. False blocks: none in the two neighbour runs. Upkeep: the row follows upstream, so an upstream change to the skill's text or the kit can leave the bullet or the table above out of date. |
+| Cost | The first baseline request took 21 turns, 274 s and $1.75 without the bullet, and 31 turns, 179 s and $2.44 with it. The second took 17 turns, 544 s and $1.31 without it, with 4 renders, and 13 turns, 69 s and $1.18 with it. With one run each, these figures do not separate the bullet's cost from variation between runs. False blocks: none in the two neighbour runs. Upkeep: the row follows upstream, so an upstream change to the skill's text or the kit can leave the bullet or the table above out of date. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
