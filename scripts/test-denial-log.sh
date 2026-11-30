@@ -25,7 +25,7 @@ LOG="$CLAUDE_CONFIG_DIR/my-harness/denials.jsonl"
 check() {
   local label=$1 verdict=pass
   shift
-  if ! "$@"; then verdict=FAIL; fails=$((fails + 1)); fi
+  if ! "$@" >/dev/null; then verdict=FAIL; fails=$((fails + 1)); fi
   echo "$label -> $verdict"
 }
 
@@ -45,7 +45,7 @@ check "one denial -> one line with keys time, session, hook, rule, tool, matched
 LONG=$(printf '%500s' '' | tr ' ' m)
 rm -f "$LOG"; helper s-1 h r t "$(printf 'a\001b\nc\177d%s' "$LONG")"
 check 'matched with U+0001, a newline and U+007F, 504 characters -> cut to 200 characters, control characters replaced by ?' \
-  jq -e -s '.[0].matched | length == 200 and startswith("a?b?c?dm") and (test("[\u0000-\u001f\u007f]") | not)' "$LOG" >/dev/null
+  jq -e -s '.[0].matched | length == 200 and startswith("a?b?c?dm") and (test("[\u0000-\u001f\u007f]") | not)' "$LOG"
 
 ( umask 077 && : > umask-probe )
 if [ "$(stat -c %a umask-probe 2>/dev/null)" = 600 ]; then
@@ -56,11 +56,15 @@ else
 fi
 
 rm -f "$LOG"; helper s-1 h r t "$(printf 'a\342\200\250b\342\200\251c')"
-check 'matched with U+2028 and U+2029 -> both replaced by ?' jq -e -s '.[0].matched == "a?b?c"' "$LOG" >/dev/null
+check 'matched with U+2028 and U+2029 -> both replaced by ?' jq -e -s '.[0].matched == "a?b?c"' "$LOG"
+
+rm -f "$LOG"; helper s-1 h r t /169.254.169.254/; helper /s h r t /home/u/.netrc
+check 'matched /169.254.169.254/ and /home/u/.netrc, session /s -> logged unchanged, no path conversion' \
+  jq -e -s 'map(.matched) == ["/169.254.169.254/", "/home/u/.netrc"] and .[1].session == "/s"' "$LOG"
 
 rm -f "$LOG"; HUGE=$(head -c 300000 /dev/zero | tr '\0' h)
 ( . "$HELPER"; denial_log s-1 h r t "$HUGE" )
-check 'matched of 300,000 characters -> one line, matched cut to 200' jq -e -s 'length == 1 and (.[0].matched | length == 200)' "$LOG" >/dev/null
+check 'matched of 300,000 characters -> one line, matched cut to 200' jq -e -s 'length == 1 and (.[0].matched | length == 200)' "$LOG"
 
 rm -f "$LOG"; WIDE=$(printf '%1000s' '' | sed 's/ /\xf0\x9f\x98\x80/g'); QUOTES=$(printf '%1000s' '' | tr ' ' '"')
 helper "$WIDE" "$QUOTES" "$WIDE" "$QUOTES" "$WIDE"
@@ -77,7 +81,7 @@ for i in $(seq 20); do bash_in "gh pr create --title t$i --body-file $WORK/by.md
 check "20 concurrent attribution-guard denials -> 20 lines, each valid JSON, none holding the body file's contents (lines=$(lines "$LOG"))" \
   eval '[ "$(lines "$LOG")" -eq 20 ] && [ "$(jq -c . "$LOG" 2>/dev/null | wc -l)" -eq 20 ] && ! grep -a -q -F -e "$SECRET" -e "noreply@anthropic.com" "$LOG"'
 check 'attribution-guard line -> hook attribution-guard, rule attribution, tool Bash, matched the body file path' \
-  jq -e -s '.[0] | .hook == "attribution-guard" and .rule == "attribution" and .tool == "Bash" and (.matched | endswith("by.md"))' "$LOG" >/dev/null
+  jq -e -s '.[0] | .hook == "attribution-guard" and .rule == "attribution" and .tool == "Bash" and (.matched | endswith("by.md"))' "$LOG"
 
 rm -f "$LOG"
 bash_in "gh pr create --title t --body-file $WORK/clean.md" | bash "$GUARD" >/dev/null 2>&1
