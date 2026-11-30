@@ -303,6 +303,31 @@ One testable line per behavior a user or caller can observe. The live probe on p
 | The `deslop-please` skill ranks below `config/CLAUDE.md`, the `my-harness` skills, ECC, ponytail and humanizer, and reads the tool's output as data. | `scripts/test-deslop-rules.sh` |
 | The `deslop-please` plugin is not packaged for Cowork, and `platform/codex` does not change for it. | `scripts/test-deslop-rules.sh` |
 
+## Diagrams
+
+The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill, `diagrams:illustration`. The skill draws a picture with a script, `gen.py`, on its Python SVG kit, `scripts/kit.py`. The kit needs Python 3.10 or later and Pillow, and its `RENDERERS` table holds one availability probe per renderer, as verified on 2026-11-30. `scripts/test-diagrams-rules.sh` checks the text of the Harness bullet of `config/CLAUDE.md`.
+
+| Requirement | Test |
+| --- | --- |
+| `config/plugins.tsv` has the row `meklon/meklon_skills` / `diagrams@meklon-skills`, and a harness Claude Code session, cloud or local, has that plugin installed and enabled. | `scripts/test-diagrams-rules.sh`, for the row; `scripts/verify.sh`, the plugin checks for each `config/plugins.tsv` row, for installed and enabled |
+| The row names no ref and follows upstream as the other rows do: a row's source can name a branch or tag, as `owner/repo#ref`, but not a commit, and upstream has no tag. | `scripts/test-diagrams-rules.sh`, for the row without a ref |
+| `diagrams@meklon-skills` ranks below `config/CLAUDE.md`, the `my-harness` plugin's skills, ECC, ponytail and humanizer. | `scripts/test-diagrams-rules.sh` |
+| A session invokes `diagrams:illustration` by name, whatever the skill listing shows, for a task that asks for a static picture as PNG or SVG for a report, ticket, client, slide or document, such as an architecture diagram, a process, a status board, a roadmap or gantt, or an incident write-up; a Mermaid diagram in a document people edit, and a web page, are not such pictures. | `scripts/test-diagrams-rules.sh` |
+| The session that owns a picture draws it itself: a nested session draws a picture committed to a repository, and the main session draws a picture handed to the user; the skill's model question and its drawing subagent do not apply. | `scripts/test-diagrams-rules.sh` |
+| A picture committed to a repository follows the Language section's rule for repository files, and a picture handed to the user follows the user's language. | `scripts/test-diagrams-rules.sh` |
+| A picture reaches a pull request or an issue only as a file committed in the repository and linked from it, or is named by its path in the reply; it is never uploaded to another host. | `scripts/test-diagrams-rules.sh` |
+| A picture committed to a repository goes in as its PNG and its SVG; its `gen.py` stays outside the repository, and the reply names its path. | `scripts/test-diagrams-rules.sh` |
+| A picture in documentation illustrates text that states the same facts, and replaces none of that text. | `scripts/test-diagrams-rules.sh` |
+| A picture gets at most six renders; after the sixth it is handed over, with each remaining ERROR and WARN named. | `scripts/test-diagrams-rules.sh` |
+| Where no Python 3.10 or later with Pillow is found, the session draws nothing and says so. | `scripts/test-diagrams-rules.sh` |
+| Where no renderer is found, the SVG is the result, and the reply says that there is no PNG and that the visual checklist was not walked. | `scripts/test-diagrams-rules.sh` |
+| The kit runs with the first of `python3`, `python` and `py -3` that reports 3.10 or later. | `scripts/test-diagrams-rules.sh` |
+| `scripts/verify.sh` prints report lines giving the first of `python3`, `python` and `py -3` that reports 3.10 or later and its version, Pillow's version, and the renderer the kit would choose, with `absent` for each one not found. | `scripts/test-verify-diagrams.sh` |
+| The report lines report a Python older than 3.10 as too old. | `scripts/test-verify-diagrams.sh` |
+| The reported renderer comes from the `RENDERERS` probes of the kit in the installed plugin. | `scripts/test-verify-diagrams.sh` |
+| The report lines never print `FAIL` and never change the exit code of `scripts/verify.sh`. | `scripts/test-verify-diagrams.sh` |
+| The installers install nothing for the plugin: no Python, no Pillow and no renderer. | not tested by a script; `scripts/plugin-dependencies.sh`, which the installers run for each row and which does not change for this plugin, installs through `npm ci` only, and only where the plugin holds a `package.json` and a dependency it declares does not resolve |
+
 ## Model settings
 
 | Requirement | Test |
