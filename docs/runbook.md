@@ -505,6 +505,29 @@ only where the command itself sets `DISABLE_TELEMETRY=1`. Where the gate does
 not run, a package run without that assignment sends its search query to
 `play.googleapis.com/log`.
 
+### Diagrams
+
+The package is made the same way, from a clone of `meklon/meklon_skills` at a
+named commit.
+
+1. In the clone, write the package. It holds the contents of
+   `plugins/diagrams/`, with `.claude-plugin/plugin.json` at the archive root:
+
+   ```
+   git archive --format=zip --output=diagrams.plugin <commit>:plugins/diagrams
+   ```
+
+   Upstream's `LICENSE` is outside `plugins/diagrams/`, so the package does not
+   hold it.
+
+2. A chat session scans the archive for keys and validates it.
+3. Upload it through claude.ai and accept it there.
+
+The package is not committed to this repository. `config/CLAUDE.md` does not
+reach claude.ai, so the claude.ai Project instruction carries the harness
+rules. Whether claude.ai accepts the package and Cowork loads it is not
+verified.
+
 ### Ranking and hooks in Cowork
 
 The Project's instruction is not in this repository. It tells chat sessions to
@@ -528,6 +551,7 @@ new chat.
 | --- | --- |
 | The `my-harness` command writes a zip holding `.claude-plugin/plugin.json`, `agents/`, `evals/`, `hooks/` and `skills/` at its root | Verified with git 2.56 in Git Bash without `evals/`. With `evals/`, verified with git 2.43.0 in a cloud session on 2026-11-12 by `unzip -l` on `git archive --format=zip` of the branch head for #98. |
 | The `ponytail` and `humanizer` commands write zips of the paths they name | Verified by a Cowork chat session on 2026-11-12. In a clone of `DietrichGebert/ponytail`, the command at `96608e0` writes 31 files, the same byte for byte as the `ponytail.plugin` the user accepted, by `unzip` and `diff -r`. In a clone of `blader/humanizer`, the command at `b48c832` writes 15 files, and `claude plugin validate` passes them; no byte comparison of the humanizer package is recorded. Neither result covers another commit. |
+| The `diagrams` command writes a zip holding `.claude-plugin/`, `README.md`, `docs/` and `skills/` at its root | Verified with git 2.56.1 in Git Bash on 2026-12-01, in a clone of `meklon/meklon_skills` at `c2b58ff`: 30 files by `unzip -Z1`, as many as `git ls-tree -r` lists under `plugins/diagrams`. The result does not cover another commit, a byte comparison, the key scan or the validation. |
 | claude.ai accepts a package and a Cowork session loads it | Observed for `ponytail` and `humanizer` in a Cowork chat session on 2026-11-12. After the user accepted both packages, `~/.claude/plugins/synced/` held `humanizer` 4.0.0, `ponytail` 5.3.3, `my-harness` and `ecc`, by `ls` and each `plugin.json`. The session listed `humanizer:humanizer` and six `ponytail:` skills. Ponytail's `SessionStart` hook ran on resume: its output `PONYTAIL MODE ACTIVE — level: full` reached the session's context, and `~/.claude/.ponytail-active` held `full`. `~/.config/ponytail/band/` did not exist at that point, so the band's ledger had not been written. The session's transcript under `/root/.claude/projects/` holds 3 `hook_success` records under `SessionStart:resume` with `command` `Loading ponytail mode...` and none under `SessionStart:startup`. Its ledger, `/root/.config/ponytail/band/claude.csv` with `board.html`, was later first written at 10:19 UTC and rewritten at 11:18 UTC, at turn ends. For `my-harness.plugin`, a synced `my-harness` was present, and that synced copy is all that was observed. One session shows nothing about a later package or about ponytail's other hooks. |
 | A new Cowork chat runs ponytail's hooks | Not established. A new chat in the same Project on 2026-11-12 reads `id -un` `root`, `HOME` `/root` and hostname `vm`, with `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` unset, the long-running chat's values. Its synced ponytail is under `~/.claude/plugins/synced/<bucket>/ponytail/`, mtime 11:01:09 UTC, with `hooks/claude-band.json` listing `./band/register.tsx`, and `humanizer:humanizer` is in its skill listing. Across two turns its context holds no `PONYTAIL MODE ACTIVE` line; `/root/.claude/projects/` is absent; `/root/.config/ponytail/band/` is absent after its first turn completed; `~/.claude/.ponytail-band` is absent. The user reports no band above the prompt. These absences do not separate hooks that did not run from hooks whose output and files went outside the container. |
 | A Claude Code session holding both an installed plugin and a synced copy of the same name | In a cloud session with all four plugins installed (scratch config directory, CLI 2.1.322, issue #88), `claude plugin list` reports `ecc@synced`, `my-harness@synced`, `ponytail@synced` and `humanizer@synced` each as "from claude.ai not loaded", because the installed plugin of the same name takes precedence. The line reports the list's state, not what a session loaded. |
@@ -979,6 +1003,11 @@ test script itself, and `scripts/test-ab-probe.sh` as well for a change to
 section, to the `task-delegation` skill, to `plugins/deslop-please/`, to
 `.claude-plugin/marketplace.json`, to `config/plugins.tsv` or to the test
 script itself; it exits 0 only where every check passes. Run
+`scripts/test-diagrams-rules.sh` before committing a change to the Diagrams
+bullet of `config/CLAUDE.md`, to `config/plugins.tsv` or to the test script
+itself, and `scripts/test-verify-diagrams.sh` before committing a change to
+`scripts/verify.sh` or to the test script itself; each exits 0 only where
+every check it runs passes. Run
 `scripts/test-hook-forwarding.sh` before committing a change to `git-hooks/`
 or to that script. It exits 0 only where every case passes, and it needs a
 checkout holding commit `5f3f87a`. `bash -n` is not
