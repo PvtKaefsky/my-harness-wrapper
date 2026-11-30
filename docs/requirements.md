@@ -322,9 +322,10 @@ The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill
 | Where no Python 3.10 or later with Pillow is found, the session draws nothing and says so. | `scripts/test-diagrams-rules.sh` |
 | Where no renderer is found, the SVG is the result, and the reply says that there is no PNG and that the visual checklist was not walked. | `scripts/test-diagrams-rules.sh` |
 | The kit runs with the first of `python3`, `python` and `py -3` that reports 3.10 or later. | `scripts/test-diagrams-rules.sh` |
-| `scripts/verify.sh` prints report lines giving the first of `python3`, `python` and `py -3` that reports 3.10 or later and its version, Pillow's version, and the renderer the kit would choose, with `absent` for each one not found. | `scripts/test-verify-diagrams.sh` |
+| `scripts/verify.sh` prints report lines giving the first of `python3`, `python` and `py -3` that reports 3.10 or later and its version, and Pillow's version, with `absent` for each one not found, and a renderer line. | `scripts/test-verify-diagrams.sh` |
 | The report lines report a Python older than 3.10 as too old. | `scripts/test-verify-diagrams.sh` |
-| The reported renderer comes from the `RENDERERS` probes of the kit in the installed plugin. | `scripts/test-verify-diagrams.sh` |
+| The renderer line gives the first renderer whose probe passes among the `RENDERERS` probes of the kit in the installed plugin, in the kit's own order: the names in `KIT_RENDERER` where it is set and not empty, else the order of `RENDERERS`; the line states that a passing probe does not show that the renderer draws. | `scripts/test-verify-diagrams.sh` |
+| The renderer line prints `absent` only where the probes ran and none passed; where they did not run, it prints in place of `absent` that they were not run and why, as the first of these that applies: no Python 3.10 or later was found, the kit needs Pillow, `diagrams@meklon-skills` is not installed, or the error that stopped them. | `scripts/test-verify-diagrams.sh` |
 | The report lines never print `FAIL` and never change the exit code of `scripts/verify.sh`. | `scripts/test-verify-diagrams.sh` |
 | The installers install nothing for the plugin: no Python, no Pillow and no renderer. | not tested by a script; `scripts/plugin-dependencies.sh`, which the installers run for each row and which does not change for this plugin, installs through `npm ci` only, and only where the plugin holds a `package.json` and a dependency it declares does not resolve |
 
