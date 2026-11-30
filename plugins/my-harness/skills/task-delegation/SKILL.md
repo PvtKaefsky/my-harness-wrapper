@@ -234,9 +234,9 @@ branch, its exit-2 fallback and its report line are that skill's.
 
 The session's decision record rules and `my-harness:decision-records` set
 which pull requests carry an ADR, and its name, form and language. A
-repository with its own ADR convention keeps it: that convention is each
-brief's ADR duty, and replaces every other ADR rule of this skill, the
-combined-ADR part included.
+repository with its own ADR convention keeps it: each brief states that
+convention, which replaces the file names, index, acronym and status that
+every step of this skill and those rules give. The other ADR rules hold there.
 
 The check is `scripts/adr-check.sh <repo> <base> <head> [<pr body file>
 <pr number>]`, in the deployed harness copy step 9 names for the runner. The
@@ -260,8 +260,10 @@ clone. The first row that matches decides the run.
 | 1 | the check fails |
 | 2 | the check did not run: correct the cause it prints and run it again; where that cannot be done, stop and ask the user |
 
-- A fix that changes a recorded decision updates that ADR in the same pull
-  request, and its brief owns that ADR.
+- A fix that changes a decision recorded in an ADR that has not merged into
+  the default branch updates that ADR in the same pull request, and its brief
+  owns that ADR. A fix that changes one recorded in a merged ADR carries its
+  own ADR, even where it would be mechanical.
 - A mechanical pull request whose parent is not open yet gets its `ADR:` line
   from its nested session, once the orchestrator sends it the URL the parent's
   ADR will have.
@@ -318,8 +320,8 @@ branch, or the branch the task names.
   the first brief.
 - Sync the labels under "Labels", before the first brief, so parallel nested
   sessions never race to create the same label.
-- Read the repository's acronym from the `Акроним:` line of
-  `docs/adr/README.md`. Where that file does not exist, derive the acronym
+- Unless the repository has its own ADR convention, read its acronym from the
+  `Акроним:` line of `docs/adr/README.md`. Where that file does not exist, derive the acronym
   under the session's decision record rules, its clash check and the user's
   confirmation included, before the first brief.
 - For a major change, create the combined branch from the default branch's tip
