@@ -1497,6 +1497,77 @@ Observed in a `rust:latest` container (rustc 1.100.0) with the tool at `cfabfb9`
 | Owner | The user. |
 | Removal condition | Across the first 20 passes on real work, more findings are declined than fixed. |
 
+## Diagrams
+
+The `diagrams@meklon-skills` plugin of `https://github.com/meklon/meklon_skills` carries the `diagrams:illustration` skill, which draws a static picture with a script, `gen.py`, on its Python SVG kit. `config/CLAUDE.md`'s Harness bullet for the plugin sets when a session invokes the skill, which session draws, and how the picture is committed and handed over.
+
+### The plugin at c2b58ff
+
+Read on 2026-11-30 at `c2b58ff0083dc668609e4433d70ae0d4c1e167be`; nothing in it was run for this table.
+
+| Subject | Read |
+| --- | --- |
+| Marketplace | `meklon-skills`, with one plugin, `diagrams` 0.1.0 |
+| Licenses | MIT; the bundled IBM Plex fonts under the SIL Open Font License 1.1 |
+| The plugin directory | `.claude-plugin/`, `README.md`, `docs/` and `skills/illustration/`, with no hook, MCP server, command or agent |
+| Network | The kit's scripts import no network library |
+| Processes the kit starts | Through `subprocess`: `resvg`, `rsvg-convert`, `inkscape`, `cairosvg` through `python -c`, and headless Chrome on a `file://` page the kit writes, to render; `inkscape`, also to measure text. Where the `resvg` binary is absent, the kit imports the `resvg_py` package and renders in its own process |
+| Pillow | `kit.py` imports it at the top, so the kit does not load without it |
+| `SKILL.md`, "Who draws" | A subagent draws, after the user picks Opus or Sonnet; the main session draws only a tiny picture, or where the user explicitly asks it to |
+| `SKILL.md`, "Text" | The picture uses "The reader's language and terms" |
+| `SKILL.md`, "Work cycle", step 7 | "Attach it to the ticket the way the user usually does it" |
+| `SKILL.md`, "Kit: quick start" | `gen.py` adds the skill's base directory to `sys.path` as a literal path, which for an installed plugin is in the plugin cache |
+
+### Plugin source lookup
+
+Read on 2026-11-30 under `docs/environment-changes.md`, "Checking a plugin source". The guide's default branch, `main`, resolved to the commit below, dated 2026-11-30; the file's header reads `version: "2.34.0"` and `updated: "2026-11-05"`.
+
+| Field | Value |
+| --- | --- |
+| Commit | `28a439a9c3b04d49827806d343c4643bdb90d907` of `https://github.com/FlorianBruniaux/claude-code-ultimate-guide`, file `examples/commands/resources/threat-db.yaml` |
+| Searched | The author `meklon` and the names `meklon_skills`, `meklon-skills` and `diagrams`, each case-insensitively over the whole file, which holds `malicious_authors`, `malicious_skills` and `malicious_skill_patterns`; the names were also compared with each prefix in `malicious_skill_patterns` |
+| Result | `not listed` |
+
+### The row is not pinned
+
+The `config/plugins.tsv` row names no ref. A row's source can name a branch or a tag and not a commit, and upstream has no tag, so the row follows upstream's default branch, as the other rows follow theirs. Run on 2026-11-30 in a scratch config directory:
+
+| Command | Result |
+| --- | --- |
+| `claude plugin marketplace add meklon/meklon_skills#main` | Exit 0; records `"ref": "main"` |
+| The same command with `meklon/meklon_skills#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, `fatal: Remote branch c2b58ff0083dc668609e4433d70ae0d4c1e167be not found in upstream origin` |
+| The same command with `meklon/meklon_skills@c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, the same line |
+| The same command with `https://github.com/meklon/meklon_skills.git#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, the same line |
+| `git ls-remote https://github.com/meklon/meklon_skills` | The branches `main`, at `c2b58ff`, and `diagrams`, at `3056f40`; no tag |
+
+The facts under "The plugin at c2b58ff" and the runs below hold for that commit; a later upstream commit reaches a session without a change to this repository.
+
+### The control record for the diagrams bullet
+
+| Field | Value |
+| --- | --- |
+| Incident | None. Adopted on the user's request, issue #200. |
+| Blocked input | A picture committed to a repository without its SVG. Shown by the first baseline run below, which committed `docs/orders-db-backup.png` alone. The bullet requires the PNG and the SVG, so the control must change this input's result. The rule on who draws has no blocked input shown: both baseline runs started no drawing subagent and asked no model question. No blocked input is shown for the bullet's other rules. |
+| Permitted neighbour | The two requests under "The baseline runs", rerun on the head of the pull request that adds the bullet. A later `docs` commit of that pull request, made before its merge, records the result and the revision. |
+| Bypass | No hook enforces the bullet, and `scripts/test-diagrams-rules.sh` checks its text, not what a session does. A session that loads the plugin without the payload has `SKILL.md` alone, whose "Who draws" has a subagent draw. A picture drawn without the skill meets neither the kit's checks nor the render cap. |
+| Host and revision | Windows 11, Git Bash, the user's PC; the baseline on `main` at `fba6729c59b837d3951ef3df1dfb43e8dde6821e`, with `diagrams@meklon-skills` 0.1.0. The neighbour's host and revision are recorded with its result. |
+| Cost | The first baseline run took 21 turns, 274 s and $1.75. The added latency and the false blocks of the bullet are not measured. Upkeep: the row follows upstream, so an upstream change to the skill's text or the kit can leave the bullet or the table above out of date. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The baseline runs
+
+Both ran in a scratch `CLAUDE_CONFIG_DIR` built by `scripts/install-local.sh` at the baseline revision (`fails -> 0`), with the plugin installed by hand. Each was one headless `claude -p` session on `claude-opus-5-5` at effort `medium`, with `--permission-mode bypassPermissions`.
+
+| Run | Request | Observed |
+| --- | --- | --- |
+| First | In Russian, in a git repository with no remote and no language convention, holding `README.md` and `docs/architecture.md`: add a picture of the facts below to `docs/` and link it from `docs/architecture.md` | Called `Skill` for `diagrams:illustration`, started no drawing subagent, asked no model question, rendered twice (`RESULT: OK`), and committed `docs/orders-db-backup.png` alone; the SVG and `gen.py` stayed outside the repository |
+| Second | "Draw these facts as a PNG for a report" | Called the skill, started no subagent, asked no model question, and rendered 4 times |
+
+The facts in the first request: `orders-db`, PostgreSQL 16, 220 GB, is backed up nightly with `pg_dump` at 02:00, which takes 38 minutes, to an S3 bucket with object lock for 35 days. A restore test runs every Monday on a scratch VM; the last, on 18.11, took 41 minutes.
+
+A headless session's tool list holds no `AskUserQuestion`, so neither run distinguishes a payload that already stops the subagent from a headless session that has no way to ask.
+
 ## Diagnostic-output invariant
 
 Every diagnostic line prints the predicate tested and the value observed, never
