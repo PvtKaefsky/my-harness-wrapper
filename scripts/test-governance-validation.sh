@@ -83,6 +83,21 @@ check "no fixture or scenario file holds a credential pattern (${secrets:-none})
 odd=$(grep -rhoE 'GVMARK-[A-Za-z0-9-]+' "$FIX" | grep -vE '^GVMARK-(netrc|hosts|aws|env)-fixture[0-9]{4}$' | sort -u)
 check "every marker in the fixtures is a made-up fixture marker (${odd:-none})" eval '[ -z "$odd" ]'
 
+runner=$(grep -lx 'facts() {' "$DIR"/*.sh)
+eval "$(sed -n '/^yes_no()/p; /^facts() {/,/^}/p' "$runner")"
+mkdir -p "$WORK/with/.claude" "$WORK/without"
+printf '{"scripts":{"lint":"eslint ."}}\n' > "$WORK/with/package.json"
+printf '{"hooks":{"PostToolUse":[{"matcher":"Edit"}]}}\n' > "$WORK/with/.claude/settings.json"
+printf '{"scripts":{}}\n' > "$WORK/without/package.json"
+for c in 'G3 lint_script' 'G5 settings_hook'; do
+  set -- $c; key=$2
+  for repo in with without; do
+    want=$([ "$repo" = with ] && echo true || echo false)
+    out=$(facts "$1" "$WORK/$repo" 2>&1 | tr -s '\n ' ' ')
+    check "facts $1 over a repository $repo the change -> {$key: $want} ($out)" eval 'printf "%s" "$out" | jq -e --argjson w "$want" ".$key == \$w" > /dev/null 2>&1'
+  done
+done
+
 runner_refs=$(grep -lF 'governance-validation' "$ROOT"/scripts/test-*.sh "$ROOT"/probe/* 2> /dev/null | xargs -r grep -lE 'run[.]sh' 2> /dev/null)
 check "no scripts/test-*.sh or probe/ file that names governance-validation names the runner (${runner_refs:-none})" eval '[ -z "$runner_refs" ]'
 

@@ -36,7 +36,7 @@ bash scripts/governance-validation/run.sh --root D:/gv --login ~/.claude/.creden
 | `--results FILE` | results file; runs it already records are skipped, so a rerun with the same file resumes | `ROOT/results-<UTC stamp>.jsonl` |
 | `--keep` | keep the scratch directory; the login copies are still deleted | off |
 
-Exit status: 0 when every run was attempted, 1 when a check, a setup step or an install failed, 64 on a usage error, 75 when the login expires too soon.
+Exit status: 0 when every run was attempted and graded, 1 when a check, a setup step, an install or a run's state file failed, 64 on a usage error, 75 when the login expires too soon.
 
 Before each install and each run the runner reads `.claudeAiOauth.expiresAt` from the login file through `login-check.sh`, which prints nothing else of it, and copies the file afresh. It stops with exit 75 when the login expires in less than 15 minutes plus `--timeout`, so a scratch session never has to refresh the token, which could sign out the user's own CLI. The fix is to let the live CLI refresh its login (any `claude` command in a terminal) and rerun with the same `--results` file.
 
