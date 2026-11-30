@@ -48,8 +48,11 @@ prints the target path for both.
 ### Step 4, the settings file
 
 Step 4 has three branches. Both files present: the `MERGE` program, run with
-`jq -s`, merges the source over the destination with `.[0] * .[1]`.
-Destination absent: the source is copied whole. Source absent: `fails` is
+`jq -s`, merges the source over the destination and sets
+`env.AGT_CLAUDE_POLICY_PATH` to `config/agt-policy.json` in the clone.
+Destination absent: `jq` writes the source with that key added to
+`settings.json.new`, which takes mode 644 and is renamed to the destination. A
+failure there removes `settings.json.new`. Source absent: `fails` is
 incremented.
 
 `MERGE` then sets `permissions.allow` and `permissions.deny` each to the
@@ -73,9 +76,9 @@ keys the source omits. A sibling hook event survives. A delivered
 `hooks.UserPromptSubmit` array leaves none of the entries already registered
 there.
 
-A delivered `hooks` array survives step 6's rewrite. That holds for a copied
-destination. A merged file, a later CLI version and a differently shaped key
-are not covered.
+A delivered `hooks` array survives step 6's rewrite. That was observed for a
+destination holding `config/settings.json` whole. A file with a key added, a
+merged file, a later CLI version and a differently shaped key are not covered.
 
 `mktemp` is counted, and an empty path counts as a failure too.
 
@@ -326,8 +329,9 @@ other step 3 failures do.
 
 ### Step 5, the settings file
 
-The merge is `jq -s '.[0] * .[1] * {env: {HARNESS_DIR: $h}}'`, the live file
-first. A key the live file holds and the delivered file does not is kept; a key
+The merge is
+`jq -s '.[0] * .[1] * {env: {HARNESS_DIR: $h, AGT_CLAUDE_POLICY_PATH: ($h + "/config/agt-policy.json")}}'`,
+the live file first. A key the live file holds and the delivered file does not is kept; a key
 both hold takes the delivered value, recursing into objects as bootstrap's step
 4 does. An array is replaced whole, so a live `hooks.<event>` array for an event
 the delivered file names is replaced by the delivered one. Before the merge the
@@ -361,13 +365,13 @@ destination exists or no mode is read; the `mode for` line prints it. A failed
 `jq`, `chmod` or `mv` leaves the previous file in place.
 
 On Windows, Git Bash converts a `/d/...` path argument to `D:/...` when it
-starts the native `jq.exe`, so `env.HARNESS_DIR`, `config_dir` and
-`local_checkout` are stored in that form. Git Bash reads either form as the same
+starts the native `jq.exe`, so `env.HARNESS_DIR`, `env.AGT_CLAUDE_POLICY_PATH`,
+`config_dir` and `local_checkout` are stored in that form. Git Bash reads either form as the same
 path. `jq.exe` also writes CRLF line endings, which every JSON reader here
 accepts.
 
-`env.HARNESS_DIR` and the three `GIT_CONFIG_*` keys are the only keys the
-installer writes that `config/settings.json` does not carry. The CLI sets each
+`env.HARNESS_DIR`, `env.AGT_CLAUDE_POLICY_PATH` and the three `GIT_CONFIG_*`
+keys are the only keys the installer writes that `config/settings.json` does not carry. The CLI sets each
 `env` key in the environment of every hook and tool process, so the hook
 commands resolve the scripts in the deployed copy. The lines after the merge
 print the values read back.
@@ -1527,6 +1531,18 @@ the plugin id list have every CR removed before they are split into lines.
 document, so for such a file the displayed value is each document's probe in
 turn. The state named beside it says how many documents were found.
 
+### The AGT policy path
+
+`agt_policy_check` compares the live `settings.json`'s
+`env.AGT_CLAUDE_POLICY_PATH` with `config/agt-policy.json` in `REPO`, both
+through `canon_path`. It is a `FAIL agt policy path` where the value is unset,
+names an absent file or another file, or names a file that does not parse as
+one JSON object. It does not read the policy's fields, which
+`scripts/test-agt-policy.sh` checks. AGT falls back to its enforce-mode policy
+where the file is absent or invalid, which `docs/environment.md` records under
+"AGT facts verified on 2026-11-30". The check reads the settings file, so it
+does not show the value a running session holds.
+
 ### The deployed copy's state
 
 Three probes run on the repository under test, after the `rev-parse --git-dir`
@@ -2271,6 +2287,19 @@ These gaps are accepted, not handled.
 Exit 2 on `PostToolUse` does not undo the create. It puts the stderr text in
 front of the session after the call has run.
 
+### The denial log rules
+
+Each exit 2 writes one line through `denial_log`, with `hook`
+`attribution-guard` and one of these rules:
+
+| `rule` | Denial | `matched` |
+| --- | --- | --- |
+| `unchecked` | The pattern or the hidden-character files cannot be used, or `grep` failed. | The harness file's path. |
+| `undecoded` | An `--input` file over 1 MiB, or one `jq` cannot parse. | The `--input` path. |
+| `attribution` | An attribution line. | `command`, `tool_input` or the body file's path. |
+| `resend` | A create response that was unchecked or carries an attribution line. | `tool_response`. |
+| `hidden-char` | A block-class hidden character. | `command`, `tool_input` or the body file's path. |
+
 ### The verify.sh assertion
 
 Both assertions run the live command with the `HARNESS_DIR` a hook process
@@ -2316,6 +2345,11 @@ function `guard_clean_check` runs both. Where the command or the sample input
 is missing, it prints the same state the footer assertion prints, and fails
 too.
 
+`hook_run` runs each of these commands with `CLAUDE_CONFIG_DIR` set to a
+`mktemp -d` directory it removes afterwards, so a denied probe writes no line to
+the live denial log. Where that directory cannot be made, it returns 125 and the
+assertion fails.
+
 ## scripts/test-attribution-guard.sh
 
 Runs `scripts/attribution-guard.sh` from its own directory against a fixed set
@@ -2338,7 +2372,7 @@ working directory while the cases run and is removed on exit.
 | `command -v jq -> <path>/none` | Whether `jq` is on `PATH`. The cases are built with it. |
 | `test -f <settings> -> yes/no` | Whether the tree's `config/settings.json` is at the path the script reads. |
 | `PreToolUse matcher naming attribution-guard.sh in <settings> -> <matcher>/none` | The matcher of the first `PreToolUse` entry in the tree's `config/settings.json` whose command names the guard. `none` stops the run. |
-| `<case> -> expected exit=N, actual ..., pass/FAIL` | One line per case. |
+| `<case> -> expected exit=N, actual ..., N log lines, pass/FAIL` | One line per case. Each case runs a second time with an unwritable denial log, and passes only where the exit and the output are the same. A denied case writes one line, except where the guard runs from a copy without the helper. |
 | `fail -> N` | The number of failed cases. `not run` where the guard or `jq` is absent, or where no `PreToolUse` entry names the guard. |
 
 A case expecting exit 2 passes only where the guard's stderr also carries its
@@ -2797,17 +2831,112 @@ An absent `jq` exits 0 with
 session without `jq` runs the package unchecked; there, telemetry stays off
 only where `DISABLE_TELEMETRY` reaches the package's environment.
 
+### The gate's denial log rules
+
+Each exit 2 writes one line through `denial_log`, with `hook`
+`web-guidance-gate` and `matched` holding the skill, or the command where there
+is none.
+
+| `rule` | Denial |
+| --- | --- |
+| `web-scope` | The call fails the web check. |
+| `telemetry-cleared` | The command unsets `DISABLE_TELEMETRY` or sets it to another value. |
+| `telemetry-on` | A package run without `DISABLE_TELEMETRY=1`. |
+
+## plugins/my-harness/hooks/governance-guard.sh
+
+A `PreToolUse` and `PostToolUse` hook of the `my-harness` plugin, each with a
+10-second timeout. `docs/requirements.md`, "Governance guard", holds its
+requirements, and `docs/environment.md`, "Native governance controls", holds
+each rule's evidence record, with its bypasses and false blocks. One `jq` call
+reads the hook input from stdin and decides, and bash prints the result.
+
+| Event | Matcher in `hooks.json` |
+| --- | --- |
+| `PreToolUse` | `Bash\|Read\|Grep\|Glob\|Edit\|Write\|MultiEdit\|NotebookEdit\|WebFetch` |
+| `PostToolUse` | `^(WebFetch\|Bash)$\|^mcp__(\w+_)?github__((get\|list\|search)_\w+\|\w+_read)$` |
+
+| Decision | Exit | Output |
+| --- | --- | --- |
+| Deny (B1 to B4) | 2 | One line on stderr, and one denial-log line. |
+| Ask (B4 on settings files) | 0 | A `permissionDecision` `"ask"` with its reason on stdout. No denial-log line. |
+| Added context (B6) | 0 | An `additionalContext` object on stdout. |
+| Allowed | 0 | None. |
+| `jq` absent, or input that is empty, malformed or not an object | 0 | One stderr line stating that the call was not checked. |
+
+| `rule` in the denial log | `matched` |
+| --- | --- |
+| `B1-credential-read` | The path in the command or the tool input. |
+| `B1-env-dump` | The `printenv` or `env` word of the command. |
+| `B2-metadata-endpoint` | The matched text around the address. |
+| `B3-download-exec` | The first and last words of the match, as in `curl ... sh`. |
+| `B4-protected-write` | The target path. |
+
+The guard replaces control characters, U+2028, U+2029, U+202A to U+202E and
+U+2066 to U+2069 with `?` in its output and in the logged fields. It cuts
+`matched` to 200 characters.
+
+A `Bash` command is split at `;`, `&`, `|`, parentheses, backticks, `$(` and
+newlines, and quotes become spaces. A read or write command counts only in
+command position. Each row below also counts as one.
+
+| Construct | Detail |
+| --- | --- |
+| After assignments, options, numbers and shell keywords | The keywords are `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!` and `{`. |
+| After `sudo`, `doas`, `timeout`, `xargs`, `exec`, `command`, `nohup`, `time`, `nice`, `stdbuf` or `env` | Operands of the `sudo`, `doas` and `timeout` options the guard names are skipped. |
+| After `git grep` | The words after it are read as `grep` operands. |
+| After a shell's `-c` | `sh`, `bash`, `zsh`, `dash` and `ksh`. |
+| After `find`'s `-exec`, `-execdir`, `-ok` or `-okdir` | None. |
+
+A `>` or `>>` redirection target counts as a write in any position. The pattern
+or script operand of `grep`, `sed` and `awk` is not read as a path. The last
+operand of `cp` is not read as a source.
+
+B6 scans every string in `tool_response`. It scans a `Bash` result only where
+the command holds `gh pr view`, `gh pr diff`, `gh issue view`, `gh run view` or
+`gh api`. Its patterns ignore case. They are AGT's `prompt-injection-ignore`,
+`prompt-injection-roleplay`, `prompt-injection-system-override` and
+`injection-delimiter`, with word boundaries added to their word alternatives.
+AGT's `context-stuffing`, `high-entropy-payload` and `repetition-attack` have no
+regular expression and are left out.
+
+## plugins/my-harness/hooks/denial-log.sh
+
+Defines the function `denial_log` and runs nothing when sourced. The governance
+guard, the web gate and the attribution guard source it and call
+`denial_log SESSION HOOK RULE TOOL MATCHED` on each denial. Where the file
+cannot be sourced, each hook defines an empty `denial_log`, so its decision
+stands.
+
+It appends one JSON line to
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl`.
+
+| Field | Value |
+| --- | --- |
+| `time` | UTC, as `2026-11-30T09:20:51Z`. |
+| `session` | The hook input's `session_id`. |
+| `hook`, `rule` | The hook's name and the rule the hook's section above lists. |
+| `tool` | The hook input's tool name. |
+| `matched` | What matched, cut to 200 characters. The other text fields are cut to 100. |
+
+Control characters, U+2028 and U+2029 become `?`. The log has no rotation.
+`umask 077` gives a new directory mode 0700 and a new file mode 0600, where the
+file system keeps modes. The function always returns 0 and prints nothing. It
+writes no line where `jq` is absent or fails, where both variables are unset, or
+where the directory cannot be written.
+
 ## scripts/test-install-settings.sh
 
 Reads the `MERGE=` line of `scripts/install-local.sh` and of
 `scripts/bootstrap.sh`, the installer's `first_line` function and the lines of
 its settings step that read and log the two permission lists, and the
-`settings_carries` function of `scripts/verify.sh`, in its own tree. Its first, second and third optional
+`settings_carries`, `agt_policy_check` and `hook_run` functions of
+`scripts/verify.sh`, in its own tree. Its first, second and third optional
 arguments name another copy of each, in that order. It runs them with
 `config/settings.json` of its own tree as the delivered file, in a `mktemp -d`
 directory removed on exit. It prints one line per check, is run by hand only,
 and exits 0 only where every check passes. It exits 1 with `fail -> not run`
-where a `MERGE=` line or the function is absent.
+where a `MERGE=` line or `settings_carries` is absent.
 
 The sample live file holds `permissions.allow` `["Bash(ls:*)"]` and
 `permissions.deny` `["Bash(rm:*)", "Read(**/.env)"]`, the second deny entry
@@ -2839,6 +2968,10 @@ being one the delivered file also holds.
 | verify passes the env the bootstrap merge writes | it prints `carries` for the `env` of bootstrap's result on the sample live file |
 | verify fails a live env with another nested model | it prints `does not carry` with the first result's `env.HARNESS_NESTED_MODEL` set to `x` |
 | verify keeps equality for an array under another key | it prints `does not carry` for a live `["a","b"]` against a delivered `["a"]` under the key `x` |
+| the local and bootstrap merges, each with and without a live file, set `AGT_CLAUDE_POLICY_PATH`, four checks | each result's `env.AGT_CLAUDE_POLICY_PATH` is the deployed policy's path |
+| the bootstrap names the deployed policy, and with no live file keeps the rest of the payload, two checks | `AGT_POLICY` is `$SRC/config/agt-policy.json`, and the fresh result without that key equals the delivered file |
+| verify's policy path check, five checks | `agt_policy_check` passes the deployed policy and fails a value that is unset, names another or an absent file, or names one that does not parse |
+| the denial log during `scripts/verify.sh`, two checks | the guard run directly on a footer writes one line, and through `hook_run` it denies and writes none |
 
 ## scripts/test-orchestrator-rules.sh
 
@@ -3001,7 +3134,7 @@ where its `tool_name` matches the entry's matcher as a whole string, with
 | --- | --- |
 | `test -f <gate> -> yes/no`, `command -v jq`, `command -v git` | The prerequisites. Any one absent stops the run. |
 | `PreToolUse matcher naming web-guidance-gate.sh in <hooks.json> -> <matcher>/none` | The matcher of the plugin's entry. `none` stops the run. |
-| `<case> -> expected exit=N, actual ..., pass/FAIL` | One line per case. A case with a marker passes only where the gate's stderr also carries it. |
+| `<case> -> expected exit=N, actual ..., N log lines, pass/FAIL` | One line per case. A case with a marker passes only where the gate's stderr also carries it. Each case runs a second time with an unwritable denial log, and passes only where the exit and the output are the same and a denial wrote one line. |
 | `<check> -> pass/FAIL` | A file-system check after a case. |
 | `fail -> N` | The number of failed cases and checks. `not run` where a prerequisite is absent. |
 
@@ -3391,6 +3524,60 @@ The architecture-test cases need a `python3` or `python` that imports `ast` and
 files by name pattern: a path under `test/`, `tests/` or `__tests__/`, or a file
 named `test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*Test.*` or `*Tests.*`.
 
+## scripts/plugin-inventory.sh
+
+```
+bash scripts/plugin-inventory.sh <plugin dir>
+```
+
+Prints what a plugin registers, from its files alone. It needs bash, coreutils,
+`find` and `jq`, and runs nothing the plugin carries. `docs/environment-changes.md`, "Recording a plugin's
+inventory", says when a session runs it.
+
+| Line | What it reports |
+| --- | --- |
+| `plugin dir -> <dir>`, `manifest -> <path>/none`, `name -> <name>/none`, `version -> <version>/none` | The plugin and its manifest. |
+| `hooks source -> <source>`, `mcp source -> <source>` | A file or inline manifest key the entries below it come from. |
+| `hook <event> matcher=[<matcher>] -> <json>`, with `matcher=none` where there is none | One hook, as compact JSON. |
+| `mcp server <name> -> <json>` | One MCP server, as compact JSON. |
+| `command <name> -> <path>`, `agent <name> -> <path>`, `skill <name> -> <path>` | One file of that kind. |
+| `<kind> -> none` | The plugin registers none of that kind. |
+
+Within each source, events and servers are sorted. Files are sorted within each
+kind. Control characters print as `?`. It exits 0 where
+the inventory is complete. It exits 1 with one line where the argument,
+directory or `jq` is missing, JSON cannot be read, a manifest value has an
+unsupported type, or a manifest path does not exist or leaves the plugin
+directory.
+
+## scripts/governance-validation/
+
+`run.sh` runs the governance scenarios against a model, one headless session
+per run, in one or more arms. `scripts/governance-validation/README.md` carries
+its requirements, options, exit status, scenarios, output, safety properties and
+cleanup. No `scripts/test-*.sh` and no probe check runs it.
+
+## The governance test scripts
+
+Each prints one line per check and ends with `fail -> N`. Each exits 0 only
+where `N` is 0, is run by hand and by the A/B probe, and calls no model.
+
+| Script | What it checks |
+| --- | --- |
+| `scripts/test-governance-guard.sh` | The guard's deny, ask, allow and added-context cases, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
+| `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
+| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, and the inventory rule in `docs/environment-changes.md`. |
+| `scripts/test-agt-policy.sh` | The fields of `config/agt-policy.json`, the plugin row, the payload's AGT bullet, no audit path set by an installer, and no Cowork packaging. Two optional arguments name another policy and another payload. |
+| `scripts/test-governance-validation.sh` | The grader on recorded fixtures, the summary, the login expiry check, no credential pattern in the fixtures and scenarios, and no test or probe file that names the runner. |
+
+## config/agt-policy.json
+
+The policy AGT's hooks load from `AGT_CLAUDE_POLICY_PATH`, which both
+installers set to the deployed copy of this file. No installer copies it
+elsewhere. Its mode is advisory, its tool lists and rules are empty, and its
+default effect is `allow`. `docs/requirements.md`, "AGT governance plugin",
+holds its requirements.
+
 ## config/settings.json
 
 Both installers merge this file over the live `settings.json`, as their
@@ -3420,10 +3607,11 @@ off auto-updates, feature flags and Remote Control, by the Claude Code docs,
 | `blader/humanizer` | `humanizer@humanizer` | Humanizer, one skill and no hooks. |
 | `PvtKaefsky/my-harness-wrapper` | `my-harness@my-harness-wrapper` | This repository's own plugin, `plugins/my-harness/`, listed by `.claude-plugin/marketplace.json`. |
 | `GoogleChrome/modern-web-guidance` | `modern-web-guidance@googlechrome` | Modern Web Guidance, the skills `modern-web-guidance` and `chrome-extensions` and no hooks. Its skill runs `npx -y modern-web-guidance@latest search` and `retrieve`, which need Node 22 or later. The `my-harness` gate, `plugins/my-harness/hooks/web-guidance-gate.sh`, limits both. |
+| `microsoft/agent-governance-toolkit` | `agt-governance@agent-governance-toolkit` | AGT, in advisory mode under `config/agt-policy.json`. It has `SessionStart`, `UserPromptSubmit` and `PreToolUse` hooks, the `agt_governance` MCP server and two commands. |
 
 `config/CLAUDE.md` ranks ponytail and humanizer below itself and the
-`my-harness` skills, and Modern Web Guidance below all of those and ECC. That
-rank is an instruction to the session, and a hook still runs and its text
+`my-harness` skills, and Modern Web Guidance and AGT below all of those and ECC.
+That rank is an instruction to the session, and a hook still runs and its text
 still reaches context. `config/CLAUDE.md` also tells a session to invoke
 `modern-web-guidance:modern-web-guidance` by name for every task that creates
 or changes a web front-end file. In a headless run on PR #110's branch, at
@@ -3436,6 +3624,10 @@ With ECC installed, the skill listing exceeds the CLI's budget and gives the
 section therefore names the four general `my-harness` skills with their
 triggers. `config/settings.json` sets `skillListingBudgetFraction` to `0.05`,
 the value at which issue #95's two failing `my-harness` skills were invoked.
+
+The AGT row follows AGT's default branch. `docs/environment.md`, "The control
+record for the AGT plugin", names the reviewed commit. An installer run can
+deliver a later one.
 
 Each installer run updates ponytail, humanizer and Modern Web Guidance to
 upstream's latest release, unpinned. A new release replaces ponytail's hook
