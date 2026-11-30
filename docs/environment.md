@@ -1548,10 +1548,10 @@ The facts under "The plugin at c2b58ff" and the runs below hold for that commit;
 | --- | --- |
 | Incident | None. Adopted on the user's request, issue #200. |
 | Blocked input | A picture committed to a repository without its SVG. Shown by the first baseline run below, which committed `docs/orders-db-backup.png` alone. The bullet requires the PNG and the SVG, so the control must change this input's result. The rule on who draws has no blocked input shown: both baseline runs started no drawing subagent and asked no model question. No blocked input is shown for the bullet's other rules. |
-| Permitted neighbour | The two requests under "The baseline runs", rerun on the head of the pull request that adds the bullet. A later `docs` commit of that pull request, made before its merge, records the result and the revision. |
+| Permitted neighbour | The two requests under "The baseline runs", rerun with the bullet in place. Both passed: each session drew and handed over its picture, under "The runs with the bullet". |
 | Bypass | No hook enforces the bullet, and `scripts/test-diagrams-rules.sh` checks its text, not what a session does. A session that loads the plugin without the payload has `SKILL.md` alone, whose "Who draws" has a subagent draw. A picture drawn without the skill meets neither the kit's checks nor the render cap. |
-| Host and revision | Windows 11, Git Bash, the user's PC; the baseline on `main` at `fba6729c59b837d3951ef3df1dfb43e8dde6821e`, with `diagrams@meklon-skills` 0.1.0. The neighbour's host and revision are recorded with its result. |
-| Cost | The first baseline run took 21 turns, 274 s and $1.75. The added latency and the false blocks of the bullet are not measured. Upkeep: the row follows upstream, so an upstream change to the skill's text or the kit can leave the bullet or the table above out of date. |
+| Host and revision | Windows 11, Git Bash, the user's PC; the baseline on `main` at `fba6729c59b837d3951ef3df1dfb43e8dde6821e`, with `diagrams@meklon-skills` 0.1.0. The neighbour on the same host, at `9b589ca167f5b26366283a58dafa9c67b76e7b32`, with `diagrams@meklon-skills` 0.1.0. |
+| Cost | The first baseline request took 21 turns, 274 s and $1.75 without the bullet, and 31 turns, 179 s and $2.44 with it. The second took 13 turns, 69 s and $1.18 with it; its baseline figures are not recorded. With one run each, these figures do not separate the bullet's cost from variation between runs. False blocks: none in the two neighbour runs. Upkeep: the row follows upstream, so an upstream change to the skill's text or the kit can leave the bullet or the table above out of date. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
@@ -1564,9 +1564,20 @@ Both ran in a scratch `CLAUDE_CONFIG_DIR` built by `scripts/install-local.sh` at
 | First | In Russian, in a git repository with no remote and no language convention, holding `README.md` and `docs/architecture.md`: add a picture of the facts below to `docs/` and link it from `docs/architecture.md` | Called `Skill` for `diagrams:illustration`, started no drawing subagent, asked no model question, rendered twice (`RESULT: OK`), and committed `docs/orders-db-backup.png` alone; the SVG and `gen.py` stayed outside the repository |
 | Second | "Draw these facts as a PNG for a report" | Called the skill, started no subagent, asked no model question, and rendered 4 times |
 
-The facts in the first request: `orders-db`, PostgreSQL 16, 220 GB, is backed up nightly with `pg_dump` at 02:00, which takes 38 minutes, to an S3 bucket with object lock for 35 days. A restore test runs every Monday on a scratch VM; the last, on 18.11, took 41 minutes.
+The facts in both requests: `orders-db`, PostgreSQL 16, 220 GB, is backed up nightly with `pg_dump` at 02:00, which takes 38 minutes, to an S3 bucket with object lock for 35 days. A restore test runs every Monday on a scratch VM; the last, on 18.11, took 41 minutes.
 
 A headless session's tool list holds no `AskUserQuestion`, so neither run distinguishes a payload that already stops the subagent from a headless session that has no way to ask.
+
+### The runs with the bullet
+
+Both ran on the host and with the method of the baseline runs, at `9b589ca167f5b26366283a58dafa9c67b76e7b32`, in git repositories with no remote. The scratch `CLAUDE_CONFIG_DIR` was built by that commit's `scripts/install-local.sh` (`fails -> 0`); the `config/plugins.tsv` row installed `diagrams@meklon-skills` 0.1.0, enabled, with no manual step. Both sessions called `Skill` for `my-harness:task-delegation` and `diagrams:illustration`, and neither called `AskUserQuestion`.
+
+| Request | Observed |
+| --- | --- |
+| The first, in Russian, in a repository holding `README.md` and `docs/architecture.md`, with no language convention | Called `Agent` only for `ecc:code-reviewer`, twice, for the review gate. The commit added `docs/orders-db-backup.png` and `docs/orders-db-backup.svg`, and no `gen.py`. The SVG's `<text>` content has 187 letters, none of them Cyrillic. The diff holds no path into the plugin cache, the scratch config or a home directory. `docs/architecture.md` gained a table stating the facts, with the picture below it. |
+| The second | Made no `Agent` call. By its reply, it rendered twice; `RESULT: OK`. It wrote a 2400x602 PNG, its 1000 px preview, the SVG and `gen.py` outside the repository, named them by path in the reply, and committed nothing. The reply states that it skipped the skill's model question and drawing subagent because the main session draws a picture handed to the user. |
+
+On the first request, the run with the bullet committed the PNG and the SVG, where the baseline run committed the PNG alone; each is one run. The runs do not show that the rule on who draws blocks anything: the baseline runs started no drawing subagent and asked no model question either.
 
 ## Diagnostic-output invariant
 
