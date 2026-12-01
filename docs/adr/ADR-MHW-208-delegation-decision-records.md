@@ -5,6 +5,7 @@
 - Pull request: [#208](https://github.com/PvtKaefsky/my-harness-wrapper/pull/208)
 - Задачи: #199
 - Ответственный: PvtKaefsky
+- Родительское решение: [ADR-MHW-203](ADR-MHW-203-decision-records.md)
 
 ## Контекст
 
