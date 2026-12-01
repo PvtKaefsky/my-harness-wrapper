@@ -3370,10 +3370,10 @@ exits 1 with `fail -> not run` where a section it reads is absent.
 
 | Source | What the checks cover |
 | --- | --- |
-| `config/CLAUDE.md`, Language, Documentation, Harness, Git workflow and A/B probes | the ADR's language; which pull requests carry one; its folder, name, index, statuses and approval; questions; the skill's trigger; the body's first line; the order of work; the check's runs; when the combined pull request opens |
+| `config/CLAUDE.md`, Language, Documentation, Harness and Git workflow | the ADR's language; which pull requests carry one; its folder, name, index, statuses and approval; questions; the skill's trigger; the body's first line; the order of work; the check's runs; when the combined pull request opens |
 | `plugins/my-harness/skills/decision-records/SKILL.md` | the same rules, apart from when the combined pull request opens; the acronym, the header fields, the section catalogue, the exit codes, and research records and sources |
-| The skill's `templates/` | the three required sections, the six header fields, one `Акроним:` line and the index's columns |
-| `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, ADR ownership, the combined-ADR part, the brief, verification, index conflicts, the combined pull request, the approval, the report column and the subagent path |
+| The skill's `templates/` | the catalogue's sections and no other, the six header fields, the first status, the parent link, the child row, no mark of who made a decision, one `Акроним:` line, and the index's columns and row |
+| `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, questions, ADR ownership, the combined-ADR part, the empty commit and the early draft, the brief, verification, index conflicts, the combined pull request, the approval, the report column and the subagent path |
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 
