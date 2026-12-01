@@ -38,7 +38,7 @@ skill.
 It may:
 
 - edit the files its brief owns;
-- write its ADR and its rows in `docs/adr/README.md`, where its brief owns
+- write its ADR and its row in `docs/adr/README.md`, where its brief owns
   them, and set its pull request body's first line;
 - create its branch from the base branch, named under its own Git workflow
   rules, and update it from the base branch;
@@ -56,6 +56,10 @@ It may not:
 - register an issue: it reports a defect it finds and does not fix;
 - change a version number, unless its brief makes it the version-bump session;
 - edit a file its brief does not own.
+
+It writes no question into its ADR. It reports each one to the orchestrator
+before its pull request leaves draft or is reported ready, and the answer the
+orchestrator returns enters `Решение` as a decision.
 
 It reports in the shape its brief gives.
 
@@ -96,7 +100,7 @@ The orchestrator's actions are limited to:
 - reading code to decompose the task;
 - writing scratch files for analysis, under "Scratch files";
 - registering issues;
-- creating the combined branch and the worktrees;
+- creating the combined branch, with one empty commit, and the worktrees;
 - starting and briefing nested sessions;
 - verifying their pull requests;
 - running `ponytail:ponytail-review` on a branch's diff against its base;
@@ -106,8 +110,11 @@ The orchestrator's actions are limited to:
 - syncing labels and setting signal labels, under "Labels";
 - merging verified, conflict-free nested pull requests into the combined
   branch;
-- opening the combined pull request and keeping its description current;
+- opening the combined pull request as a draft before the first brief, and
+  keeping its description current;
 - answering comments on the combined pull request that ask for no change;
+- asking the user each question a nested session reports, under "Decision
+  records", and to approve the ADR, under step 10;
 - reporting.
 
 ### Scratch files
@@ -235,12 +242,15 @@ branch, its exit-2 fallback and its report line are that skill's.
 The session's decision record rules and `my-harness:decision-records` set
 which pull requests carry an ADR, and its name, form and language. A
 repository with its own ADR convention keeps it: each brief states that
-convention, which replaces the file names, index, acronym and status that
-every step of this skill and those rules give. The other ADR rules hold there.
+convention, which replaces the folders, file names, index, acronym and status
+that every step of this skill and those rules give. The other ADR rules hold
+there. A child is a nested pull request of a major change that has its own
+ADR.
 
-The check is `scripts/adr-check.sh <repo> <base> <head> [<pr body file>
-<pr number>]`, in the deployed harness copy step 9 names for the runner. The
-orchestrator runs it in a scratch clone, under
+The check is `scripts/adr-check.sh [--approved] <repo> <base> <head>
+[<pr body file> <pr number>]`, in the deployed harness copy step 9 names for
+the runner. Only step 10 passes `--approved`. The orchestrator runs the check
+in a scratch clone, under
 `env -i PATH="$PATH" HOME=<scratch directory>`, so no credential reaches it.
 The body is the pull request's, read from the forge into a file outside the
 clone. The first row that matches decides the run.
@@ -250,7 +260,6 @@ clone. The first row that matches decides the run.
 | Any, in a repository with its own ADR convention | none |
 | The combined-ADR part's | with its body and the combined pull request's number |
 | One with its own ADR, the combined pull request included | with its body and its own number |
-| A mechanical one whose parent was opened before the decision record rules merged and has no ADR | none |
 | A mechanical one whose parent will have an ADR that is not yet at its head | without a body and a number; none where `docs/adr/README.md` is not at its head either |
 | Any other mechanical one | with its body and its parent's number |
 
@@ -261,12 +270,15 @@ clone. The first row that matches decides the run.
 | 2 | the check did not run: correct the cause it prints and run it again; where that cannot be done, stop and ask the user |
 
 - A fix that changes a decision recorded in an ADR that has not merged into
-  the default branch updates that ADR in the same pull request, and its brief
-  owns that ADR. A fix that changes one recorded in a merged ADR carries its
-  own ADR, even where it would be mechanical.
+  the default branch updates that ADR in the same pull request, one a review
+  comment asks for included, and its brief owns that ADR. A fix that changes
+  one recorded in a merged ADR carries its own ADR, even where it would be
+  mechanical.
 - A mechanical pull request whose parent is not open yet gets its `ADR:` line
   from its nested session, once the orchestrator sends it the URL the parent's
   ADR will have.
+- The orchestrator asks the user, in its conversation, each question a nested
+  session reports for its ADR, and returns the answer to that session.
 
 ### 1. Decompose
 
@@ -286,13 +298,17 @@ the orchestrator.
     session, which depends on every part it documents, starts after they have
     merged, and merges before the version bump;
   - documentation only one part changes stays in that part's nested session.
-- Each part that is not mechanical owns its ADR and its row in
-  `docs/adr/README.md`. Sharing that index does not join two parts.
+- Each part that is not mechanical owns its ADR. The one part of a change that
+  does not split also owns that ADR's row in `docs/adr/README.md`; a child adds
+  none. Where that index is absent on the base branch, each part that writes an
+  ADR owns it and creates it. Sharing it does not join two parts.
 - A major change has one more part, the combined ADR: one nested session,
   which depends on every other part except the version bump, the documentation
   session included, starts after they have merged, and merges before the
-  version bump. It owns the combined ADR, the `Родительское решение` line in
-  each child's ADR, and the index rows. The combined ADR takes the combined
+  version bump. It owns the combined ADR, its index row, and the `Статус` line
+  in each child's ADR. The orchestrator approves a child's ADR by verifying and
+  merging its pull request, and the part sets the `Статус` of every merged
+  child's ADR to `Принято`. The combined ADR takes the combined
   pull request's number and the combined branch's words. The part's own pull
   request carries it in place of an ADR of its own, and its body links it.
 - For each nested session, record the nested sessions it depends on: one
@@ -325,10 +341,15 @@ branch, or the branch the task names.
   under the session's decision record rules, its clash check and the user's
   confirmation included, before the first brief.
 - For a major change, create the combined branch from the default branch's tip
-  and push it. Its name is `release/<words>`, or `release/<n>-<words>` where it
+  with one empty commit, which changes no file, and push it. Its name is
+  `release/<words>`, or `release/<n>-<words>` where it
   resolves exactly one issue, with the words chosen under the session's Git
   workflow rules. Where a workflow on the default branch triggers on a push to
   a branch that name matches, stop and ask the user before pushing it.
+- For a major change, then open the combined pull request from the combined
+  branch to the default branch as a draft, before the first brief, under the
+  session's pull request rules. Its number and the combined branch's words name
+  the combined ADR's folder and file.
 
 | Branch or pull request | Base | Merged by |
 | --- | --- | --- |
@@ -348,8 +369,10 @@ The brief then states, in this order:
 
 1. The goal.
 2. The owned files, each an exact path, except that the session's own ADR is
-   `docs/adr/ADR-<ACR>-<n>-<words>.md`, with `<n>` its pull request's number
-   and `<words>` its branch's words.
+   `docs/adr/ADR-<ACR>-<n>-<words>/ADR-<ACR>-<n>-<words>.md`, or, for a child,
+   `docs/adr/<folder>/nested/ADR-<ACR>-<n>-<words>.md`, with `<n>` its pull
+   request's number, `<words>` its branch's words, and `<folder>` the combined
+   ADR's folder. The combined-ADR part's paths are exact.
 3. The acceptance check: a command and its expected result.
 4. The base branch, the one its first line names: the nested session fetches
    it and cuts its branch from it, since a proposed session's worktree may be
@@ -389,7 +412,10 @@ Item 5 also states the review budget, with the files that count toward it,
 and the labels the session applies under "Labels". It gives the repository's
 acronym and the session's ADR duty, or, for a mechanical pull request, the
 parent ADR to link: its URL, the URL it will have, or that its parent is not
-open yet or has no ADR. In a repository where the
+open yet. For a child, it also gives the combined ADR's folder and file name,
+and states that the child's ADR carries `Родительское решение` from its first
+commit, linking the combined ADR as `../ADR-<ACR>-<n>-<words>.md`. In a
+repository where the
 `deslop-please` tool finds a Rust, Python, TypeScript or JavaScript project,
 item 5 also states that the nested session runs the deslop pass, under
 "Deslop pass", and reports its report line. For research work it also
@@ -513,21 +539,21 @@ the review gate's reviewers have approved every commit on the branch.
 
 ### 8. The combined pull request
 
-Once the first nested pull request has merged into the combined branch, the
-orchestrator opens the combined pull request from the combined branch to the
-default branch as a draft, under the session's pull request rules. Once every
-nested pull request the decomposition sets is merged, the version bump last,
-these run in this order:
+The combined pull request is open as a draft since step 2. Once every nested
+pull request the decomposition sets is merged, the version bump last, these
+run in this order:
 
 1. the combined branch's deslop pass, its two runs and their fixes, under
    "Deslop pass";
 2. the combined branch's ponytail pass and its fixes, under step 6;
-3. the A/B probe on the resulting head, under step 9.
+3. the A/B probe on the resulting head, under step 9;
+4. the approval of the combined ADR, under step 10.
 
-The pull request leaves draft once the probe's verdict is not blocked, so the
-probe output it carries describes the commit that merges, and once
-`scripts/adr-check.sh`, run on that commit under "Decision records", exits 0
-where that section has a run for it. A failure in a file goes to a nested
+The pull request leaves draft once the probe's verdict is not blocked, and
+once `scripts/adr-check.sh`, run on the probed commit under "Decision
+records", exits 0 where that section has a run for it. Only step 10's
+status-only commit separates the probed commit from the one that merges.
+A failure in a file goes to a nested
 session as a fix, and the probe and the check run again after it merges; the
 orchestrator corrects a failure in the body itself. The description's first
 line links the combined ADR, as the session's decision record rules state. It
@@ -585,6 +611,28 @@ for a major change, the combined pull request stays a draft whose description
 states "A/B not run"; for a change that does not split, the orchestrator's
 report states "A/B not run".
 
+### 10. Approval of the ADR
+
+After the probe, or after verification where no probe runs, the orchestrator
+asks the user in its conversation to approve the standalone or combined ADR.
+
+- Each change the user requests there goes through a nested session and the
+  review gate and updates the ADR, which its brief owns. Then the probe, where
+  one ran, runs again, and the orchestrator asks again.
+- On approval, one nested session makes the status-only commit. It sets
+  `Принято` in the ADR's `Статус` line and in the `Статус` cell of its index
+  row, and changes nothing else. It carries no ADR of its own, no ponytail pass
+  and no new probe, and may follow the version bump.
+- For a major change, that commit is its own mechanical pull request, which the
+  orchestrator verifies under step 5 and merges into the combined branch at the
+  verified head. For a change that does not split, the branch's nested session
+  adds it to its pull request, and the orchestrator verifies the new head under
+  step 5.
+- On the new head, the orchestrator runs `scripts/adr-check.sh --approved` with
+  the pull request's body and number, where "Decision records" has a run for
+  it. It reports the pull request ready to merge only after the status-only
+  commit and a pass of that run.
+
 ### Bounds
 
 | Bound | Value |
@@ -596,6 +644,7 @@ report states "A/B not run".
 | Ponytail passes per branch | two |
 | Deslop head runs per branch | two, the orchestrator's verification run of a change that does not split not counted |
 | Order on the combined branch | the combined-ADR part, then the version bump, then the deslop pass's two runs and their fixes, then the ponytail pass and its fixes, then the A/B probe |
+| Order after the A/B probe, or after verification where none runs | the user's approval of the standalone or combined ADR, then the status-only commit, then `scripts/adr-check.sh --approved`, then the report that the pull request is ready to merge |
 | Levels | one: a nested session starts no session and no executor |
 
 Where the task cannot be finished inside a bound, stop and ask the user.
@@ -687,7 +736,15 @@ number, so it is written once the pull request is open as a draft, after
 step 8. Where the task splits, the ADR's subtask holds nothing else, counts
 toward the five and depends on every other subtask. The session runs
 `scripts/adr-check.sh`, under its decision record rules, before the pull
-request leaves draft or is reported ready.
+request leaves draft or is reported ready. Before then, it asks the user each
+question the ADR raises, and the answer enters `Решение` as a decision.
+
+After the probe, or after verification where no probe runs, the session does
+step 10 of the orchestrated path itself. It asks the user to approve the ADR,
+makes each change they request as it makes any other change on this path, runs
+the probe again where one ran, and asks again. On approval, it makes the
+status-only commit and runs `scripts/adr-check.sh --approved` on the new head.
+It reports the pull request ready to merge only after that commit and a pass.
 
 ### 3. Route each subtask
 
