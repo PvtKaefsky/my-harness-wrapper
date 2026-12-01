@@ -179,6 +179,8 @@ done
 if [ $# -eq 5 ]; then
   why="the first line is not 'ADR: <URL>' with the path of the ADR numbered $NUM at its end"
   if [[ $first =~ ^ADR:\ https?://[^[:space:]?#]+$ ]]; then
+    [[ $first =~ /($DIR/ADR-[A-Z0-9]+-$NUMBER-$WORDS\.md)$ && -z ${TEXT[${BASH_REMATCH[1]}]+set} ]] &&
+      why="${BASH_REMATCH[1]} is absent at head"
     while IFS= read -r path; do
       [[ -n $path && $first == */"$path" ]] && why=
     done <<<"${NUMBERED[$NUM]:-}"
