@@ -3313,7 +3313,7 @@ test or git is absent.
 | Header | each field missing or empty, a `Pull request` that is not a link, a field after the first `##` heading, and five unknown statuses |
 | Children | a missing row, a table outside its section, a row whose file is absent, and a row with another pull request |
 | Index | an unlisted ADR, added or unchanged, a row with another number or ID, an absent index, and a missing or doubled acronym line |
-| Body | a first line that is not the ADR's link, an empty body, and a number with no ADR |
+| Body | a first line that is not the link to the ADR of the given number, an empty body, linked file names outside the ADR file-name form, and a link to an ADR absent at the head: with a given number that has an ADR or has none, with other characters in the URL, and where the index is absent too |
 | Hostile input | a file name, header and row holding shell commands, none of which runs |
 | Exit 2 | each cause "Output and exit status of the ADR check" lists, except a failed read of the files or the diff |
 
