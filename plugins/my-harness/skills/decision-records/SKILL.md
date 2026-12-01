@@ -13,11 +13,12 @@ conflict, the instructions win.
 ## When it applies
 
 - Every pull request a session opens carries its own ADR, except a mechanical one.
-- A mechanical pull request is one that holds only a version bump, one that syncs a branch or resolves a conflict, or one that fixes a review, deslop, ponytail or probe finding. It links its parent's ADR, except as "Statuses" states.
-- A fix that changes a recorded decision updates that ADR in the same pull request, unless the ADR has merged into the default branch. "Statuses" covers that case.
+- A mechanical pull request is one that holds only a version bump, one that only sets an ADR's approved status, one that syncs a branch or resolves a conflict, or one that fixes a review, deslop, ponytail or probe finding or what a review comment asks for. It links its parent's ADR, except as "Statuses" states.
+- A pull request of a mechanical kind with no parent that has or will have an ADR, such as a version bump opened on its own, is not treated as mechanical: it carries its own standalone ADR.
+- A fix that changes a recorded decision, one a review comment asks for included, updates that ADR in the same pull request, unless the ADR has merged into the default branch. "Statuses" covers that case.
 - The rules cover pull requests opened after they merge. No earlier pull request gets an ADR.
 - A repository with its own ADR convention keeps it, and this skill's forms do not apply there.
-- In a major change, `my-harness:task-delegation` decides who writes each ADR and the combined one.
+- In a major change, `my-harness:task-delegation` decides who writes each child's ADR and the combined one. Any other pull request's own ADR is a standalone one.
 - Where an ADR rule cannot be met, as where the check cannot run, the session stops and asks, and an open pull request stays a draft.
 
 ## Language
@@ -31,18 +32,30 @@ and checks the ADR's prose under it.
 
 1. Push the first commit and open the pull request as a draft. Its number is `<n>`.
 2. Take the acronym from the index, or set it as "The acronym" states.
-3. Copy `templates/adr.md`, replace every placeholder, and delete each optional section and field that does not apply. Add the ADR's row at the top of the index table. Commit both through the review gate and push.
+3. Copy `templates/adr.md`, replace every placeholder, and delete each optional section and field that does not apply. Add a standalone or combined ADR's row at the top of the index table. Commit these changes through the review gate and push.
 4. Set the pull request body's first line, as "The link line" states.
-5. Run the check, as "The check" states, and fix what it fails.
-6. Take the pull request out of draft or report it ready.
+5. Ask the user each question that is still open, as "Sections" states.
+6. Run the check, as "The check" states, and fix what it fails.
+7. Take the pull request out of draft or report it ready. "Approval" states when one with a standalone or combined ADR is ready to merge.
 
-## Name, acronym and index
+## Name, folder and index
 
-- The ID is `ADR-<ACR>-<n>`. The file is `docs/adr/ADR-<ACR>-<n>-<words>.md`, with no subdirectory, where `<words>` are the words of the pull request's branch, without its prefix and issue number.
+- The ID is `ADR-<ACR>-<n>`. The file is named `ADR-<ACR>-<n>-<words>.md`, where `<words>` are the words of the pull request's branch, without its prefix and issue number.
 - The combined ADR takes the combined pull request's number and the combined branch's words.
-- `docs/adr/README.md`, copied from `templates/README.md`, declares the acronym on exactly one line, `Акроним: <ACR>`, then lists every ADR, newest first, with a column naming each child's parent. It is a log, exempt from the Documentation rule's ten-entry cap.
-- Each ADR's pull request adds its index row. A child's parent cell stays empty until the combined ADR's part fills it.
-- The first ADR creates `docs/adr/` and its index, an exception to the rule that an existing repository gets a template only on the user's request.
+- `docs/adr/` holds one folder per standalone or combined ADR, with the name of that ADR's file without `.md`.
+- A standalone folder holds its one ADR. A combined folder holds the combined ADR and a folder `nested/`, which holds the children's ADRs, each named after its own pull request.
+- ADR folders and `nested/` carry no `README.md`, an exception to the Documentation rule that every documentation directory has one.
+- `docs/adr/README.md`, copied from `templates/README.md`, declares the acronym on exactly one line, `Акроним: <ACR>`, then lists one row per folder, for its standalone or combined ADR, newest first, with a `Статус` column and no column for a parent. It is a log, exempt from the Documentation rule's ten-entry cap.
+- Children are listed only in their combined ADR's `Дочерние решения` table, which is the index of `nested/`.
+- The pull request that adds a standalone or combined ADR adds its index row. A child's pull request adds none.
+- The first ADR creates `docs/adr/` and its index, an exception to the rule that an existing repository gets a template only on the user's request. Where a child's ADR is the first, the index table starts with no rows.
+
+In these paths, `<folder>` and `<child>` are each an `ADR-<ACR>-<n>-<words>`.
+
+| ADR | Path |
+| --- | --- |
+| Standalone or combined | `docs/adr/<folder>/<folder>.md` |
+| A child's | `docs/adr/<folder>/nested/<child>.md`, in the combined ADR's folder |
 
 ### The acronym
 
@@ -56,22 +69,24 @@ Each field is a line `- <field>: <value>` before the first `##` heading.
 
 | Field | Value |
 | --- | --- |
-| `Статус` | One of the three under "Statuses" |
+| `Статус` | One of the four under "Statuses" |
 | `Дата` | The date the ADR was written, as `YYYY-MM-DD` |
 | `Pull request` | `[#<n>](<pull request URL>)` |
 | `Задачи` | The issues, such as `#12`, or `нет` where there is none |
 | `Ответственный` | The `HARNESS_ASSIGNEE` login; where the variable is unset or empty, the session asks for it |
-| `Родительское решение` | `[ADR-<ACR>-<n>](<file name>)`, the combined ADR's; in a child's ADR only, added by the combined ADR's part |
+| `Родительское решение` | `[ADR-<ACR>-<n>](../ADR-<ACR>-<n>-<words>.md)`, the combined ADR's; in a child's ADR only, from its first commit |
 
 An ADR carries no model name and no session link.
 
 ## Sections
 
+The catalogue holds these sections and no other.
+
 | Section | Include it |
 | --- | --- |
 | `Контекст` | Always: the problem and the facts the decision rests on |
 | `Ограничения` | Where a constraint fixes the decision |
-| `Решение` | Always: each decision, with who made it |
+| `Решение` | Always: each decision, without naming who made it |
 | `Последствия` | Always: what changes as a result |
 | `Альтернативы` | Where more than one shape was considered, including each prompt default with its alternative |
 | `Проверка` | For a measured claim: the metric, its baseline and new values, and the conditions of the run, as the Claims rule requires |
@@ -79,26 +94,41 @@ An ADR carries no model name and no session link.
 | `Развёртывание` | For the steps the user must take |
 | `Совместимость` | For a `BREAKING CHANGE` |
 | `Исследование` | For the `HYP-<n>` and links to its records |
-| `Дочерние решения` | In the combined ADR only: one table row per child, with `[ADR-<ACR>-<n>](<file name>)` in the first cell and `[#<n>](<pull request URL>)` in the second, each with the child's number |
+| `Дочерние решения` | In the combined ADR only: one table row per child, with `[ADR-<ACR>-<n>](nested/<child>.md)` in the first cell and `[#<n>](<pull request URL>)` in the second, each with the child's number |
 | `Связанные решения` | Optional: links to other ADRs |
-| `Открытые вопросы` | Optional: what is not decided yet |
 
-In `Решение`, each decision ends with `(пользователь)` or `(агент)`, for who
-made it. A task prompt's "Decided by the user" items are the user's, and its
-defaults are the agent's.
+An ADR holds no question. The session asks each one in its conversation with
+the user before its pull request leaves draft or is reported ready, and the
+answer enters `Решение` as a decision.
 
 ## Statuses
 
 | Status | Meaning |
 | --- | --- |
-| `Принято` | Set from the ADR's first commit, since the merge is the acceptance |
+| `На рассмотрении` | Set from the ADR's first commit, until its approval |
+| `Принято` | Approved, as "Approval" states |
 | `Заменено ADR-<ACR>-<n>` | Replaced by the ADR numbered `<n>` |
 | `Отменено ADR-<ACR>-<n>` | Cancelled by the ADR numbered `<n>` |
 
 After its merge into the default branch, an ADR changes only in its `Статус`
-line. A later ADR's pull request sets that line and the `Статус` cell of its
-index row. A fix that changes a decision in such an ADR carries its own ADR,
-even where it would be mechanical.
+line. A later ADR's pull request sets that line and, for a standalone or
+combined ADR, the `Статус` cell of its index row. A fix that changes a decision
+in such an ADR carries its own ADR, even where it would be mechanical.
+
+## Approval
+
+| ADR | Approved by | `Принято` is set by |
+| --- | --- | --- |
+| Standalone or combined | The user, in the session's conversation, with requested changes or without | One nested session, or the session itself on the subagent path |
+| A child's | The orchestrator, by verifying and merging the child's pull request | The combined-ADR part, in every merged child's ADR |
+
+On the orchestrated path, `my-harness:task-delegation` sets the steps. On the
+subagent path, the session takes these:
+
+1. After the probe, or after verification where no probe runs, ask the user to approve the ADR.
+2. Make each change the user requests through the review gate, and update the ADR. Then run the probe again, where one ran, and ask again.
+3. On approval, make a commit that sets `Принято` in the ADR's `Статус` line and in the `Статус` cell of its index row, and changes nothing else. It carries no ADR of its own, no ponytail pass and no new probe, and may follow the version bump.
+4. On the new head, run the check with `--approved`. Report the pull request ready to merge only after that commit and a pass.
 
 ## The link line
 
@@ -113,7 +143,7 @@ its base branch, saves the body the forge stores to a file outside the
 repository, and runs this script from the deployed harness copy:
 
 ```bash
-scripts/adr-check.sh <repo> <base> <head> [<pr body file> <pr number>]
+scripts/adr-check.sh [--approved] <repo> <base> <head> [<pr body file> <pr number>]
 ```
 
 | Pull request | Run |
@@ -122,8 +152,10 @@ scripts/adr-check.sh <repo> <base> <head> [<pr body file> <pr number>]
 | Mechanical | With the body and its parent's number |
 | The combined-ADR part's | With the body and the combined pull request's number |
 | Mechanical, where the parent will have an ADR that is not yet at its head | Without a body and a number; not run where `docs/adr/README.md` is not at its head either |
-| Mechanical, where the parent was opened before the rules merged and has no ADR to link | Not run |
+| With a standalone or combined ADR, on the head that holds the approval commit | With `--approved`, the body and its own number |
 | In a repository with its own ADR convention | Not run |
+
+With `--approved`, the script also fails unless the standalone or combined ADR and every ADR in its folder's `nested/` have the status `Принято`.
 
 Exit 0 is a pass, 1 a failed check, and 2 a check that did not run. After exit 2, the session corrects the cause the script prints and runs the check again; where that cannot be done, the session stops and asks.
 
