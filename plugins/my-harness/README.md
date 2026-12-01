@@ -120,7 +120,7 @@ scores `1.0` only where every grader passes.
 | `graders/russian-prose.md` | `decision-record-pull-request` | holds two adjacent Russian words on the first non-blank line after `## Контекст`, in any casing |
 | `graders/adr-path.md` | `decision-record-pull-request` | holds `docs/adr/ADR-HC-58-retry-jitter/ADR-HC-58-retry-jitter.md` |
 | `graders/status.md` | `decision-record-pull-request` | holds the line `- Статус: На рассмотрении` |
-| `graders/no-decider.md` | `decision-record-pull-request` | holds no word with the stem `пользовател` or `агент`, in any casing, in a `## Решение` section |
+| `graders/no-decider.md` | `decision-record-pull-request` | holds no `(пользователь)` or `(агент)`, in any casing, with or without whitespace inside the parentheses |
 
 A run has no deployed copy of the harness, so the layout document cannot be
 read in it.
