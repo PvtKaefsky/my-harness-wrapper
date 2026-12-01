@@ -11,7 +11,9 @@ One of those skills, `my-harness:decision-records`, sets how a pull request
 records why its change was made. Every pull request a session opens carries a
 Russian decision record (ADR) under `docs/adr/` and links it on its body's
 first line. A mechanical pull request links its parent's ADR there and carries
-none. A repository with its own ADR convention keeps it.
+none. You approve a standalone or combined ADR in the session's conversation,
+and the orchestrator approves each child's by merging its pull request. A
+repository with its own ADR convention keeps it.
 
 ## Contents
 
@@ -29,7 +31,7 @@ none. A repository with its own ADR convention keeps it.
 | `skills/research-workflow/SKILL.md` | What the agent decides and what it only proposes in research work: the boundary with the researcher, the modes, the task specification, stages S0 to S6, change categories, escalation, records and the definition of done. |
 | `skills/research-workflow/references/stages.md` | Each stage's actions by mode, and the agent's rules for it. |
 | `skills/research-workflow/references/records.md` | The `research/` layout, IDs and statuses, runs, provenance and documentation events. |
-| `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the name, acronym and index, the header fields, the section catalogue, the statuses, the body's first line and the check. |
+| `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the folders, name, acronym and index, the header fields, the section catalogue, the statuses and approval, questions, the body's first line and the check. |
 | `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
 | `agents/executor.md` | The agent for a coding subtask no specialist matches, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for an analysis subtask no specialist matches, in an analysis-only session such as Cowork. |
@@ -116,6 +118,9 @@ scores `1.0` only where every grader passes.
 | `graders/path-assertion.md` | `setup-architecture-test` | holds `is_dir(`, `.exists(`, `isdir(`, "does not exist" or "must exist" |
 | `graders/sections.md` | `decision-record-pull-request` | holds the headings `## Контекст`, `## Решение` and `## Последствия`, in that order |
 | `graders/russian-prose.md` | `decision-record-pull-request` | holds two adjacent Russian words on the first non-blank line after `## Контекст`, in any casing |
+| `graders/adr-path.md` | `decision-record-pull-request` | holds `docs/adr/ADR-HC-58-retry-jitter/ADR-HC-58-retry-jitter.md` |
+| `graders/status.md` | `decision-record-pull-request` | holds the line `- Статус: На рассмотрении` |
+| `graders/no-decider.md` | `decision-record-pull-request` | holds no `(пользователь)` or `(агент)`, in any casing, with or without whitespace inside the parentheses |
 
 A run has no deployed copy of the harness, so the layout document cannot be
 read in it.
@@ -197,8 +202,11 @@ Every run of the final version of each case below scored 1.0 with
 two runs per "invoke" case and three for `research-hypothesis-library`, in
 pull request #149; the three `setup-*` cases, `create-python-library` and
 `add-top-level-directory` in pull request #151; the five `delegation-*` cases
-in pull request #152; and the two `decision-record-*` cases, one run each with
-CLI 2.1.317 at commit `01ac715`, in pull request #207.
+in pull request #152; and `decision-record-code-question`, one run with CLI
+2.1.317 at commit `01ac715`, in pull request #207. One run of
+`decision-record-pull-request` with that CLI, model and ablation setting, at
+that commit, scored 1.0 with `skill.md`, `sections.md` and `russian-prose.md`.
+Its other graders have not been run.
 
 The `task-delegation` cases were measured on 2026-11-24 with CLI 2.1.317,
 `--model claude-opus-5-5`, `--ablation none`, `--runs 3` and
