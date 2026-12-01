@@ -178,14 +178,28 @@ expect 'a missing acronym line' 1 "$R" main case -- 'index acronym -> FAIL' "$S 
 edit single "$I" '/^Акроним:/p'
 expect 'a doubled acronym line' 1 "$R" main case -- 'index acronym -> FAIL' "$S name -> FAIL"
 
-for line in 'Text.' '' "$(link ADR-TST-1-first.md)" "ADR: $A/ADR-TST-2-single.md" "ADR: $URL/x$A/ADR-TST-2-single.md"; do
+other() { echo "pull request body -> FAIL ... the first line is not 'ADR: <URL>' with the path of the ADR numbered $1 at its end"; }
+absent() { echo "pull request body -> FAIL ... pull request body -> FAIL, $A/$1 is absent at head"; }
+for line in 'Text.' '' "$(link ADR-TST-1-first.md)" "ADR: $A/ADR-TST-2-single.md" "ADR: $URL/x$A/ADR-TST-2-single.md" \
+  "ADR: $A/ADR-TST-9-later.md" "$(link sub/ADR-TST-9-later.md)" "$(link ADR-TST-9-later.md)?q" "x$(link ADR-TST-9-later.md)"; do
   body "$line" "$(link ADR-TST-2-single.md)"
-  expect "a body whose first line is [$line]" 1 "$R" main single "$BODY" 2 -- 'pull request body -> FAIL'
+  expect "a body whose first line is [$line]" 1 "$R" main single "$BODY" 2 -- "$(other 2)" '! is absent at head' '! ADR-TST-9'
 done
 : > "$BODY"
-expect 'an empty body' 1 "$R" main single "$BODY" 2 -- 'pull request body -> FAIL'
-body "$(link ADR-TST-9-later.md)"
-expect 'a number with no ADR at head' 1 "$R" main single "$BODY" 9 -- 'pull request body -> FAIL'
+expect 'an empty body' 1 "$R" main single "$BODY" 2 -- "$(other 2)"
+for word in $'a\e[31mb' $'a\xe2\x80\xaeb' 'a$(touch${IFS}pwned)' 'a`touch${IFS}pwned`' 'a]b' 'a%0ab' '-a'; do
+  body "$(link "ADR-TST-9-$word.md")"
+  expect "a linked file name holding $(printf %q "$word")" 1 "$R" main single "$BODY" 9 -- "$(other 9)" '! ADR-TST-9' "! $word"
+done
+body $'ADR: https://h\e[31m$(touch${IFS}pwned)/'"$A/ADR-TST-9-later.md" 'Secret.'
+expect 'an absent linked ADR after other characters in the URL' 1 "$R" main single "$BODY" 9 -- \
+  "$(absent ADR-TST-9-later.md)" '! https:' '! touch' $'! \e' '! Secret.'
+for number in 2 9; do
+  expect "an absent linked ADR and the number $number" 1 "$R" main single "$BODY" "$number" -- "$(absent ADR-TST-9-later.md)"
+done
+from main && git rm -q "$I" && save
+expect 'an absent linked ADR and an absent index' 1 "$R" main case "$BODY" 9 -- 'index acronym -> FAIL' \
+  "$A/ADR-TST-1-first.md index row -> FAIL" "$(absent ADR-TST-9-later.md)"
 
 name=$'$(touch pwned)`touch pwned`]\nadr-check -> pass\n[x]\xe2\x80\xa8.md'
 blob=$(printf '%s\n' '- Статус: $(touch pwned)' '- Pull request: a[$(touch pwned)]' \
