@@ -374,6 +374,7 @@ A decision record (ADR) states why a pull request's change was made. `<ACR>` is 
 | --- | --- |
 | Every pull request a session opens carries its own ADR, except a mechanical one: one that holds only a version bump, one that syncs a branch or resolves a conflict, or one that fixes a review, deslop, ponytail or probe finding. | `scripts/test-decision-record-rules.sh` |
 | A fix that changes a recorded decision updates that ADR in the same pull request. | `scripts/test-decision-record-rules.sh` |
+| A fix that changes a decision recorded in an ADR already merged into the default branch carries its own ADR in place of updating that one, even where the fix would be mechanical. | `scripts/test-decision-record-rules.sh` |
 | An ADR's headings and prose are Russian in every repository, an exception to the Language rule for repository files; a repository with its own ADR convention keeps it; pull request bodies, commits and code stay English. | `scripts/test-decision-record-rules.sh` |
 | An ADR's ID is `ADR-<ACR>-<n>` and its file is `docs/adr/ADR-<ACR>-<n>-<words>.md`, with no subdirectory, `<words>` being the words of its pull request's branch. | `scripts/test-decision-record-rules.sh`; `scripts/test-adr-check.sh`, for the name's form; that `<words>` matches the branch is not tested, since the script takes no branch name |
 | `docs/adr/README.md` declares the acronym on one line, `Акроним: <ACR>`, then lists every ADR, newest first, with a column naming each child's parent; it is a log, exempt from the Documentation rule's ten-entry cap. | `scripts/test-decision-record-rules.sh`; `scripts/test-adr-check.sh`, for the acronym line and the listing; the order is not tested, since the script does not check it |
@@ -387,6 +388,7 @@ A decision record (ADR) states why a pull request's change was made. `<ACR>` is 
 | Where the parent will have an ADR that is not yet at a mechanical pull request's head, the first line links the path that ADR will have; where the parent pull request is not open yet, the line is added once it opens. | `scripts/test-decision-record-rules.sh` |
 | The session runs `scripts/adr-check.sh` before a pull request leaves draft or is reported ready; it is run neither in a repository with its own ADR convention nor on a mechanical pull request whose parent was opened before the rules merged and has no ADR to link. | `scripts/test-decision-record-rules.sh` |
 | On a mechanical pull request whose parent will have an ADR that is not yet at its head, the script is run without a body and a number, and is not run where `docs/adr/README.md` is not at its head either. | `scripts/test-decision-record-rules.sh` |
+| Where an ADR rule cannot be met, as where the check cannot run, the session stops and asks, and an open pull request stays a draft; after the script exits 2, the session first corrects the cause it prints and runs it again. | `scripts/test-decision-record-rules.sh` |
 | The rules cover pull requests opened after they merge, and no earlier pull request gets an ADR. | `scripts/test-decision-record-rules.sh` |
 
 ### The decision-records skill
@@ -412,6 +414,7 @@ A decision record (ADR) states why a pull request's change was made. `<ACR>` is 
 | The combined ADR takes the combined pull request's number and the combined branch's words; the part's own pull request carries it in place of an ADR of its own, and its body links it. | `scripts/test-decision-record-rules.sh` |
 | Each brief gives the nested session the repository's acronym and its ADR duty, or, for a mechanical pull request, the parent ADR to link. | `scripts/test-decision-record-rules.sh` |
 | At verification, the orchestrator runs `scripts/adr-check.sh` on the pull request's head with its body, except where the rules above run it without a body or do not run it. | `scripts/test-decision-record-rules.sh` |
+| A return whose only cause is a conflict in `docs/adr/README.md` does not count toward the bound on returns per failed verification. | `scripts/test-decision-record-rules.sh` |
 | The orchestrator's report table gives each nested session's ADR. | `scripts/test-decision-record-rules.sh` |
 | On the subagent path, the one pull request's ADR is a file the decomposition assigns like any other. | `scripts/test-decision-record-rules.sh` |
 
