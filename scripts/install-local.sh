@@ -446,7 +446,7 @@ main() {
 
   local SRC_SETTINGS="$DEPLOY/config/settings.json"
   local DST_SETTINGS="$CONFIG_DIR/settings.json"
-  local MERGE='def union($l; $p; $k): [$l, $p] | map(.permissions | if . == null then {} elif type == "object" then . else error("permissions is not an object") end | .[$k] | if . == null then [] elif type == "array" then . else error("permissions.\($k) is not an array") end) | reduce .[1][] as $x (.[0]; if any(.[]; . == $x) then . else . + [$x] end); if length != 2 then error("expected one JSON document in each file, read \(length) in all") else .[0] as $l | .[1] as $p | $l * $p * {env: ({HARNESS_DIR: $h, AGT_CLAUDE_POLICY_PATH: ($h + "/config/agt-policy.json")} + (if $w == "yes" then {GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: $v} else {} end))} | .permissions.allow = union($l; $p; "allow") | .permissions.deny = union($l; $p; "deny") end'
+  local MERGE='def union($l; $p; $k): [$l, $p] | map(.permissions | if . == null then {} elif type == "object" then . else error("permissions is not an object") end | .[$k] | if . == null then [] elif type == "array" then . else error("permissions.\($k) is not an array") end) | reduce .[1][] as $x (.[0]; if any(.[]; . == $x) then . else . + [$x] end); if length != 2 then error("expected one JSON document in each file, read \(length) in all") else .[0] as $l | .[1] as $p | $l * $p * {env: ({HARNESS_DIR: $h} + (if $w == "yes" then {GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: $v} else {} end))} | .permissions.allow = union($l; $p; "allow") | .permissions.deny = union($l; $p; "deny") end'
   local PERM_PRIOR PERM_KEY PERM_BACK PERM_ADDED
   local DIFFERS='if length == 2 and (.[0] | type) == "object" and (.[1] | type) == "object" then .[0] as $l | [.[1] | to_entries[] | .key as $k | select(($l | has($k)) and $l[$k] != .value) | $k] | join(" ") else "not compared" end'
   local MODE="" REPLACED
@@ -520,7 +520,6 @@ main() {
     echo "jq -c .permissions.$PERM_KEY $DST_SETTINGS -> exit=$rc $(first_line "$PERM_ADDED")"
   done
   echo "jq -r .env.HARNESS_DIR $DST_SETTINGS -> $(jq -r 'if type == "object" and (.env | type) == "object" then (.env.HARNESS_DIR // "absent") else "absent" end' "$DST_SETTINGS" 2>/dev/null || echo unreadable)"
-  echo "jq -r .env.AGT_CLAUDE_POLICY_PATH $DST_SETTINGS -> $(jq -r 'if type == "object" and (.env | type) == "object" then (.env.AGT_CLAUDE_POLICY_PATH // "absent") else "absent" end' "$DST_SETTINGS" 2>/dev/null || echo unreadable)"
   local TRIPLE_BACK
   TRIPLE_BACK=$(jq -r 'if type == "object" and (.env | type) == "object" then [.env.GIT_CONFIG_COUNT, .env.GIT_CONFIG_KEY_0, .env.GIT_CONFIG_VALUE_0] | map(. // "absent" | tostring) | join("\t") else "absent\tabsent\tabsent" end' "$DST_SETTINGS" 2>/dev/null); rc=$?
   TRIPLE_BACK=${TRIPLE_BACK%$'\r'}

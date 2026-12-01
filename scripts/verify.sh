@@ -163,30 +163,6 @@ canon_path() {
   m=$(cygpath -m -l -- "$r" 2>/dev/null); [ -n "$m" ] || return 1
   printf '%s' "$m" | LC_ALL=C tr 'A-Z' 'a-z'
 }
-agt_policy_check() {
-  local settings=$1 want=$2 have have_real want_real
-  have=$(jq -r 'if type == "object" and (.env | type) == "object" then (.env.AGT_CLAUDE_POLICY_PATH // empty | strings) else empty end' "$settings" 2>/dev/null)
-  have=${have%$'\r'}
-  echo "jq -r .env.AGT_CLAUDE_POLICY_PATH $settings -> $(sanitize "${have:-absent}")"
-  if [ -z "$have" ]; then
-    echo "FAIL agt policy path: expected env.AGT_CLAUDE_POLICY_PATH in $settings to name $want, actual unset"
-    return 1
-  fi
-  have_real=$(canon_path "$have"); want_real=$(canon_path "$want")
-  if [ -z "$have_real" ] || [ ! -f "$have_real" ]; then
-    echo "FAIL agt policy path: expected a file at $(sanitize "$have"), actual absent"
-    return 1
-  fi
-  if [ "$have_real" != "${want_real:-unresolved}" ]; then
-    echo "FAIL agt policy path: expected env.AGT_CLAUDE_POLICY_PATH in $settings to name $want (resolves to $(sanitize "${want_real:-unresolved}")), actual $(sanitize "$have") (resolves to $(sanitize "$have_real"))"
-    return 1
-  fi
-  if ! jq -e -s 'length == 1 and (.[0] | type) == "object"' "$have_real" >/dev/null 2>&1; then
-    echo "FAIL agt policy path: expected $(sanitize "$have") to parse as one JSON object, actual it does not"
-    return 1
-  fi
-  echo "compare env.AGT_CLAUDE_POLICY_PATH against $want -> yes, $(sanitize "$have") resolves to it and parses as one JSON object"
-}
 hook_run() {
   local scratch rc
   scratch=$(mktemp -d 2>/dev/null) || return 125
@@ -624,7 +600,6 @@ if [ -n "$HOOK_HARNESS_DIR" ]; then
     echo "compare env.HARNESS_DIR against $REPO -> yes, both resolve to $(sanitize "$REPO_REAL")"
   fi
 fi
-agt_policy_check "$LIVE_SETTINGS" "$REPO/config/agt-policy.json" || fail=1
 
 GUARD_OK=no
 GUARD_MARK='attribution-guard: matched line ->'
