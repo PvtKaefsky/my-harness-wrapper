@@ -2,6 +2,32 @@
 set -uo pipefail
 
 say() { printf 'governance-guard: %s\n' "$1" >&2; }
+cleared() {
+  local LC_ALL=C IFS='"' t=${IN%$'\n'} z= i p v re
+  [ "${#t}" -le 16000 ] || return 1
+  t=${t//'\\'/\/}
+  t=${t//\\[\"nrt]/ }
+  [[ $t == \{*\} && $t != *[!\ -~]* && $t != *\\* ]] || return 1
+  case ${t,,} in
+    *env*|*id_rsa*|*id_ed25519*|*.pem*|*.key*|*.netrc*|*credentials*|*.npmrc*|*.pypirc*|*secrets.json*|*hosts.yml*|*.docker*|*.kube*|*.ssh*|*.aws*|*.azure*|*.config/gcloud*) return 1 ;;
+    *169.254.169.254*|*100.100.100.200*|*metadata.google.internal*|*curl*|*wget*) return 1 ;;
+    *.git/hooks*|*.bashrc*|*profile*|*.zshrc*|*.claude/settings*|*.mcp.json*) return 1 ;;
+  esac
+  read -r -a p <<< "$t"
+  [ $((${#p[@]} % 2)) -eq 1 ] || return 1
+  for ((i = 0; i < ${#p[@]}; i += 2)); do z+=${p[i]}\"; done
+  z=${z%\"}
+  v=$'("|\1|-?(0|[1-9][0-9]*)|true|false|null)'
+  re="\{(\":$v(,\":$v)*)?\}|\[($v(,$v)*)?\]"
+  for i in {1..9}; do
+    [[ $z =~ $re ]] || break
+    z=${z//"${BASH_REMATCH[0]}"/$'\1'}
+  done
+  [ "$z" = $'\1' ]
+}
+IFS= read -r -N 1000000000 IN
+! cleared || exit 0
+
 case "${BASH_SOURCE[0]}" in */*) GUARD_DIR=${BASH_SOURCE[0]%/*} ;; *) GUARD_DIR=. ;; esac
 . "$GUARD_DIR/denial-log.sh" 2>/dev/null || denial_log() { :; }
 
@@ -121,7 +147,6 @@ if ! command -v jq >/dev/null 2>&1; then
   say 'jq is not on PATH, so the call was not checked.'
   exit 0
 fi
-IFS= read -r -N 1000000000 IN
 decide() {
   if ! OUT=$(jq -n -r --arg same "$1" "$PROGRAM" 2>/dev/null <<< "$IN"); then
     say 'could not read the hook input, so the call was not checked.'

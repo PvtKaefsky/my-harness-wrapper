@@ -62,8 +62,9 @@ the same command; after a `modern-web-guidance:` skill call it prints one
 The governance guard's command is
 `bash "${CLAUDE_PLUGIN_ROOT}/hooks/governance-guard.sh"`. It needs `bash` and
 `jq`, and runs in every session that loads this plugin. It exits 2 with one
-stderr line to deny a call, and prints one JSON object to ask.
-Where `jq` is absent or it cannot read the input, it exits 0 and one stderr line
+stderr line to deny a call, and prints one JSON object to ask. A check in `bash`
+clears most calls the rules cannot match, and starts no process. For the rest,
+where `jq` is absent or it cannot read the input, it exits 0 and one stderr line
 says that the call was not checked. Each denial by a hook here appends one line
 to `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl`.
 `docs/scripts.md` carries both scripts' rules, and

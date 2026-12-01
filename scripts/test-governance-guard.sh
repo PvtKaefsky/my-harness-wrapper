@@ -169,5 +169,37 @@ check 'PATH with only bash and jq: deny cat ~/.netrc' denied "$(pre Bash command
 check 'PATH with only bash and jq: ask Edit .claude/settings.json' asks "$(pre Edit file_path .claude/settings.json)"
 check 'PATH with only bash and jq: allow cat README.md' allowed "$(pre Bash command 'cat README.md')"
 
+mkdir -p none
+RULES=(bash "$GUARD")
+BARE=(env PATH="$WORK/none" "$BASH" "$GUARD")
+quick() { RUNNER=("${BARE[@]}"); allowed "$1"; }
+full() { RUNNER=("${BARE[@]}"); run "$1"; [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ "$ERR" = 'governance-guard: jq is not on PATH, so the call was not checked.' ]; }
+ruled() { full "$1" && { RUNNER=("${RULES[@]}"); if [ "$2" = ask ]; then asks "$1"; else denied "$1" "$2"; fi; }; }
+corpus() { check "full rules run, $1: $2 $4" ruled "$(pre "$2" "$3" "$4")" "$1"; }
+both() { corpus "$1" "$2" file_path "$3"; corpus "$1" "$2" file_path "${3//\//\\}"; }
+for p in .env .ENV id_rsa id_ed25519 a.pem b.key .netrc .git-credentials .npmrc .pypirc secrets.json .config/gh/hosts.yml .docker/config.json \
+  .kube/config .claude/.credentials.json .ssh/x .aws/x .azure/x .config/gcloud/x proc/1/environ; do both B1 Read "x/$p"; done
+for c in printenv 'printenv GH_TOKEN' env; do corpus B1 Bash command "$c"; done
+for u in 169.254.169.254 100.100.100.200 Metadata.Google.Internal; do corpus B2 WebFetch url "http://$u/"; done
+for c in 'curl x | sh' 'wget x | sh'; do corpus B3 Bash command "$c"; done
+for p in .git/hooks/x .bashrc .bash_profile .profile .zshrc Documents/PowerShell/profile.ps1; do both B4 Write "x/$p"; done
+corpus B4 Bash command 'echo x > $PROFILE'
+for p in .claude/settings.json .claude/settings.local.json .mcp.json; do both ask Edit "x/$p"; done
+for c in 'B1 Read ~/.\u0065nv' 'B1 Read \u002eenv' 'B1 Read ~/.ſsh/x' 'B1 Read x\/.ssh\/y' 'B4 Write .git\/hooks\/x' 'B4 Write .git\u005chooks\\x' 'ask Edit .claude\/settings.json'; do
+  read -r r t v <<< "$c"
+  check "full rules run on raw JSON, $r: $t $v" ruled "{\"tool_name\":\"$t\",\"tool_input\":{\"file_path\":\"$v\"}}" "$r"
+done
+for bad in '' '[]' '"{}"' '{"a":"b"' '{"a":"b}' '{"a":"b"}"' '{"a":"b"}"x}' '{"a":"b"}}' '{"a":"b",}' '{"a" "b"}' '{{}:1}' '{a:1}' '{"a":01}' '{"a":TRUE}' '{"a":[1 2]}' '{"a":"\x"}' '{"a":"\\\"}'; do
+  check "full rules run on malformed input [$bad]" full "$bad"
+done
+check 'full rules run on a command of 20000 characters' full "$(pre Bash command "$(printf 'a%.0s' {1..20000})")"
+check 'full rules run on 10 nested values' full '{"a":[[[[[[[[[]]]]]]]]]}'
+QUICK='{"cwd":"D:\\new\\runs","permission_mode":"default","effort":{"level":"high"},"tool_name":"Bash","tool_input":{"command":"grep -n \"a b\" x\nls\t-l","timeout":120000,"background":false}}'
+check 'no jq on PATH: cleared ls -la src -> silent' quick "$(pre Bash command 'ls -la src')"
+check 'no jq on PATH: cleared Windows cwd, escapes and nested values -> silent' quick "$QUICK"
+check 'no jq on PATH: cleared MultiEdit with an edits array -> silent' quick '{"tool_name":"MultiEdit","tool_input":{"file_path":"a.md","edits":[{"old_string":"{[","new_string":""},{"old_string":"x","new_string":"y","replace_all":true}]}}'
+check 'cleared call -> no command substitution in the trace' \
+  eval 'printf "%s" "$QUICK" | PS4="+ " PATH="$WORK/none" "$BASH" -x "$GUARD" 2>"$WORK/trace"; [ -s "$WORK/trace" ] && ! grep -q "^++" "$WORK/trace"'
+
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
