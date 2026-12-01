@@ -11,7 +11,9 @@ One of those skills, `my-harness:decision-records`, sets how a pull request
 records why its change was made. Every pull request a session opens carries a
 Russian decision record (ADR) under `docs/adr/` and links it on its body's
 first line. A mechanical pull request links its parent's ADR there and carries
-none. A repository with its own ADR convention keeps it.
+none. You approve a standalone or combined ADR in the session's conversation,
+and the orchestrator approves each child's by merging its pull request. A
+repository with its own ADR convention keeps it.
 
 ## Contents
 
@@ -29,7 +31,7 @@ none. A repository with its own ADR convention keeps it.
 | `skills/research-workflow/SKILL.md` | What the agent decides and what it only proposes in research work: the boundary with the researcher, the modes, the task specification, stages S0 to S6, change categories, escalation, records and the definition of done. |
 | `skills/research-workflow/references/stages.md` | Each stage's actions by mode, and the agent's rules for it. |
 | `skills/research-workflow/references/records.md` | The `research/` layout, IDs and statuses, runs, provenance and documentation events. |
-| `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the name, acronym and index, the header fields, the section catalogue, the statuses, the body's first line and the check. |
+| `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the folders, name, acronym and index, the header fields, the section catalogue, the statuses and approval, questions, the body's first line and the check. |
 | `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
 | `agents/executor.md` | The agent for a coding subtask no specialist matches, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for an analysis subtask no specialist matches, in an analysis-only session such as Cowork. |

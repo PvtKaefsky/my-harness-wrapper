@@ -4,7 +4,7 @@ The index of `docs/`. One row per document.
 
 | Path | Contents |
 | --- | --- |
-| `docs/adr/` | The decision records (ADRs), in Russian: why each pull request's change was made. `docs/adr/README.md` indexes them, newest first. |
+| `docs/adr/` | The decision records (ADRs), in Russian: why each pull request's change was made, in one folder per standalone or combined ADR. `docs/adr/README.md` lists the folders, newest first, and each combined ADR lists its children. |
 | `docs/environment-changes.md` | The authoring tests a new environment rule must pass, the evidence record each new control gets, and the lookup made before a plugin source is added. |
 | `docs/environment.md` | What the sandbox is, and what has been established about it. |
 | `docs/requirements.md` | The behaviors a user or caller can observe, one testable line each, with the test behind each. |

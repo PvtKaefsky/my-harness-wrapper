@@ -128,7 +128,7 @@ every session.
 | `scripts/test-team-practice-rules.sh` | Checks the Language, Claims, Documentation, Writing code, Harness, Git workflow, Pull request comments and Issues sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, for the team practice and label rules issue #146 adds, one line per check. Run by hand only. |
 | `scripts/labels.sh` | Syncs a repository's `.github/labels.json` to the forge with `sync`, and applies its labels to one pull request or issue with `apply`, refusing a label a workflow triggers on or tests. Run by sessions from the deployed copy, and by hand. |
 | `scripts/test-labels.sh` | Runs the `scripts/labels.sh` of its own tree with a stub `gh`, one line per case. Run by hand only. |
-| `scripts/adr-check.sh` | Checks the decision records a pull request adds or changes, their index and, where given, the first line of the pull request's body, one line per check. Run by sessions from the deployed copy, and by hand. |
+| `scripts/adr-check.sh` | Checks the decision records a pull request adds or changes, the layout of `docs/adr/`, the index and, where given, the first line of the pull request's body, and with `--approved` that the records are approved, one line per check. Run by sessions from the deployed copy, and by hand. |
 | `scripts/test-adr-check.sh` | Runs the `scripts/adr-check.sh` of its own tree on scratch repositories, one line per case. Run by hand only. |
 | `scripts/test-decision-record-rules.sh` | Checks a `config/CLAUDE.md`, its own tree's unless an argument names another, the `decision-records` skill with its templates and the `task-delegation` skill for the decision record rules issue #199 adds, one line per check. Run by hand only. |
 | `scripts/test-experiment-template.sh` | Runs the `repository-setup` skill's Python experiment template on a fixture project, one line per case. Needs Python with `hydra-core` and `python-dotenv`, and skips every case without them. Run by hand only. |
@@ -220,11 +220,15 @@ differs, and touches no other label.
 ### Check a pull request's decision record
 
 Every pull request a session opens carries a decision record (ADR), a Russian
-file under `docs/adr/` that states why the change was made. The first line of
-the pull request's body links it. A mechanical pull request, such as a version
-bump or a fix for a review finding, carries none and links its parent's ADR.
-A repository with its own ADR convention keeps it. The
-`my-harness:decision-records` skill holds the rules and the templates.
+file under `docs/adr/` that states why the change was made. Each standalone or
+combined ADR has its own folder, and a combined one keeps its children's ADRs
+in `nested/`. The first line of the pull request's body links its ADR. A
+mechanical pull request, such as a fix for a review finding, carries none and
+links its parent's ADR. Where no parent has or will have an ADR, it carries its
+own. You approve a standalone or combined ADR in the session's conversation
+before its pull request is reported ready to merge. A repository with its own
+ADR convention keeps it. The `my-harness:decision-records` skill holds the
+rules and the templates.
 
 With the body saved to a file outside the repository:
 
@@ -232,8 +236,10 @@ With the body saved to a file outside the repository:
 bash scripts/adr-check.sh . origin/main HEAD <pr body file> <pr number>
 ```
 
-Exit 0 means every check passed, 1 that one failed, and 2 that a check could
-not run. `docs/scripts.md` carries its limits.
+With `--approved` before the `.`, it also fails unless that number's standalone
+or combined ADR and every child's are `Принято`. Exit 0 means every check
+passed, 1 that one failed, and 2 that a check could not run. `docs/scripts.md`
+carries its limits.
 
 ### Make an environment change
 
