@@ -5,6 +5,27 @@ say() { printf 'governance-guard: %s\n' "$1" >&2; }
 case "${BASH_SOURCE[0]}" in */*) GUARD_DIR=${BASH_SOURCE[0]%/*} ;; *) GUARD_DIR=. ;; esac
 . "$GUARD_DIR/denial-log.sh" 2>/dev/null || denial_log() { :; }
 
+LEFT=131072
+slurp() {
+  local LC_ALL=C IFS= rc
+  TEXT=
+  [ -f "$1" ] || return 1
+  { ! read -r -d '' -n "$LEFT" TEXT; } < "$1"
+  rc=$?
+  LEFT=$((LEFT - ${#TEXT}))
+  TEXT=${TEXT//$'\r\n'/$'\n'}
+  return "$rc"
+}
+same() {
+  local text ext
+  slurp "$1" || return 1
+  text=$TEXT
+  for ext in example sample template; do
+    slurp "$1.$ext" && [ "$text" = "$TEXT" ] && return 0
+  done
+  return 1
+}
+
 PROGRAM='
 def norm: gsub("\\\\"; "/");
 def flat: gsub("[[:cntrl:]\\x{2028}\\x{2029}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]"; "?");
@@ -32,6 +53,14 @@ def readhits: . as $t | [heads[] as $i | select($t[$i] | cmd("cat|less|more|head
   | ($t[$i + 1:] | args) as $g | ($g | map(startswith("-")) | index(false)) as $k
   | (if $t[$i] | cmd("cp") then $g[:-1] elif ($t[$i] | cmd("grep|sed|awk")) and ($g | any(test("^(-e|-f|--regexp|--file)$|^--(regexp|file)="))) then [range($g | length) as $j | select(($j == 0) or ($g[$j - 1] | test("^(-e|-f|--regexp|--file)$") | not)) | $g[$j]]
     elif ($t[$i] | cmd("grep|sed|awk")) and $k != null then $g[:$k] + $g[$k + 1:] else $g end)[]];
+def safecall:
+  "(?:[ \\t]+-(?:0|-null)(?=[ \\t]))" as $opt
+  | "(?:[ \\t]*+[0-9]*+(?:&>>?|[<>]&|>>|>\\||>|<)[ \\t]*+[\\w./:-]++)" as $redir
+  | "(?!\\w*(?:TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE|SESSION|PRIVATE|CERT))[A-Z_]\\w*+" as $n
+  | "(?:[ \\t]++(?:\($n)|\"\($n)\"|\u0027\($n)\u0027))" as $name
+  | "printenv(?:\\.exe)?(?:\($opt)|\($redir))*+\($name)(?:\($name)|\($redir))*+" as $call
+  | "[ \\t]*+(?=$|[;|)\\r\\n]|&(?!>))" as $end
+  | if length > 4000 or test("\\bxargs\\b[^;&|()`\\n]*printenv") then . else gsub("(?<q>[\"\u0027`])\($call)(?=\\k<q>(?:$|[\\s;&|)]))"; ";true"; "i") | gsub($call + $end; "true"; "i") end;
 def envhits: . as $t | [heads[] as $i | $t[$i] | select(cmd("printenv"))]
   + [heads[] as $i | select($t[$i] | cmd("env")) | select([$t[$i + 1:] | args[] | select(test("^-|^[A-Za-z_][A-Za-z0-9_]*=") | not)] | length == 0) | $t[$i]];
 def writehits: . as $t | [range(length) as $i | select($t[$i] | startswith(">")) | $t[$i + 1] // empty]
@@ -40,7 +69,15 @@ def writehits: . as $t | [range(length) as $i | select($t[$i] | startswith(">"))
       elif $t[$i] | cmd("cp|mv") then $o[-1:][], ($g | range(length) as $j | select($g[$j] == "-t") | $g[$j + 1] // empty), ($g[] | select(startswith("--target-directory=")) | ltrimstr("--target-directory="))
       else empty end];
 def deny($rule; $label; $m; $next): {k: "deny", rule: $rule, m: ($m | cut), text: ($label + ": " + ($m | cut) + ". " + $next)};
-def b1($tool; $m): deny("B1-credential-read"; "B1 credential read, " + $tool + " on"; $m; "Credentials stay out of the session: ask the user for the one value the task needs, or read the .env.example template.");
+def b1($tool; $m; $file): deny("B1-credential-read"; "B1 credential read, " + $tool + " on"; $m; "Credentials stay out of the session: ask the user for the one value the task needs, or read the .env.example template.") + {file: $file};
+def absolute: test("^(/[^/]|[A-Za-z]:[/\\\\])");
+def file($cwd): if test("^~|[*?\\[{]") then "" else (if absolute then . else $cwd + "/" + . end | if absolute and flat == . then . else "" end) end;
+def word: "([^\\s;&|()<>`\"\u0027\\\\]|\\\\[\\s\\S]|\"([^\"\\\\]|\\\\[\\s\\S])*\"|\u0027[^\u0027]*\u0027)+";
+def parts: if length > 4000 or test("\\bgit\\s+grep\\b") or (gsub(word; "") | test("[\"\u0027]")) then null
+  else [match(word; "g").string | select(test("^([\"\u0027]?)[\\w./:@+,-]+\\1$") | not) | toks[]] end;
+def shellfile($c; $parts; $cwd): . as $p
+  | if $parts != null and test("^[\\w./:@+,-]+$") and ($parts | index([$p]) == null)
+      and (absolute or ($c | test("\\b(cd|pushd|popd|chdir|execdir|okdir|sudo|doas|set-location)\\b"; "i") | not)) then file($cwd) else "" end;
 def b1env($m): deny("B1-env-dump"; "B1 environment dump"; $m; "printenv and a bare env print every secret in the environment: ask the user for the one value the task needs.");
 def b2($m): deny("B2-metadata-endpoint"; "B2 cloud metadata endpoint"; $m; "Metadata endpoints hand out instance credentials: the user runs any step that needs them.");
 def b3($m): deny("B3-download-exec"; "B3 download piped to a shell"; $m; "Running a project'"'"'s install script this way is the user'"'"'s step: download it with curl -o <file>, read it, and ask the user to run it.");
@@ -50,13 +87,13 @@ def b4ask($tool; $m; $bypass): ("B4 settings write, " + $tool + " into " + ($m |
     else {k: "ask", m: ($m | cut), json: ({hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: ("governance-guard: " + $r)}} | tojson)} end;
 def b2re: "(^|[^0-9.])(169\\.254\\.169\\.254|100\\.100\\.100\\.200)($|[^0-9])|\\bmetadata\\.google\\.internal\\b";
 def b3re: "\\b(curl|wget)\\b[^\\n;&]*?(?<!\\|)\\|(?!\\|)\\s*(sudo(\\s+-\\S+)*\\s+)?(\\S*/)?(ba|z|da|k)?sh(\\.exe)?(?=\\s|$|[;&|)])|(^|[\\s;&|(])(source|\\.|(ba|z|da|k)?sh)(\\s+-\\S+)*\\s+<\\([^)\\n]*\\b(curl|wget)\\b|\\b((ba|z|da|k)?sh|eval)\\s+(-\\w+\\s+)*[\"\u0027]?(\\$\\(|`)\\s*(curl|wget)\\b";
-def bashpre($c; $cfg; $bypass):
+def bashpre($c; $cfg; $bypass; $cwd):
   ($c | segs | map(toks)) as $s
   | first(
       ($c | match(b3re) | .string | [splits("\\s+") | select(. != "")] | b3(.[0] + " ... " + .[-1])),
       ($c | match(b2re; "i") | b2(.string)),
-      ($s[] | readhits[] | select(credpath($cfg)) | b1("Bash"; .)),
-      ($s[] | envhits[] | b1env(.)),
+      (select($same == "") | [limit(17; $s[] | readhits[] | select(credpath($cfg)))] | select(length > 0) | (if length > 16 then null else $c | parts end) as $parts | map(b1("Bash"; .; shellfile($c; $parts; $cwd)))),
+      ($c | safecall | segs[] | toks | envhits[] | b1env(.)),
       ($s[] | writehits[] | select(protected) | b4("Bash"; .)),
       ($s[] | writehits[] | select(settings) | b4ask("Bash"; .; $bypass)));
 input as $in
@@ -65,25 +102,39 @@ input as $in
 | ($in.tool_input // {} | objects) as $ti
 | ($ENV.CLAUDE_CONFIG_DIR // "" | norm | sub("/+$"; "") | split("/") | last // "" | ascii_downcase) as $cfg
 | ($in.permission_mode == "bypassPermissions") as $bypass
-| if $tool == "Bash" then bashpre($ti.command // "" | strings; $cfg; $bypass)
+| (($in.cwd | strings) // "") as $cwd
+| if $tool == "Bash" then bashpre($ti.command // "" | strings; $cfg; $bypass; $cwd)
   elif $tool == "WebFetch" then first($ti.url // "" | strings | match(b2re; "i") | b2(.string))
-  elif $tool == "Read" or $tool == "Grep" or $tool == "Glob" then first($ti.file_path, $ti.path, $ti.glob, (select($tool == "Glob") | $ti.pattern) | strings | select(credpath($cfg)) | b1($tool; .))
+  elif $tool == "Read" or $tool == "Grep" or $tool == "Glob" then
+    select($same == "")
+    | [(($ti.file_path, $ti.path | strings | [., file($cwd)]), ($ti.glob | strings | [., ""]),
+        (select($tool == "Glob") | $ti.pattern | strings | [., if $ti.path == null then file($cwd) else "" end]))
+      | . as [$p, $file] | $p | select(credpath($cfg)) | b1($tool; $p; $file)]
   elif $tool == "Edit" or $tool == "Write" or $tool == "MultiEdit" or $tool == "NotebookEdit" then
     first(($ti.file_path, $ti.notebook_path | strings) as $p | if $p | protected then b4($tool; $p) elif $p | settings then b4ask($tool; $p; $bypass) else empty end)
   else empty end
-| .k, ($in.session_id // "" | tostring | flat), (.rule // ""), $tool, (if .k == "deny" then .text else .json end | flat), (.m // "" | flat)
+| (arrays[], objects)
+| .k, ($in.session_id // "" | tostring | flat), (.rule // ""), $tool, (if .k == "deny" then .text else .json end | flat), (.m // "" | flat), (.file // "")
 '
 
 if ! command -v jq >/dev/null 2>&1; then
   say 'jq is not on PATH, so the call was not checked.'
   exit 0
 fi
-if ! OUT=$(jq -n -r "$PROGRAM" 2>/dev/null); then
-  say 'could not read the hook input, so the call was not checked.'
-  exit 0
-fi
-[ -n "$OUT" ] || exit 0
-mapfile -t R <<< "${OUT//$'\r'/}"
+IFS= read -r -N 1000000000 IN
+decide() {
+  if ! OUT=$(jq -n -r --arg same "$1" "$PROGRAM" 2>/dev/null <<< "$IN"); then
+    say 'could not read the hook input, so the call was not checked.'
+    exit 0
+  fi
+  [ -n "$OUT" ] || exit 0
+  mapfile -t R <<< "${OUT//$'\r'/}"
+}
+decide ''
+i=0
+while [ -n "${R[i + 6]-}" ] && same "${R[i + 6]}" 2>/dev/null; do i=$((i + 7)); done
+if [ "$i" -ge "${#R[@]}" ]; then decide yes; i=0; fi
+R=("${R[@]:i:6}")
 case "${R[0]}" in
   deny)
     say "${R[4]}"

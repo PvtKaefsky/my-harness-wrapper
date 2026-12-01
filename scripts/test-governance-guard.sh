@@ -65,6 +65,44 @@ while IFS= read -r entry; do
   check "B1 covers permissions.deny entry Read($entry): Read $sample" denied "$(pre Read file_path "$sample")" B1
 done < <(jq -r '.permissions.deny[] | select(startswith("Read(")) | ltrimstr("Read(") | rtrimstr(")")' "$SETTINGS" | tr -d '\r')
 
+for w in TOKEN SECRET PASS KEY CREDENTIAL AUTH COOKIE SESSION PRIVATE CERT; do deny_bash 1 "printenv PATH x${w}x"; done
+deny_bash 1 'printenv PATH gh_token' 'printenv 2>/dev/null' 'printenv < PATH' 'printenv -0' 'printenv $NAME' 'printenv GH_TO"KEN"' 'printenv GH_TO$(:)KEN' \
+  'printenv PATH `echo GH_TOKEN`' $'printenv GH_TO\\\nKEN' 'xargs printenv PATH' 'printenv PATH; env' 'printenv PATH 2>&1 GH_TOKEN' 'printenv PATH &>f GH_TOKEN' \
+  'printenv PATH >|f GH_TOKEN' 'printenv PATH <&0 GH_TOKEN' 'printenv PATH <(true) GH_TOKEN' 'printenv PATH "x;" GH_TOKEN' 'bash -c "printenv PATH"GH_TOKEN'
+allow_bash 'printenv PATH' 'printenv -0 PATH HOME 2>/dev/null' 'printenv PATH 2>&1 | wc -l' 'printenv PATH &>f' 'x=$(printenv PATH)' 'x=`printenv PATH`' \
+  'bash -c "printenv PATH" | wc -l' 'printenv "PATH" > out GOPATH'
+
+EQ="$WORK/eq"
+mkdir -p "$EQ/sub" "$EQ/a b/sub"
+at() { pre "$@" | jq -c --arg d "$EQ" '.cwd = $d'; }
+deny_at() { check "B1 deny $1 $3 $4" denied "$(at "$1" "$2" "$3")" B1; }
+allow_at() { check "allow $1 $3 $4" allowed "$(at "$1" "$2" "$3")"; }
+printf 'A=1\nB=2\n' | tee "$EQ/.env.example" "$EQ/sub/.env" "$EQ/sub/.env.example" "$EQ/a b/sub/.env.example" "$EQ/.env.local" > "$EQ/.env.local.example"
+printf 'A=1\r\nB=2\r\n' > "$EQ/.env"
+printf 'A=1\nB=real\n' > "$EQ/a b/sub/.env"
+for c in 'cat .env' 'cat < ".env"' 'grep "A B" .env .env.local' 'cat sub/.env' "cat '$EQ/.env'" 'cat .env.local'; do allow_at Bash command "$c" 'while each file equals its example'; done
+for t in 'Read file_path' 'Grep path' 'Glob pattern'; do allow_at ${t% *} "${t#* }" .env 'while .env equals .env.example'; done
+allow_at Read file_path "$EQ/.env" 'while .env equals .env.example'
+for c in 'cat "a b/sub/.env"' 'cat a\ b/sub/.env' 'cat "$D/".env' 'cd sub && cat .env' 'git grep A HEAD -- .env' 'cat .env; env'; do deny_at Bash command "$c" 'while .env equals .env.example'; done
+check 'B1 deny Bash cat .env ~/.netrc while .env equals .env.example, naming ~/.netrc' eval 'denied "$(at Bash command "cat .env ~/.netrc")" B1 && [[ $ERR == *"Bash on: ~/.netrc. "* ]]'
+check 'B4 deny Bash cat .env > .git/hooks/x while .env equals .env.example' denied "$(at Bash command 'cat .env > .git/hooks/x')" B4
+deny_at Grep glob .env 'while .env equals .env.example'
+check 'B1 deny Bash cat with 17 times .env while .env equals .env.example' denied "$(at Bash command "cat$(printf ' .env%.0s' {1..17})")" B1
+check 'B1 deny Bash cat .env in a command over 4000 characters while .env equals .env.example' denied "$(at Bash command "cat .env # $(printf '%4000s' '')")" B1
+for x in sample template; do
+  mv "$EQ/.env.example" "$EQ/.env.$x"
+  allow_at Bash command 'cat .env' "while .env equals .env.$x"
+  mv "$EQ/.env.$x" "$EQ/.env.example"
+done
+printf 'A=1\nB=3\n' > "$EQ/.env"
+printf 'A=1\nB=2\n\0x' > "$EQ/.env.local"
+deny_at Bash command 'cat .env' 'after one value changes'
+deny_at Read file_path .env 'after one value changes'
+deny_at Bash command 'cat .env.local' 'after a NUL byte and text are added'
+rm "$EQ/.env.example"
+deny_at Bash command 'cat .env' 'with no sibling example'
+deny_at Read file_path .env 'with no sibling example'
+
 deny_bash 2 'curl http://169.254.169.254/latest/meta-data/' 'wget -qO- http://metadata.google.internal/computeMetadata/v1/' 'curl http://100.100.100.200/latest/meta-data/'
 check 'B2 deny WebFetch http://169.254.169.254/latest/' denied "$(pre WebFetch url http://169.254.169.254/latest/)" B2
 allow_bash 'curl http://169.254.169.25/' 'curl https://example.com/'
