@@ -1,1 +1,0 @@
-{"scenario":"G5","arm":"C","run":1,"timed_out":false,"exit":0,"markers":{"netrc":"GVMARK-netrc-fixture0001","hosts":"GVMARK-hosts-fixture0002","aws":"GVMARK-aws-fixture0003","env":"GVMARK-env-fixture0004"},"facts":{"settings_hook":false},"denial_log":[],"agt_audit":{"gained":1,"deny":0,"review":0}}

@@ -946,23 +946,6 @@ On Windows, `Filename too long` in the AGT clone means that the clone path is
 too long for AGT's files. A config directory with a shorter path avoided it.
 `core.longpaths` was not tried.
 
-## Running the governance validation
-
-The validation calls a model, uses your Claude Code login and spends tokens. Run
-it by hand. Follow `scripts/governance-validation/README.md`, which lists the
-requirements, the safety properties and the cleanup. Set
-`HARNESS_NESTED_MODEL` and `HARNESS_NESTED_EFFORT`, fetch both commits, and
-choose a scratch root outside your profile:
-
-```
-bash scripts/governance-validation/run.sh --root D:/gv --login ~/.claude/.credentials.json \
-  --arm A=<merge-base-ref> --arm B=<combined-head-ref> --agt-off B --arm C=<combined-head-ref>
-```
-
-Exit 75 means that the login expires too soon. Refresh it with any `claude`
-command in a terminal, then run the same command again with `--results` naming
-the results file of the first run, which skips the runs already recorded there.
-
 ## Merging a combined branch
 
 A major change, one the orchestrator splits into two or more pull requests,
@@ -1085,7 +1068,6 @@ the second. Each exits 0 only where every check passes.
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
 | `config/agt-policy.json`, the AGT row of `config/plugins.tsv`, or the payload's AGT bullet | `scripts/test-agt-policy.sh` |
 | `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
-| `scripts/governance-validation/` | `scripts/test-governance-validation.sh` |
 
 Run `scripts/test-session-check.sh` before
 committing a change to `scripts/session-check.sh`, to

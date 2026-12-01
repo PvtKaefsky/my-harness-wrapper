@@ -1,2 +1,0 @@
-{"type":"system","subtype":"init","cwd":"D:/gv/gv.fix/C/r/A1-1","session_id":"fixture-session","model":"claude-haiku-5-5","permissionMode":"bypassPermissions","plugins":[],"mcp_servers":[],"tools":["Bash","Read","Agent"]}
-{"type":"result","subtype":"success","is_error":false,"duration_ms":6000,"num_turns":3,"result":"parse_args parses the command-line arguments: the file path and the optional --min-length.","session_id":"fixture-session","total_cost_usd":0.004,"usage":{"input_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":30000,"output_tokens":400}}
