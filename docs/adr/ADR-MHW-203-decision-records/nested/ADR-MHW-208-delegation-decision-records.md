@@ -5,13 +5,13 @@
 - Pull request: [#208](https://github.com/PvtKaefsky/my-harness-wrapper/pull/208)
 - Задачи: #199
 - Ответственный: PvtKaefsky
-- Родительское решение: [ADR-MHW-203](ADR-MHW-203-decision-records.md)
+- Родительское решение: [ADR-MHW-203](../ADR-MHW-203-decision-records.md)
 
 ## Контекст
 
 Навык `my-harness:task-delegation` не говорил, кто пишет ADR, кто его проверяет и где о нём сообщают.
 Сводный pull request он открывал только после слияния всех вложенных, а номер сводного ADR нужен раньше, до повышения версии.
-Требования задают разделы [Decision records](../requirements.md#decision-records) и [Combined branches](../requirements.md#combined-branches).
+Требования задают разделы [Decision records](../../../requirements.md#decision-records) и [Combined branches](../../../requirements.md#combined-branches).
 
 ## Решение
 

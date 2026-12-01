@@ -5,11 +5,11 @@
 - Pull request: [#206](https://github.com/PvtKaefsky/my-harness-wrapper/pull/206)
 - Задачи: #199
 - Ответственный: PvtKaefsky
-- Родительское решение: [ADR-MHW-203](ADR-MHW-203-decision-records.md)
+- Родительское решение: [ADR-MHW-203](../ADR-MHW-203-decision-records.md)
 
 ## Контекст
 
-Требования к ADR заданы в разделе [Decision records](../requirements.md#decision-records) и в [ADR-MHW-201](ADR-MHW-201-decision-record-requirements.md).
+Требования к ADR заданы в разделе [Decision records](../../../requirements.md#decision-records) и в [ADR-MHW-201](ADR-MHW-201-decision-record-requirements.md).
 Сессии получают правила из `config/CLAUDE.md`, а этот файл не упоминал ADR.
 Он требовал писать документацию на английском языке, если репозиторий не задаёт другой язык, и ограничивал индекс десятью записями.
 

@@ -5,13 +5,13 @@
 - Pull request: [#216](https://github.com/PvtKaefsky/my-harness-wrapper/pull/216)
 - Задачи: #199
 - Ответственный: PvtKaefsky
-- Родительское решение: [ADR-MHW-203](ADR-MHW-203-decision-records.md)
+- Родительское решение: [ADR-MHW-203](../ADR-MHW-203-decision-records.md)
 
 ## Контекст
 
-[Требования к записям решений](../requirements.md#decision-records) называют тест `scripts/test-decision-record-rules.sh`, которого не было.
+[Требования к записям решений](../../../requirements.md#decision-records) называют тест `scripts/test-decision-record-rules.sh`, которого не было.
 Три правила из `config/CLAUDE.md` и навыков не были записаны в требованиях.
-[Порядок изменений окружения](../environment-changes.md#the-evidence-record-for-a-new-control) требует контрольную запись для каждого нового средства контроля, а для записей решений её не было.
+[Порядок изменений окружения](../../../environment-changes.md#the-evidence-record-for-a-new-control) требует контрольную запись для каждого нового средства контроля, а для записей решений её не было.
 
 ## Решение
 

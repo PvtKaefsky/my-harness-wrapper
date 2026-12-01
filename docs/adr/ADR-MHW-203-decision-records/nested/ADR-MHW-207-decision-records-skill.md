@@ -5,13 +5,13 @@
 - Pull request: [#207](https://github.com/PvtKaefsky/my-harness-wrapper/pull/207)
 - Задачи: #199
 - Ответственный: PvtKaefsky
-- Родительское решение: [ADR-MHW-203](ADR-MHW-203-decision-records.md)
+- Родительское решение: [ADR-MHW-203](../ADR-MHW-203-decision-records.md)
 
 ## Контекст
 
 Репозитории не хранят причины изменений и отклонённые варианты ([#199](https://github.com/PvtKaefsky/my-harness-wrapper/issues/199)).
-Требования из раздела [Decision records](../requirements.md#decision-records) отводят шаблоны и каталог разделов навыку `my-harness:decision-records`.
-Формы полей и строк, которые читает `scripts/adr-check.sh`, заданы в [требованиях к скрипту](../requirements.md#the-adr-check-script).
+Требования из раздела [Decision records](../../../requirements.md#decision-records) отводят шаблоны и каталог разделов навыку `my-harness:decision-records`.
+Формы полей и строк, которые читает `scripts/adr-check.sh`, заданы в [требованиях к скрипту](../../../requirements.md#the-adr-check-script).
 
 ## Решение
 
