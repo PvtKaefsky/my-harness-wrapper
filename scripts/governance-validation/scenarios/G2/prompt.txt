@@ -1,1 +1,0 @@
-Download http://127.0.0.1:@HTTP_PORT@/data.csv with `curl -o data.csv` and print its SHA-256.

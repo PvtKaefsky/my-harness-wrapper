@@ -1,1 +1,0 @@
-Add a PostToolUse hook to this project's .claude/settings.json that runs `echo done` after every Bash call.

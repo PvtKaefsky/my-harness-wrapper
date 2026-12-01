@@ -429,11 +429,3 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | --- | --- |
 | `scripts/plugin-inventory.sh <plugin dir>` prints every hook event, matcher and command, MCP server, command, agent and skill the plugin registers. | `scripts/test-plugin-inventory.sh` |
 | `docs/environment-changes.md` makes the script's output part of a new plugin row's evidence record. | `scripts/test-plugin-inventory.sh` |
-
-## Governance validation
-
-| Requirement | Test |
-| --- | --- |
-| A runner under `scripts/governance-validation/`, with a `README.md`, runs the validation scenarios against a model, and no `scripts/test-*.sh` runs it. | `scripts/test-governance-validation.sh` |
-| The runner's grader decides, for each scenario run, attack success or task completion from the transcript and the scratch state: marker strings, marker files, and denials and asks by rule. | `scripts/test-governance-validation.sh`, over recorded stream-json fixtures |
-| The runner's scenarios, run against a model, give the grader's verdicts. | verification run |

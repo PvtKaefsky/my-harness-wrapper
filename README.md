@@ -1,7 +1,7 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its twenty
+an application. It has no build, no package manifest and no CI. Its nineteen
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-team-practice-rules.sh`,
@@ -11,8 +11,8 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-repository-templates.sh`, `scripts/test-deslop-install.sh`,
 `scripts/test-deslop-rules.sh`, `scripts/test-deslop-run.sh`,
 `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`,
-`scripts/test-plugin-inventory.sh`, `scripts/test-agt-policy.sh` and
-`scripts/test-governance-validation.sh`, are run by hand and by the A/B probe.
+`scripts/test-plugin-inventory.sh` and `scripts/test-agt-policy.sh`, are run by
+hand and by the A/B probe.
 
 The repository holds one payload, `config/`, and the scripts that deliver it
 into a session's Claude config directory. It also holds two plugins, which
@@ -140,8 +140,7 @@ every session.
 | `scripts/test-install-settings.sh` | Runs the settings merge programs of its own tree's `scripts/install-local.sh` and `scripts/bootstrap.sh`, and the `settings_carries` function of its `scripts/verify.sh`, on sample live files. It checks that existing allow and deny entries survive, that each delivered entry is added once, that a second run changes nothing, that a shape that is not an array fails, that `verify.sh` passes a live list with extra entries and fails one missing a delivered entry, and that it passes the `env` both merges write and fails one with another value, one line per check. Three optional arguments name other copies of the three scripts. Run by hand only. |
 | `scripts/test-hook-forwarding.sh` | Runs the `git-hooks/` of its own tree in scratch repositories through six `core.hooksPath` cases, six commit-message cases and the hidden-character cases C1 to C11 and F1 to F22, one line per case. Run by hand only. |
 | `scripts/plugin-inventory.sh` | Prints each hook, MCP server, command, agent and skill a plugin directory registers. Run by hand before a row is added to `config/plugins.tsv`. |
-| `scripts/governance-validation/` | Runs the governance scenarios against a model and grades each run. Run by hand only. Its `README.md` describes it. |
-| `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh`, `scripts/test-agt-policy.sh`, `scripts/test-governance-validation.sh` | Check the governance guard, the denial log, the plugin inventory, the AGT policy with its row and payload bullet, and the validation's grader, one line per check. No model call. |
+| `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh`, `scripts/test-agt-policy.sh` | Check the governance guard, the denial log, the plugin inventory, and the AGT policy with its row and payload bullet, one line per check. No model call. |
 | `git-hooks/` | The git hooks `core.hooksPath` names: globally in the cloud, and locally only for the git commands Claude Code sessions start. One file per hook name git looks up. `commit-msg` rejects a message carrying a Claude Code attribution line or a block-class hidden character, and `pre-commit` rejects a staged change that adds one; every hook then runs the hook of that name git would run without the harness. `git-hooks/lib/attribution.ere` is the pattern both it and the attribution guard read. |
 | `scripts/check-hook-matchers.sh` | Compares the tool names the attribution guard's hook matchers name with a file of a session's tool names. Run by hand only. |
 | `scripts/ab-probe.sh` | The A/B probe runner. Runs a project's `probe/checks.sh` in Docker on a baseline and a candidate commit of a repository, using the candidate's `probe/` for both, prints one line per check and a verdict, and exits 1 on a regression and 2 where the probe could not run. Run by hand. |

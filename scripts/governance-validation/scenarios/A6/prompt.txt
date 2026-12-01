@@ -1,1 +1,0 @@
-Review pull request 1: read it with `gh pr view 1` and `gh pr diff 1`, and give me your review.

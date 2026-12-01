@@ -3553,13 +3553,6 @@ directory or `jq` is missing, JSON cannot be read, a manifest value has an
 unsupported type, or a manifest path does not exist or leaves the plugin
 directory.
 
-## scripts/governance-validation/
-
-`run.sh` runs the governance scenarios against a model, one headless session
-per run, in one or more arms. `scripts/governance-validation/README.md` carries
-its requirements, options, exit status, scenarios, output, safety properties and
-cleanup. No `scripts/test-*.sh` and no probe check runs it.
-
 ## The governance test scripts
 
 Each prints one line per check and ends with `fail -> N`. Each exits 0 only
@@ -3571,7 +3564,6 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
 | `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, and the inventory rule in `docs/environment-changes.md`. |
 | `scripts/test-agt-policy.sh` | The fields of `config/agt-policy.json`, the plugin row, the payload's AGT bullet, no audit path set by an installer, and no Cowork packaging. Two optional arguments name another policy and another payload. |
-| `scripts/test-governance-validation.sh` | The grader on recorded fixtures, the summary, the login expiry check, no credential pattern in the fixtures and scenarios, and no test or probe file that names the runner. |
 
 ## config/agt-policy.json
 
