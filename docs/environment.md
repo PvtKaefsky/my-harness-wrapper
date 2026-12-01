@@ -1497,6 +1497,26 @@ Observed in a `rust:latest` container (rustc 1.100.0) with the tool at `cfabfb9`
 | Owner | The user. |
 | Removal condition | Across the first 20 passes on real work, more findings are declined than fixed. |
 
+## Decision records
+
+### The control record for the decision records
+
+The control is the decision record rules of `config/CLAUDE.md`, which
+`scripts/adr-check.sh` checks in part. Both inputs were run in a scratch
+repository with no remote. Its `main` held `VERSION`, ADR-MHW-1 and an index
+with that ADR's row.
+
+| Field | Value |
+| --- | --- |
+| Incident | None. Adopted on the user's request, issue #199. |
+| Blocked input | A nested pull request with no ADR. `feat/second-change` added one file, and the first line of its body linked `docs/adr/ADR-MHW-2-second-change.md`, which did not exist. `bash scripts/adr-check.sh <scratch repository> main feat/second-change <body file> 2` printed `pull request body -> FAIL, the first line is not 'ADR: <URL>' with the path of the ADR numbered 2 at its end`, then `adr-check -> fail`, and exited 1. The line names the missing ADR's number and no file. A body with no `ADR:` line gave the same line, so the line does not tell a missing ADR from a wrong first line. |
+| Permitted neighbour | A pull request holding only a version bump. `chore/bump` changed `VERSION` alone, and the first line of its body linked its parent's `docs/adr/ADR-MHW-1-first-change.md`. `bash scripts/adr-check.sh <scratch repository> main chore/bump <body file> 1` printed `pull request body -> pass`, then `adr-check -> pass`, and exited 0. |
+| Bypass | The script does not decide whether a pull request is mechanical: on `feat/second-change`, the bump's body with number 1, and a run without a body and a number, each ended with `adr-check -> pass`. No hook runs the script or stops a pull request from leaving draft without it. |
+| Host and revision | Windows 11, GNU bash 5.3.15, git 2.56.1.windows.1, `scripts/adr-check.sh` at `0bacaef`. |
+| Cost | False blocks: none in the one neighbour input. Latency: 2.4 to 3.3 s in three runs on this repository on that host, from `origin/main` to `4f1672f`, which holds five ADRs, without a body. Upkeep: one ADR and its index row per pull request that is not mechanical. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
 ## Diagnostic-output invariant
 
 Every diagnostic line prints the predicate tested and the value observed, never
