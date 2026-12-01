@@ -164,6 +164,10 @@ variables `CHECKS_WORK` and `CHECKS_OUT` replace `/work` and
   `Status: superseded by <path>`.
 - Each requirement line lives in one place: the component's spec where
   `docs/specs/` exists, `docs/requirements.md` otherwise.
+- `docs/adr/` holds the decision records (ADRs), and `docs/adr/README.md`
+  indexes them. A repository's first ADR creates both from the templates of
+  the `my-harness:decision-records` skill. A repository with its own ADR
+  convention keeps it.
 - The glossary's `Kind` is `concept`, `quantity` or `hyperparameter`, and a
   definition may carry a formula.
 - The glossary, the context map and the C4 diagram are text, never images.
