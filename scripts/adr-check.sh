@@ -2,13 +2,32 @@
 set -uo pipefail
 export LC_ALL=C GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1
 
-USAGE='usage: adr-check.sh <repo> <base> <head> [<pr body file> <pr number>]'
+USAGE='usage: adr-check.sh [--approved] <repo> <base> <head> [<pr body file> <pr number>]'
 DIR=docs/adr
 INDEX=$DIR/README.md
+ANY='[A-Z0-9]+'
 NUMBER='[1-9][0-9]*'
 WORDS='[A-Za-z0-9][A-Za-z0-9._-]*'
 PR="\[#($NUMBER)\]\((https?://[^[:space:]()|]+)\)"
-ROW="^ {0,3}\|[[:blank:]]*\[(ADR-[A-Z0-9]+-$NUMBER)\]\(([^[:space:]()|/]+)\)[[:blank:]]*\|[[:blank:]]*($PR)[[:blank:]]*(\||\$)"
+ROW="^ {0,3}\|[[:blank:]]*\[(ADR-$ANY-$NUMBER)\]\(([^[:space:]()|]+)\)[[:blank:]]*\|[[:blank:]]*($PR)[[:blank:]]*(\||\$)"
+CELL='^ {0,3}\|([^|]*)'
+LINK='[[<]|://'
+TARGET='^[[:blank:]]*\[[^][]*\]\(([^[:space:]()]+)\)[[:blank:]]*$'
+HEADING='^ {0,3}##([[:blank:]]+(.*[^[:blank:]]))?[[:blank:]]*$'
+SECTIONS='
+Контекст
+Ограничения
+Решение
+Последствия
+Альтернативы
+Проверка
+Риски и непроверенное
+Развёртывание
+Совместимость
+Исследование
+Дочерние решения
+Связанные решения
+'
 FIELD='^- (Статус|Дата|Pull request|Задачи|Ответственный|Родительское решение):([[:blank:]]+(.*[^[:blank:]]))?[[:blank:]]*$'
 VISIBLE='
   fence == "" && !comment && /^ ? ? ?<!--/ { comment = 1 }
@@ -47,12 +66,18 @@ commit() {
 header() {
   local line key value
   while IFS= read -r line; do
-    [[ $line =~ ^##([[:blank:]]|$) ]] && return
+    [[ $line =~ $HEADING ]] && return
     [[ $line =~ $FIELD ]] || continue
     key="$1 ${BASH_REMATCH[1]}" value=${BASH_REMATCH[3]:-}
-    HEADER[$key]+=${HEADER[$key]:+$'\n'}$value
-    [[ $key == *" Родительское решение" && $value =~ \]\(([^()]+)\) ]] && CHILDREN[${BASH_REMATCH[1]}]+=$1$'\n'
+    HEADER[$key]+=${HEADER[$key]+$'\n'}$value
   done <<<"$2"
+}
+
+adr_path() {
+  local name="(ADR-$2-$NUMBER)-$WORDS"
+  [[ -n $2 && $1 =~ ^$DIR/($name)/(nested/)?($name)\.md$ ]] || return
+  FOLDER=${BASH_REMATCH[1]} FOLDER_ID=${BASH_REMATCH[2]} NESTED=${BASH_REMATCH[3]} ID=${BASH_REMATCH[5]}
+  [[ -n $NESTED || $FOLDER == "${BASH_REMATCH[4]}" ]]
 }
 
 pr_number() {
@@ -67,14 +92,17 @@ rows() {
 }
 
 known_status() {
-  [ "$1" = Принято ] && return
+  [[ $1 == 'На рассмотрении' || $1 == Принято ]] && return
   [[ $1 =~ ^(Заменено|Отменено)\ ADR-([A-Z0-9]+)-($NUMBER)$ ]] || return
   [ "${BASH_REMATCH[2]}" = "$ACR" ] && [ "${BASH_REMATCH[3]}" != "$2" ] && [ -n "${NUMBERED[${BASH_REMATCH[3]}]:-}" ]
 }
 
+approved=
+[ "${1:-}" != --approved ] || { approved=1; shift; }
 [ $# -ge 3 ] && [ -n "$1" ] || notrun "missing argument, $USAGE"
 [ $# -le 5 ] || notrun "more than five arguments, $USAGE"
 REPO=$1 BODY=${4:-} NUM=${5:-}
+[ -z "$approved" ] || [ $# -eq 5 ] || notrun "--approved without a body file and a pull request number, $USAGE"
 [ $# -eq 3 ] || [[ $NUM =~ ^$NUMBER$ ]] || notrun "body file without a pull request number, $USAGE"
 g rev-parse --git-dir >/dev/null 2>&1 || notrun "$REPO -> not a git repository"
 base=$(commit "$2") || notrun "base $2 -> not a commit"
@@ -86,10 +114,10 @@ if [ $# -eq 5 ]; then
   first=${first%%$'\n'*}
 fi
 
-declare -A TEXT=() HEADER=() CHILDREN=() NUMBERED=() INDEXED=()
-ADRS=()
+declare -A TEXT=() HEADER=() LAYOUT=() HOLDS=() CHILDREN=() NUMBERED=() MAIN=() LINKS=() INDEXED=()
+ADRS=() NAMES=()
 index_text= index_at_head=
-mapfile -d '' -t entries < <(g ls-tree -r -z --full-tree "$head" -- "$DIR/")
+mapfile -d '' -t entries < <(g ls-tree -r -t -z --full-tree "$head" -- "$DIR/")
 wait "$!" || notrun "git ls-tree $head -> failed"
 for entry in "${entries[@]}"; do
   path=${entry#*$'\t'}
@@ -118,8 +146,37 @@ else
   why="$INDEX does not hold exactly one line 'Акроним: <ACR>'"
 fi
 report 'index acronym' "$why"
+
+for entry in "${entries[@]}"; do
+  path=${entry#*$'\t'}
+  rest=${path#"$DIR/"}
+  name=$DIR/${rest%%/*}
+  [[ $path == "$DIR"/* && $name != "$INDEX" ]] || continue
+  [ -n "${LAYOUT[$name]+set}" ] || { NAMES+=("$name"); LAYOUT[$name]=; }
+  [ "$path" = "$name" ] || HOLDS[$name]=1
+  case $entry in
+    100*) adr_path "$path" "$ACR" ;;
+    040000*) [[ -n $ACR && $rest =~ ^ADR-$ACR-$NUMBER-$WORDS(/nested)?$ ]] ;;
+    *) false ;;
+  esac || LAYOUT[$name]+="${LAYOUT[$name]:+; }${rest//[^ -~]/?} is out of place"
+done
+for name in "${NAMES[@]}"; do
+  why=${LAYOUT[$name]}
+  [ -n "$why" ] || [ -n "${HOLDS[$name]:-}" ] || why='it is empty'
+  report "$name layout" "$why"
+done
+
 for path in "${ADRS[@]}"; do
-  [[ -n $ACR && $path =~ ^$DIR/ADR-$ACR-($NUMBER)-$WORDS\.md$ ]] && NUMBERED[${BASH_REMATCH[1]}]+=$path$'\n'
+  adr_path "$path" "$ACR" && NUMBERED[${ID##*-}]+=$path$'\n'
+  adr_path "$path" "$ANY" || continue
+  if [ -z "$NESTED" ]; then
+    MAIN[$path]=1
+    continue
+  fi
+  CHILDREN[$DIR/$FOLDER]+=$path$'\n'
+  parent="[$FOLDER_ID](../$FOLDER.md)" why=
+  [ "${HEADER[$path Родительское решение]:-}" = "$parent" ] || why="Родительское решение is not $parent"
+  report "$path parent" "$why"
 done
 
 for path in "${changed[@]}"; do
@@ -128,64 +185,102 @@ for path in "${changed[@]}"; do
   number=$(pr_number "${HEADER[$path Pull request]:-}")
 
   why=
-  [[ -n $ACR && -n $number && $path =~ ^$DIR/ADR-$ACR-$number-$WORDS\.md$ ]] ||
-    why="not $DIR/ADR-<ACR>-<n>-<words>.md with the index's acronym [$ACR] and the number in Pull request [$number]"
+  adr_path "$path" "$ACR" && [ "${ID##*-}" = "$number" ] ||
+    why="not $DIR/<folder>/<folder>.md or $DIR/<folder>/nested/<child>.md with the index's acronym [$ACR] and the number in Pull request [$number]"
   report "$path name" "$why"
 
   why=
   for name in Статус Дата 'Pull request' Задачи Ответственный; do
-    [ -n "${HEADER[$path $name]:-}" ] || why+="${why:+; }$name is missing or empty"
+    [[ ${HEADER[$path $name]:-} =~ [^[:space:]] ]] || why+="${why:+; }$name is missing or empty"
   done
   report "$path header" "$why"
 
   why=
   known_status "${HEADER[$path Статус]:-}" "$number" ||
-    why='Статус is not Принято, and not Заменено or Отменено with the ID of another ADR'
+    why='Статус is not На рассмотрении or Принято, and not Заменено or Отменено with the ID of another ADR'
   report "$path status" "$why"
 
-  why=
+  why= count=0
   for name in Контекст Решение Последствия; do
     [[ $'\n'$text$'\n' =~ $'\n'"## $name"[[:blank:]]*$'\n' ]] || why+="${why:+; }no heading ## $name"
   done
+  while IFS= read -r line; do
+    [[ $line =~ $HEADING ]] || continue
+    count=$((count + 1))
+    [[ $SECTIONS == *$'\n'"${BASH_REMATCH[2]:-}"$'\n'* ]] || why+="${why:+; }## heading $count is not in the section catalogue"
+  done <<<"$text"
   report "$path sections" "$why"
-
-  why=
-  declare -A LINKED=()
-  while read -r id file pull; do
-    child=$DIR/$file
-    [[ $file == "$id"-* ]] && LINKED[$child]=1
-    if [ -z "${TEXT[$child]+set}" ]; then
-      why+="${why:+; }row $id: ${file//[^ -~]/?} is absent"
-    elif [ "$pull" != "${HEADER[$child Pull request]:-}" ]; then
-      why+="${why:+; }row $id: its pull request differs from Pull request in ${file//[^ -~]/?}"
-    fi
-  done < <(rows "$(awk '/^##?([ \t]|$)/ { on = /^## Дочерние решения[ \t]*$/ } on' <<<"$text")")
-  while IFS= read -r child; do
-    [[ -n $child && -z ${LINKED[$child]:-} ]] && why+="${why:+; }no row links ${child//[^ -~]/?}"
-  done <<<"${CHILDREN[${path#"$DIR/"}]:-}"
-  report "$path children" "$why"
 done
+
+why= count=0
+while IFS= read -r line; do
+  [[ $line =~ $CELL ]] || continue
+  count=$((count + 1))
+  cell=${BASH_REMATCH[1]}
+  [[ $cell =~ $LINK ]] || continue
+  if [[ $cell =~ $TARGET && -n ${MAIN[$DIR/${BASH_REMATCH[1]}]:-} ]]; then
+    LINKS[$DIR/${BASH_REMATCH[1]}]+=1
+  else
+    why+="${why:+; }table line $count links no standalone or combined ADR at head"
+  fi
+done <<<"$index_text"
+report 'index rows' "$why"
 
 while read -r id file pull; do
   number=$(pr_number "$pull")
   [[ -n $number && $id == *-"$number" && $file == "$id"-* ]] && INDEXED[$DIR/$file]=1
 done < <(rows "$index_text")
 for path in "${ADRS[@]}"; do
+  [ -n "${MAIN[$path]:-}" ] || continue
+  folder=${path%/*}
+
   why=
-  [ -n "${INDEXED[$path]:-}" ] || why="no row of $INDEX links it"
+  declare -A LINKED=()
+  while read -r id file pull; do
+    child=$folder/$file
+    [[ $file == nested/"$id"-* ]] && LINKED[$child]=1
+    if [[ $file != nested/* || -z ${TEXT[$child]+set} ]]; then
+      why+="${why:+; }row $id: its file is absent from nested/"
+    elif [ "$pull" != "${HEADER[$child Pull request]:-}" ]; then
+      why+="${why:+; }row $id: its pull request differs from its file's Pull request"
+    fi
+  done < <(rows "$(awk '/^ ? ? ?##?([ \t]|$)/ { on = /^ ? ? ?##[ \t]+Дочерние решения[ \t]*$/ } on' <<<"${TEXT[$path]}")")
+  for child in ${CHILDREN[$folder]:-}; do
+    [ -n "${LINKED[$child]:-}" ] || why+="${why:+; }no row links $child"
+  done
+  report "$path children" "$why"
+
+  why=
+  if [ -z "${INDEXED[$path]:-}" ]; then
+    why="no row of $INDEX links it"
+  elif [ "${LINKS[$path]:-}" != 1 ]; then
+    why="more than one row of $INDEX links it"
+  fi
   report "$path index row" "$why"
 done
 
 if [ $# -eq 5 ]; then
   why="the first line is not 'ADR: <URL>' with the path of the ADR numbered $NUM at its end"
   if [[ $first =~ ^ADR:\ https?://[^[:space:]?#]+$ ]]; then
-    [[ $first =~ /($DIR/ADR-[A-Z0-9]+-$NUMBER-$WORDS\.md)$ && -z ${TEXT[${BASH_REMATCH[1]}]+set} ]] &&
-      why="${BASH_REMATCH[1]} is absent at head"
-    while IFS= read -r path; do
-      [[ -n $path && $first == */"$path" ]] && why=
-    done <<<"${NUMBERED[$NUM]:-}"
+    linked=$DIR/${first##*"/$DIR/"}
+    adr_path "$linked" "$ANY" && [ -z "${TEXT[$linked]+set}" ] && why="$linked is absent at head"
+    for path in ${NUMBERED[$NUM]:-}; do
+      [[ $first == */"$path" ]] && why=
+    done
   fi
   report 'pull request body' "$why"
+fi
+
+if [ -n "$approved" ]; then
+  why=
+  [ -n "${NUMBERED[$NUM]:-}" ] || why="no ADR numbered $NUM is at head"
+  for path in ${NUMBERED[$NUM]:-}; do
+    [ -n "${MAIN[$path]:-}" ] || why+="${why:+; }$path is a child's ADR"
+    for adr in "$path" ${CHILDREN[${path%/*}]:-}; do
+      [ "${HEADER[$adr Статус]:-}" = Принято ] || why+="${why:+; }Статус in $adr is not Принято"
+    done
+  done
+  report 'approved ADRs' "$why"
 fi
 
 if [ "$fails" -gt 0 ]; then
