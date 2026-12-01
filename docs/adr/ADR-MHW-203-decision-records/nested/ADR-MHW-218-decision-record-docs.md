@@ -23,7 +23,7 @@
 - В навыке `repository-setup` есть одна строка о папках `docs/adr/`, индексе и навыке с шаблонами.
 - Контрольная запись в `docs/environment.md` хранит прежние результаты, а одно предложение указывает, что папки введены в `7d92fe3`.
 - `docs/scripts.md` описывает `scripts/test-decision-record-rules.sh` по требованиям, потому что этот тест обновляется в другой части изменения.
-- `plugins/my-harness/README.md` приводит оценки двух примеров `decision-record-*` вместе с коммитом и числом запусков из [#207](https://github.com/PvtKaefsky/my-harness-wrapper/pull/207).
+- `plugins/my-harness/README.md` приводит оценки двух примеров `decision-record-*` вместе с коммитом и числом запусков из [#207](https://github.com/PvtKaefsky/my-harness-wrapper/pull/207) и указывает, какие проверки примера `decision-record-pull-request` не запускались.
 
 ## Последствия
 

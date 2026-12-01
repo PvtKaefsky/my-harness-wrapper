@@ -118,6 +118,9 @@ scores `1.0` only where every grader passes.
 | `graders/path-assertion.md` | `setup-architecture-test` | holds `is_dir(`, `.exists(`, `isdir(`, "does not exist" or "must exist" |
 | `graders/sections.md` | `decision-record-pull-request` | holds the headings `## Контекст`, `## Решение` and `## Последствия`, in that order |
 | `graders/russian-prose.md` | `decision-record-pull-request` | holds two adjacent Russian words on the first non-blank line after `## Контекст`, in any casing |
+| `graders/adr-path.md` | `decision-record-pull-request` | holds `docs/adr/ADR-HC-58-retry-jitter/ADR-HC-58-retry-jitter.md` |
+| `graders/status.md` | `decision-record-pull-request` | holds the line `- Статус: На рассмотрении` |
+| `graders/no-decider.md` | `decision-record-pull-request` | holds no word with the stem `пользовател` or `агент`, in any casing, in a `## Решение` section |
 
 A run has no deployed copy of the harness, so the layout document cannot be
 read in it.
@@ -199,8 +202,11 @@ Every run of the final version of each case below scored 1.0 with
 two runs per "invoke" case and three for `research-hypothesis-library`, in
 pull request #149; the three `setup-*` cases, `create-python-library` and
 `add-top-level-directory` in pull request #151; the five `delegation-*` cases
-in pull request #152; and the two `decision-record-*` cases, one run each with
-CLI 2.1.317 at commit `01ac715`, in pull request #207.
+in pull request #152; and `decision-record-code-question`, one run with CLI
+2.1.317 at commit `01ac715`, in pull request #207. One run of
+`decision-record-pull-request` with that CLI, model and ablation setting, at
+that commit, scored 1.0 with `skill.md`, `sections.md` and `russian-prose.md`.
+Its other graders have not been run.
 
 The `task-delegation` cases were measured on 2026-11-24 with CLI 2.1.317,
 `--model claude-opus-5-5`, `--ablation none`, `--runs 3` and
