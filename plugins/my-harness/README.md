@@ -3,16 +3,22 @@
 A Claude Code plugin. It ships the task-delegation procedure, under which an
 orchestrator session delegates every part of a coding task to nested sessions,
 and a session without a nested-session tool delegates each subtask to a routed
-subagent. It also ships six other skills, and a gate that limits the
+subagent. It also ships seven other skills, and a gate that limits the
 Modern Web Guidance plugin to web front-end work. The marketplace
 `my-harness-wrapper`, at the repository root, lists it.
+
+One of those skills, `my-harness:decision-records`, sets how a pull request
+records why its change was made. Every pull request a session opens carries a
+Russian decision record (ADR) under `docs/adr/` and links it on its body's
+first line. A mechanical pull request links its parent's ADR there and carries
+none. A repository with its own ADR convention keeps it.
 
 ## Contents
 
 | Path | Role |
 | --- | --- |
 | `.claude-plugin/plugin.json` | The manifest: name `my-harness` and the version. |
-| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch files, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation and the deslop pass, with who runs it on which branch and the native or container path; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
+| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch files, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation, the deslop pass, with who runs it on which branch and the native or container path, and the decision records, with the run of `scripts/adr-check.sh` each pull request takes; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
 | `skills/task-delegation/references/routing.md` | The routing tables of the subagent path: coding, for a session with no nested-session tool, and analysis, for an analysis-only session. |
 | `skills/python-property-model-tests/SKILL.md` | Writing Python tests that a unit keeps a property across many inputs or operation sequences: tool choice, property kinds, input strategies, state machines, failing examples and CI determinism. |
 | `skills/edit-russian-technical-text/SKILL.md` | Rules for editing Russian technical prose while keeping its meaning, terms and requirements, with before and after examples. |
@@ -23,6 +29,8 @@ Modern Web Guidance plugin to web front-end work. The marketplace
 | `skills/research-workflow/SKILL.md` | What the agent decides and what it only proposes in research work: the boundary with the researcher, the modes, the task specification, stages S0 to S6, change categories, escalation, records and the definition of done. |
 | `skills/research-workflow/references/stages.md` | Each stage's actions by mode, and the agent's rules for it. |
 | `skills/research-workflow/references/records.md` | The `research/` layout, IDs and statuses, runs, provenance and documentation events. |
+| `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the name, acronym and index, the header fields, the section catalogue, the statuses, the body's first line and the check. |
+| `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
 | `agents/executor.md` | The agent for a coding subtask no specialist matches, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for an analysis subtask no specialist matches, in an analysis-only session such as Cowork. |
 | `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh` with a 10-second timeout. |
@@ -60,9 +68,9 @@ the same command; after a `modern-web-guidance:` skill call it prints one
 
 The suite measures whether each skill is invoked on a prompt its description
 matches, and not invoked on a nearby prompt it does not. The five
-`repository-setup` "invoke" cases, the five `task-delegation` cases and the
-four `research-workflow` "invoke" cases also check the final reply for rules
-the skill carries. No other case grades a skill's output.
+`repository-setup` "invoke" cases, the five `task-delegation` cases, the four
+`research-workflow` "invoke" cases and the `decision-records` "invoke" case
+also check the final reply for rules the skill carries. No other case grades a skill's output.
 
 Each case's `prompt.md` is a request worded as a user would type it, with its
 material inline, and sets `max_turns: 8` and
@@ -106,6 +114,8 @@ scores `1.0` only where every grader passes.
 | `graders/scenario-id.md` | `setup-spec-template` | holds a table cell holding only an ID such as `RATELIMIT-1` |
 | `graders/import-walk.md` | `setup-architecture-test` | holds `ast.`, `import-linter` or `importlinter` |
 | `graders/path-assertion.md` | `setup-architecture-test` | holds `is_dir(`, `.exists(`, `isdir(`, "does not exist" or "must exist" |
+| `graders/sections.md` | `decision-record-pull-request` | holds the headings `## Контекст`, `## Решение` and `## Последствия`, in that order |
+| `graders/russian-prose.md` | `decision-record-pull-request` | holds two adjacent Russian words on the first non-blank line after `## Контекст`, in any casing |
 
 A run has no deployed copy of the harness, so the layout document cannot be
 read in it.
@@ -145,6 +155,8 @@ the steps to the merge in place of the calls.
 | `setup-experiment-layer` | `repository-setup` | invoke | the tree of a Python research project and a request for the experiment layer, listing every file |
 | `setup-spec-template` | `repository-setup` | invoke | the tree of a repository with `docs/specs/` and a request for the rate limiter's spec |
 | `setup-architecture-test` | `repository-setup` | invoke | a dependency rule from `docs/architecture.md`, the tree of a Python repository and a request for a test enforcing it |
+| `decision-record-pull-request` | `decision-records` | invoke | a staged Python diff that adds jitter and a cap to a retry delay, its draft pull request's number, who made each decision, and a request for each further file and the body |
+| `decision-record-code-question` | `decision-records` | not invoke | a short Python function and a question about its longest wait and its random number |
 
 Run it from the repository root, with an output directory outside the
 repository:
@@ -184,8 +196,9 @@ Every run of the final version of each case below scored 1.0 with
 `--model claude-opus-5-5` and `--ablation none`: the five `research-*` cases,
 two runs per "invoke" case and three for `research-hypothesis-library`, in
 pull request #149; the three `setup-*` cases, `create-python-library` and
-`add-top-level-directory` in pull request #151; and the five `delegation-*`
-cases in pull request #152.
+`add-top-level-directory` in pull request #151; the five `delegation-*` cases
+in pull request #152; and the two `decision-record-*` cases, one run each with
+CLI 2.1.317 at commit `01ac715`, in pull request #207.
 
 The `task-delegation` cases were measured on 2026-11-24 with CLI 2.1.317,
 `--model claude-opus-5-5`, `--ablation none`, `--runs 3` and

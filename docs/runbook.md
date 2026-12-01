@@ -866,64 +866,80 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    and opens its pull request against the combined branch with `Refs:` lines
    and no closing keyword. It labels that pull request with
    `bash <harness>/scripts/labels.sh apply pr <n> --areas --add type/<type> --add size/<band>`,
-   adding `size/over-budget` when over its review budget. No nested pull request bumps
-   `export BOOTSTRAP_VERSION=` in `env/setup.sh`, except the one in step 4.
+   adding `size/over-budget` when over its review budget. For a pull request
+   with its own decision record (ADR), the session pushes its first commit,
+   opens the pull request as a draft, commits the ADR and its index row under
+   the pull request's number, then sets the body's first line, `ADR: <URL>`. A
+   mechanical pull request links its parent's ADR on that line. Before a pull
+   request leaves draft or is reported ready, `scripts/adr-check.sh` exits 0
+   on it, where the `my-harness:decision-records` skill gives it a run. No
+   nested pull request bumps `export BOOTSTRAP_VERSION=` in `env/setup.sh`,
+   except the one in step 6.
    Where the `deslop-please` tool finds a Rust, Python, TypeScript or
    JavaScript project, the nested session runs the deslop pass on its branch
    before opening its pull request. The spec's requirement lines are one
    nested session, which merges first. Documentation more than one part
    changes is one documentation nested session, which starts after those parts
-   have merged and merges before the bump of step 4; documentation one part
+   have merged and merges before the bump of step 6; documentation one part
    changes stays in that part.
 3. The orchestrator verifies each nested pull request under the
-   `my-harness:task-delegation` skill, runs `ponytail:ponytail-review` on its
-   diff, has its nested session fix every finding, and merges it into the
-   combined branch at the head commit it verified, once it merges without
-   conflict. A conflict resolution goes to a nested session.
-4. Once every other nested pull request is merged, one nested session opens a
+   `my-harness:task-delegation` skill, which includes its run of
+   `scripts/adr-check.sh`, runs `ponytail:ponytail-review` on its diff, has its
+   nested session fix every finding, and merges it into the combined branch at
+   the head commit it verified, once it merges without conflict. A conflict
+   resolution goes to a nested session.
+4. Once the first nested pull request has merged, the orchestrator opens the
+   combined pull request against `main` as a draft, with the closing footers.
+5. Once every nested pull request but the version bump is merged, the
+   documentation one included, one nested session writes the combined ADR
+   under the combined pull request's number. It also sets each child ADR's
+   `Родительское решение` line and the index rows. Its pull request carries
+   the combined ADR in place of its own, and the orchestrator merges it. The
+   first line of the combined pull request's body links that ADR.
+6. Once every other nested pull request is merged, one nested session opens a
    pull request against the combined branch holding only the
    `BOOTSTRAP_VERSION` bump, and the orchestrator merges it. No later commit
    changes the version line.
-5. The orchestrator opens the combined pull request against `main` as a draft,
-   with the closing footers.
-6. Where the `deslop-please` tool finds a Rust, Python, TypeScript or
+7. Where the `deslop-please` tool finds a Rust, Python, TypeScript or
    JavaScript project, the orchestrator runs the deslop pass on the combined
    branch's head, under the `my-harness:task-delegation` skill's "Deslop
    pass". A nested session fixes every finding in a pull request against the
    combined branch. Once those fixes have merged, the orchestrator runs the
    pass a second time, and after it each finding is fixed or declined with no
    third run.
-7. The orchestrator runs `ponytail:ponytail-review` on the combined branch's
+8. The orchestrator runs `ponytail:ponytail-review` on the combined branch's
    diff against `main`. A nested session fixes every finding in a pull request
    against the combined branch.
-8. The orchestrator runs the A/B probe on the combined branch's resulting head.
+9. The orchestrator runs the A/B probe on the combined branch's resulting head.
    A blocked verdict goes to a nested session as a fix, and the probe runs
    again after that fix merges.
-9. Once the verdict is not blocked, the combined pull request leaves draft with
-   the A/B verdict in its description. Where the runner exited 2, it stays a
-   draft stating "A/B not run".
-10. You merge the combined pull request, then deploy it under "Deploying a
+10. Once the verdict is not blocked and `scripts/adr-check.sh` exits 0 on the
+    probed commit, the combined pull request leaves draft with the A/B verdict
+    in its description. Where the runner exited 2, it stays a draft stating
+    "A/B not run".
+11. You merge the combined pull request, then deploy it under "Deploying a
     change" from step 3.
 
-On the combined branch the order is the version bump, then the deslop pass's
-two runs and their fixes, then the ponytail pass and its fixes, then the probe
-on the resulting head.
+On the combined branch the order is the combined ADR, then the version bump,
+then the deslop pass's two runs and their fixes, then the ponytail pass and its
+fixes, then the probe on the resulting head.
 
 A ponytail pass runs after the review gate's reviewers have approved the
 branch's commits, and its output is data. A pass that does not approve gets a
 second pass after its fixes. A branch merges after at most two passes, and a
 merge after a second pass that does not approve is reported as made at the
 cap. A fix in a held category of Pull request comments waits for your release
-in the session. The fix pull request of step 7 gets no pass of its own. Where
+in the session. The fix pull request of step 8 gets no pass of its own. Where
 `ponytail:ponytail-review` cannot be invoked, the pass is skipped and the
 orchestrator's report names the branch. `config/CLAUDE.md`'s Git workflow
 section holds the full rule.
 
 A change that does not split goes to one nested session, whose pull request
 targets the base branch, `main` or the branch the task names, and carries its
-own `BOOTSTRAP_VERSION` bump. Where the `deslop-please` tool finds a Rust,
-Python, TypeScript or JavaScript project, the orchestrator runs the deslop pass
-again at verification, on that pull request's head. That run is not one of the
+own `BOOTSTRAP_VERSION` bump and, unless it is mechanical, its own ADR, in the
+order step 2 gives. Where the `deslop-please` tool finds a Rust, Python,
+TypeScript or JavaScript project, the orchestrator runs the deslop pass again
+at verification, on that pull request's head. That run is not one of the
 branch's two head runs, and a new finding in it fails the verification.
 
 ## Before every commit
@@ -950,7 +966,14 @@ section or to the test script itself; it exits 0 only where every check passes.
 Run `scripts/test-team-practice-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Language, Claims, Documentation, Writing code, Harness,
 Git workflow, Pull request comments or Issues section or to the test script
-itself; it exits 0 only where every check passes. Run `scripts/test-labels.sh`
+itself; it exits 0 only where every check passes. Run
+`scripts/test-adr-check.sh` before committing a change to
+`scripts/adr-check.sh` or to the test script itself, and
+`scripts/test-decision-record-rules.sh` before committing a change to
+`config/CLAUDE.md`'s Language, Documentation, Harness, Git workflow or A/B
+probes section, to the `decision-records` skill or its templates, to the
+`task-delegation` skill or to the test script itself; each exits 0 only where
+every case or check passes. Run `scripts/test-labels.sh`
 before committing a change to `scripts/labels.sh`, to `.github/labels.json` or
 to the test script itself; it exits 0 only where every case passes. Run
 `scripts/test-repository-templates.sh` before committing a change to

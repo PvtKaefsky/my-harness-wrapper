@@ -3219,6 +3219,124 @@ lines and logged `gh` calls.
 | `apply --areas with no path map removes no label` | `area labels from gh pr diff 7 -> none`, with no edit |
 | `the harness label file passes every check and creates its <n> labels` | `sync` on this repository's `.github/labels.json` against an empty repository creates every listed label; exit 0 |
 
+## scripts/adr-check.sh
+
+Checks the decision records (ADRs) a pull request adds or changes, their index
+and, where a body is given, the first line of the pull request's body.
+Sessions run it from the deployed harness copy before a pull request leaves
+draft or is reported ready. The orchestrator also runs it at verification.
+
+```
+scripts/adr-check.sh <repo> <base> <head> [<pr body file> <pr number>]
+```
+
+| Argument | Value |
+| --- | --- |
+| `<repo>` | a git repository |
+| `<base>`, `<head>` | two commits with a merge base; the caller fetches the base branch first |
+| `<pr body file>` | a file holding the body the forge stores, kept outside the repository |
+| `<pr number>` | the number of the pull request whose ADR the body links, with no leading zero |
+
+The body file and the number are given together or not at all.
+
+| Pull request | Run |
+| --- | --- |
+| With its own ADR, the combined one included | with the body and its own number |
+| The combined-ADR part's | with the body and the combined pull request's number |
+| Mechanical | with the body and its parent's number |
+| Mechanical, where the parent will have an ADR that is not yet at its head | without a body and a number; not run where `docs/adr/README.md` is not at its head either |
+| Mechanical, where the parent was opened before the rules merged and has no ADR | not run |
+| In a repository with its own ADR convention | not run |
+
+### What it reads
+
+- It reads the Markdown files under `docs/adr/` at `<head>` through git, never
+  the working tree. It reads a symbolic link as an empty file.
+- It takes the added and changed ADRs from the diff between the merge base and
+  `<head>`. A deleted ADR is not checked.
+- Text in a fenced code block, or in an HTML comment that starts a line, does
+  not count.
+- Of the body, it checks the first line only.
+
+`docs/requirements.md`, under "The ADR check script", gives the form of each
+field and row it reads, and what fails each check.
+
+### Output and exit status of the ADR check
+
+Each check prints one line, `<subject> -> pass` or
+`<subject> -> FAIL, <what failed>`. In a subject, a byte outside printable
+ASCII prints as `?`.
+
+| Subject | Printed |
+| --- | --- |
+| `index acronym` | once |
+| `<path> name`, `<path> header`, `<path> status`, `<path> sections`, `<path> children` | for each added or changed ADR |
+| `<path> index row` | for each ADR at `<head>` |
+| `pull request body` | where a body and a number are given |
+
+| Last line | Exit | Meaning |
+| --- | --- | --- |
+| `adr-check -> pass` | 0 | every check passed |
+| `adr-check -> fail` | 1 | at least one check failed |
+| `adr-check -> not run` | 2 | a check could not run; the script prints the cause before it |
+
+It exits 2 on a missing or extra argument, a body file without a valid number,
+a `<repo>` that is not a git repository, a `<base>` or `<head>` that is not a
+commit, two commits with no merge base, a body file it cannot read, or a failed
+read of the files or the diff.
+
+### Limits of the ADR check
+
+- It needs bash 4.4 or later, for `mapfile -d`.
+- A heading inside raw HTML, such as a `<div>`, still counts as a heading.
+- It does not cap the number or the size of the ADRs it reads.
+- It does not decide whether a pull request is mechanical. One that is not
+  passes with its parent's ADR and number, or without a body and a number.
+- It does not check the branch in the body's URL, that a file name's words
+  match the branch, the order of the index rows, or a change to an ADR after
+  its merge.
+- No hook runs it.
+
+## scripts/test-adr-check.sh
+
+Runs the `scripts/adr-check.sh` of its own tree on scratch repositories in a
+`mktemp -d` directory removed on exit, one line per case. A case passes where
+the exit status, the last line, the number of `FAIL` lines and each line it
+names are as expected. It exits 1 with `fail -> not run` where the script under
+test or git is absent.
+
+| Cases | What they cover |
+| --- | --- |
+| Passing | a single ADR, a child before and after its parent line, a combined ADR, a mechanical body with CRLF lines, a base that moved, a deleted ADR, a working tree without the files, and the statuses `Заменено` and `Отменено` |
+| Sections | each required section missing or only in a code block; one only in an HTML comment, or with a NUL or a carriage return in its heading |
+| Files | an ADR and an index that are symbolic links; a wrong acronym, no words, another number and a subdirectory in the path |
+| Header | each field missing or empty, a `Pull request` that is not a link, a field after the first `##` heading, and five unknown statuses |
+| Children | a missing row, a table outside its section, a row whose file is absent, and a row with another pull request |
+| Index | an unlisted ADR, added or unchanged, a row with another number or ID, an absent index, and a missing or doubled acronym line |
+| Body | a first line that is not the ADR's link, an empty body, and a number with no ADR |
+| Hostile input | a file name, header and row holding shell commands, none of which runs |
+| Exit 2 | each cause "Output and exit status of the ADR check" lists, except a failed read of the files or the diff |
+
+The last line is `fail -> N`, and the exit status is 0 only where N is 0.
+
+## scripts/test-decision-record-rules.sh
+
+Checks the text of the decision record rules, one line per check. It drives no
+session. A check of a rule passes where one sentence, list item or table row
+holds all its phrases. The order of work in the skill is checked by the order
+of its phrases. Its one optional argument names the payload to read in place of
+its own tree's `config/CLAUDE.md`. The skills are always its own tree's. It
+exits 1 with `fail -> not run` where a section it reads is absent.
+
+| Source | What the checks cover |
+| --- | --- |
+| `config/CLAUDE.md`, Language, Documentation, Harness, Git workflow and A/B probes | the ADR's language; which pull requests carry one; its name, index and statuses; the skill's trigger; the body's first line; the order of work; the check's runs; when the combined pull request opens |
+| `plugins/my-harness/skills/decision-records/SKILL.md` | the same rules, apart from when the combined pull request opens; the acronym, the header fields, the section catalogue, who made each decision, the exit codes, and research records and sources |
+| The skill's `templates/` | the three required sections, the six header fields, one `Акроним:` line and the parent column |
+| `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, ADR ownership, the combined-ADR part, the brief, verification, index conflicts, the combined pull request, the report column and the subagent path |
+
+The last line is `fail -> N`, and the exit status is 0 only where N is 0.
+
 ## scripts/test-team-practice-rules.sh
 
 Reads the `## Language`, `## Claims`, `## Documentation`, `## Writing code`,
