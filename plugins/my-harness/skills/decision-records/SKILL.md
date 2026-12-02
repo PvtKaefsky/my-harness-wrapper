@@ -32,7 +32,7 @@ and checks the ADR's prose under it.
 
 1. Push the first commit and open the pull request as a draft. Its number is `<n>`.
 2. Take the acronym from the index, or set it as "The acronym" states.
-3. Copy `templates/adr.md`, replace every placeholder, and delete each optional section and field that does not apply. Add a standalone or combined ADR's row at the top of the index table. Commit these changes through the review gate and push.
+3. Copy `templates/adr.md`, replace every placeholder, and delete each optional section and field that does not apply; a child's ADR also drops `Постановка задачи`. Add a standalone or combined ADR's row at the top of the index table. Commit these changes through the review gate and push.
 4. Set the pull request body's first line, as "The link line" states.
 5. Ask the user each question that is still open, as "Sections" states.
 6. Run the check, as "The check" states, and fix what it fails.
@@ -80,15 +80,18 @@ An ADR carries no model name and no session link.
 
 ## Sections
 
-The catalogue holds these sections and no other.
+The catalogue holds these sections and no other, in this order.
 
 | Section | Include it |
 | --- | --- |
+| `Постановка задачи` | In every standalone or combined ADR, and never in a child's: the task as it was set at its start, its goal, scope and known constraints, paraphrased from the issue and the task with links to them; it is not rewritten to match the outcome |
 | `Контекст` | Always: the problem and the facts the decision rests on |
 | `Ограничения` | Where a constraint fixes the decision |
 | `Решение` | Always: each decision, without naming who made it |
 | `Последствия` | Always: what changes as a result |
 | `Альтернативы` | Where more than one shape was considered, including each prompt default with its alternative |
+| `Изменения в ходе работы` | Where the scope, a constraint or a decision changed after the task began, changes the user requested at approval included |
+| `Итоги` | In a standalone or combined ADR, where the work established a result |
 | `Проверка` | For a measured claim: the metric, its baseline and new values, and the conditions of the run, as the Claims rule requires |
 | `Риски и непроверенное` | For what was not checked |
 | `Развёртывание` | For the steps the user must take |
@@ -100,6 +103,23 @@ The catalogue holds these sections and no other.
 An ADR holds no question. The session asks each one in its conversation with
 the user before its pull request leaves draft or is reported ready, and the
 answer enters `Решение` as a decision.
+
+### Tables in sections
+
+| Section | Columns | Rules |
+| --- | --- | --- |
+| `Альтернативы` | `Вариант`, `Итог`, `Основание` | `Итог` is `принят`, `отклонён` or `отложен`. `Основание` gives the evidence or the stated reason with its source, or `не указано` where no reason was given; no reason is invented. A significant rejected option stays. A decision replaced during the task stays as a row whose `Итог` is `отклонён` and whose `Основание` names what replaced it. |
+| `Изменения в ходе работы` | `Изменение`, `Что оно поменяло в решении` | It names no one. |
+| `Итоги` | `Результат`, `Подтверждение`, `Источник` | What was not verified goes under `Риски и непроверенное`. Follow-up work appears only as links to registered issues. It holds no question. |
+
+### Writing
+
+- An ADR records decisions, the evidence behind them and their sources, and no account of a session's working process.
+- Sections are organised by topic, not by the order of events.
+- An ADR reads on its own, without the conversation or the task prompt.
+- Each observed fact carries its source, as a link, a command or a run, and stays apart from the conclusions drawn from it.
+- Tables compare, classify or report results, and prose states the logic of a decision.
+- An ADR has no empty field, no empty section, and nothing repeated across sections.
 
 ## Statuses
 
