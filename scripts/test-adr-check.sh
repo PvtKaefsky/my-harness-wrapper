@@ -29,8 +29,10 @@ row() { echo "| [ADR-TST-$1]($3/ADR-TST-$1-$2.md) | $(pull "$1") | 2026-01-01 | 
 adr() {
   local dir=${3:-ADR-TST-$1-$2}
   mkdir -p "$A/$dir"
+  local task=('## Постановка задачи' '' 'Текст.' '')
+  [ -z "${3:-}" ] || task=()
   printf '%s\n' "# ADR-TST-$1: тема" '' '- Статус: Принято' '- Дата: 2026-01-01' "- Pull request: $(pull "$1")" \
-    '- Задачи: нет' '- Ответственный: t' '' '## Контекст' '' 'Текст.' '' '## Решение' '' '- Решение.' '' \
+    '- Задачи: нет' '- Ответственный: t' '' "${task[@]}" '## Контекст' '' 'Текст.' '' '## Решение' '' '- Решение.' '' \
     '## Последствия' '' 'Текст.' > "$A/$dir/ADR-TST-$1-$2.md"
   [ -n "${3:-}" ] || row "$1" "$2" "$dir" >> "$I"
 }
@@ -111,7 +113,7 @@ expect 'a deleted ADR' 0 "$R" main case -- "! $A/ADR-TST-1"
 from single && rm -rf docs
 expect 'a working tree without the files at head' 0 "$R" main single -- "$S sections -> pass"
 
-for name in Контекст Решение Последствия; do
+for name in 'Постановка задачи' Контекст Решение Последствия; do
   edit single "$S" "/^## $name/d"
   expect "a missing section $name" 1 "$R" main case -- "$S sections -> FAIL ... $name"
   edit single "$S" "s/^## $name/\`\`\`\`\n\`\`\`\n&\n\`\`\`\`/"
@@ -120,8 +122,24 @@ done
 edit single "$S" 's/^## Решение/<!--\n&\n-->/'
 expect 'a section only in an HTML comment' 1 "$R" main case -- "$S sections -> FAIL ... Решение"
 from single && printf '\n## %s\n\nТекст.\n\n### Другое\n' Ограничения Альтернативы Проверка 'Риски и непроверенное' Развёртывание \
-  Совместимость Исследование 'Дочерние решения' 'Связанные решения' >> "$S" && save
+  Совместимость Исследование 'Дочерние решения' 'Связанные решения' 'Изменения в ходе работы' Итоги >> "$S" && save
 expect 'every optional section of the catalogue' 0 "$R" main case -- "$S sections -> pass"
+edit combined "$C" '/^## Постановка задачи/d'
+expect 'a combined ADR without Постановка задачи' 1 "$R" main case -- "$C sections -> FAIL ... Постановка задачи"
+for heading in '## Постановка задачи' '  ## Постановка задачи'; do
+  from combined && printf '\n%s\n\nТекст.\n' "$heading" >> "$K" && save
+  expect "a child's ADR with the heading [$heading]" 1 "$R" main case -- "$K sections -> FAIL ... Постановка задачи"
+done
+table=('| Вариант | Итог | Основание |' '| --- | --- | --- |')
+from single && printf '%s\n' '' '## Альтернативы' '' "${table[@]}" '| А | принят | Текст. |' '| Б | отклонён | не указано |' \
+  '|В|  отложен  |Текст.|' '| Е \| Ж | принят | Текст. |' '' 'Текст.' '' "${table[@]}" '| Г | отклонён | Текст. |' '' '## Связанные решения' '' "${table[@]}" \
+  '| Д | другое | Текст. |' >> "$S" && save
+expect 'Альтернативы rows whose Итог is принят, отклонён or отложен' 0 "$R" main case -- "$S sections -> pass"
+for line in '| Д | принято | Текст. |' '| Д | отклонен | Текст. |' '| Д |  | Текст. |' '| Д |' '| Д \| принят | другое | Текст. |' \
+  '    | Д | другое | Текст. |'; do
+  from single && printf '%s\n' '' '## Альтернативы' '' "${table[@]}" '| А | принят | Текст. |' "$line" >> "$S" && save
+  expect "the Альтернативы row [$line]" 1 "$R" main case -- "$S sections -> FAIL ... row 2 of Альтернативы"
+done
 for heading in '## Открытые вопросы' '   ##  Открытые вопросы '; do
   from single && printf '\n%s\n\nТекст.\n' "$heading" >> "$S" && save
   expect "the heading [$heading]" 1 "$R" main case -- "$S sections -> FAIL ... catalogue"
