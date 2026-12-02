@@ -15,11 +15,14 @@ LINK='[[<]|://'
 TARGET='^[[:blank:]]*\[[^][]*\]\(([^[:space:]()]+)\)[[:blank:]]*$'
 HEADING='^ {0,3}##([[:blank:]]+(.*[^[:blank:]]))?[[:blank:]]*$'
 SECTIONS='
+Постановка задачи
 Контекст
 Ограничения
 Решение
 Последствия
 Альтернативы
+Изменения в ходе работы
+Итоги
 Проверка
 Риски и непроверенное
 Развёртывание
@@ -28,6 +31,13 @@ SECTIONS='
 Дочерние решения
 Связанные решения
 '
+OUTCOMES='
+  /^ ? ? ?##?([ \t]|$)/ { on = /^ ? ? ?##[ \t]+Альтернативы[ \t]*$/; rows = 0; next }
+  on && /^[ \t]*\|/ {
+    if (++rows > 2) { row = $0; gsub(/\\\|/, "", row); split(row, cell, "|"); value = cell[3]; gsub(/^[ \t]+|[ \t]+$/, "", value); print "=" value }
+    next
+  }
+  { rows = 0 }'
 FIELD='^- (Статус|Дата|Pull request|Задачи|Ответственный|Родительское решение):([[:blank:]]+(.*[^[:blank:]]))?[[:blank:]]*$'
 VISIBLE='
   fence == "" && !comment && /^ ? ? ?<!--/ { comment = 1 }
@@ -200,15 +210,26 @@ for path in "${changed[@]}"; do
     why='Статус is not На рассмотрении or Принято, and not Заменено or Отменено with the ID of another ADR'
   report "$path status" "$why"
 
-  why= count=0
-  for name in Контекст Решение Последствия; do
+  why= count=0 required=(Контекст Решение Последствия) child=
+  if adr_path "$path" "$ANY"; then
+    [ -n "$NESTED" ] && child=1 || required=('Постановка задачи' "${required[@]}")
+  fi
+  for name in "${required[@]}"; do
     [[ $'\n'$text$'\n' =~ $'\n'"## $name"[[:blank:]]*$'\n' ]] || why+="${why:+; }no heading ## $name"
   done
   while IFS= read -r line; do
     [[ $line =~ $HEADING ]] || continue
     count=$((count + 1))
     [[ $SECTIONS == *$'\n'"${BASH_REMATCH[2]:-}"$'\n'* ]] || why+="${why:+; }## heading $count is not in the section catalogue"
+    [[ -n $child && ${BASH_REMATCH[2]:-} == 'Постановка задачи' ]] && why+="${why:+; }## heading $count is Постановка задачи in a child's ADR"
   done <<<"$text"
+  outcomes=$(awk "$OUTCOMES" <<<"$text") || notrun "awk on ${path//[^ -~]/?} -> failed"
+  count=0
+  while IFS= read -r line; do
+    count=$((count + 1))
+    [[ $line == =принят || $line == =отклонён || $line == =отложен ]] ||
+      why+="${why:+; }row $count of Альтернативы has an Итог other than принят, отклонён or отложен"
+  done < <(printf '%s' "$outcomes${outcomes:+$'\n'}")
   report "$path sections" "$why"
 done
 
