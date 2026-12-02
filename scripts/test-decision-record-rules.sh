@@ -93,7 +93,7 @@ USER_APPROVES='in the session'"'"'s conversation, with requested changes or with
 AFTER_PROBE='fter the probe, or after verification where no probe runs'
 NO_FURTHER='carries no ADR of its own, no ponytail pass and no new probe, and may follow the version bump'
 READY_TO_MERGE='ready to merge only after that commit and a pass'
-SECTIONS=(Контекст Ограничения Решение Последствия Альтернативы Проверка 'Риски и непроверенное' Развёртывание Совместимость Исследование 'Дочерние решения' 'Связанные решения')
+SECTIONS=('Постановка задачи' Контекст Ограничения Решение Последствия Альтернативы 'Изменения в ходе работы' Итоги Проверка 'Риски и непроверенное' Развёртывание Совместимость Исследование 'Дочерние решения' 'Связанные решения')
 AFTER_MERGE='fter its merge into the default branch, an ADR changes only in its `Статус` line'
 COMBINED_NAME='The combined ADR takes the combined pull request'"'"'s number and the combined branch'"'"'s words'
 
