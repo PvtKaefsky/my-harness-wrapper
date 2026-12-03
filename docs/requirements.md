@@ -398,6 +398,7 @@ These lines govern coding sessions; a Cowork chat follows its Project instructio
 | `--check` with `--task` or `--session` removes nothing, lists what that removal would remove, and exits 1 where it lists anything and 0 otherwise. | `scripts/test-leftovers.sh` |
 | With no `docker` on `PATH`, `scripts/leftovers.sh` skips containers, images, volumes and networks, and its output states that it skipped them. | `scripts/test-leftovers.sh` |
 | The orchestrator runs `scripts/leftovers.sh --baseline --task <combined branch>` at the task's start and `scripts/leftovers.sh --task <combined branch>` at its end; a nested session runs `scripts/leftovers.sh --session <its id>` before it reports. | `scripts/test-cleanup-rules.sh`; not probed |
+| On the subagent path, a coding session runs `scripts/leftovers.sh --session <its session id>` before its reply and quotes the output; an analysis-only session runs no `leftovers.sh`. | `scripts/test-cleanup-rules.sh`; not probed |
 | `config/settings.json` registers a `SessionEnd` hook beside the `SessionStart` hook, which runs `scripts/leftovers.sh --check --session <id>` from the deployed harness copy with the id from the `session_id` field of the hook's JSON input. | `scripts/test-install-settings.sh`; `scripts/test-leftovers-hook.sh` |
 | The `SessionEnd` hook's registration sets a `timeout` of 30 seconds. | `scripts/test-install-settings.sh` |
 | `scripts/verify.sh` checks that the `SessionEnd` hook is registered. | `scripts/test-install-settings.sh` |
