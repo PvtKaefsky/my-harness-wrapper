@@ -38,7 +38,9 @@ fi
 ls_() { dk "$@" | tr -d '\r'; }
 mine() { { [ -n "$TASK" ] && [ "$1" = "$TASK" ]; } || { [ -n "$SESSION" ] && [ "$2" = "$SESSION" ]; }; }
 one() { [[ $1 != *'|'* ]] && mine "$2" "$3"; }
-partial=0
+has() { [ -n "$2" ] && grep -qxF "$1" <<< "$2"; }
+label() { grep -o "\"${1//./\\.}\":\"[^\"]*\"" <<< "$2" | head -n 1 | sed 's/^"[^"]*":"//; s/"$//; s/|/_/g'; }
+partial=0 forced=""
 
 docker_ok=0
 if ! command -v docker >/dev/null 2>&1; then
@@ -87,16 +89,19 @@ if [ "$docker_ok" = 1 ]; then
     keep+=$(printf '%s\n' "$rows" | awk -F'|' -v n="$cache:" 'index($3, n) == 1 { print $2 "|" $1 }' |
       sort | tail -n 1 | cut -d'|' -f2)$'\n'
   done <<< "${caches:-}"
-  has() { [ -n "$2" ] && grep -qxF "$1" <<< "$2"; }
   [ "$images" = 1 ] && while IFS='|' read -r id name; do
     [ -n "$id" ] && ! has "$id" "$keep" || continue
     t="" s=""
     has "$id" "$ours_t" && t=$TASK
     has "$id" "$ours_s" && s=$SESSION
     if [ -n "$TASK" ] && [ -z "$t" ] && has "$id" "$other"; then continue; fi
-    if mine "$t" "$s" || { [ "$has_base" = 1 ] && ! has "$id" "$base"; }; then
-      add image "$t" "$s" "$id" "$name"
+    if mine "$t" "$s"; then
+      forced+="$id"$'\n'
+    elif [ "$has_base" = 0 ] || has "$id" "$base"; then
+      continue
     fi
+    j=$(ls_ image inspect --format '{{json .Config}}' "$id")
+    add image "$(label harness.task "$j")" "$(label harness.session "$j")" "$id" "$name"
   done < <(printf '%s\n' "$rows" | awk -F'|' '!seen[$1]++ { print $1 "|" $3 }')
 
   labelled volume volume ls --format "{{.Name}}|$L|{{.Name}}"
@@ -129,7 +134,7 @@ for item in "${found[@]}"; do
   fi
   case $kind in
     container) dk rm -f "$id" ;;
-    image) dk image rm -f "$id" ;;
+    image) if has "$id" "$forced"; then dk image rm -f "$id"; else dk image rm "$id"; fi ;;
     volume) dk volume rm "$id" ;;
     network) dk network rm "$id" ;;
     worktree) git worktree remove "$name" ;;

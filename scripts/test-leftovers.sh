@@ -35,7 +35,12 @@ case "$1 $2" in
       q { if (!seen[$1]++) print $1; next }
       { print $1 "|" $4 "|" $5 }' "$st/images" ;;
   "rm -f") del containers "$3" ;;
-  "image rm") del images "$4" ;;
+  "image rm")
+    if [ "$3" = -f ]; then del images "$4"
+    elif grep -qxF "$3" "$st/inuse" 2>/dev/null; then echo "image is in use" >&2; exit 1
+    else del images "$3"; fi ;;
+  "image inspect")
+    awk -F'|' -v k="${@: -1}" '$1 == k { printf "{\"Labels\":{\"harness.session\":\"%s\",\"harness.task\":\"%s\"}}\n", $3, $2; exit }' "$st/images" ;;
   "volume rm") del volumes "$3" ;;
   "network rm") del networks "$3" ;;
   *) exit 1 ;;
@@ -146,16 +151,29 @@ printf '%s\n' 'sha256:new|||2026-12-02 10:00:00 +0000 UTC|tool:new' \
   'sha256:newer|||2026-12-02 12:00:00 +0000 UTC|deslop-please:newer' >> "$ST/images"
 run --task release/249-x
 check 'with a baseline it removes the task images, new unlabelled images and an older cache' eval '[ "$code" -eq 0 ] &&
-  [ "$(removals | grep "^image")" = "$(lines "image rm -f sha256:cache-new" "image rm -f sha256:new" "image rm -f sha256:task")" ]'
+  [ "$(removals | grep "^image")" = "$(lines "image rm -f sha256:cache-new" "image rm sha256:new" "image rm -f sha256:task")" ]'
 check "with a baseline it keeps the newest cache, another task's image and a baseline image" \
   kept_all sha256:newer sha256:cache-old sha256:other sha256:user
 check 'a removal that leaves nothing deletes the baseline file' eval '[ ! -e "$BASEFILE" ]'
 
 state
+run --baseline --task T
+printf 'sha256:used|||2026-12-02 10:00:00 +0000 UTC|used:img\n' >> "$ST/images"
+printf 'sha256:used\n' > "$ST/inuse"
+run --task T
+check 'an in-use image new since the baseline is removed without -f, stays and is printed as left' eval '[ "$code" -eq 1 ] &&
+  has_line "left -> image task= session= name=used:img" && kept_all sha256:used &&
+  [ "$(removals | grep "^image")" = "$(lines "image rm -f sha256:task" "image rm sha256:used")" ]'
+rm "$ST/inuse"
+
+state
 printf 'c-pipe|x|S1|S9|odd\n' >> "$ST/containers"
+printf 'sha256:both|T|S1|2026-12-01 12:00:00 +0000 UTC|tool:both\n' >> "$ST/images"
+run --check --session S1
+check '--check --session prints the task label of an image carrying both labels' has_line 'leftover -> image task=T session=S1 name=tool:both'
 run --session S1
 check '--session removes what carries the session label' eval '[ "$code" -eq 0 ] &&
-  [ "$(removals)" = "$(lines "image rm -f sha256:sess" "rm -f c-sess" "rm -f c-task")" ] &&
+  [ "$(removals)" = "$(lines "image rm -f sha256:both" "image rm -f sha256:sess" "rm -f c-sess" "rm -f c-task")" ] &&
   has_line "removed -> worktree task= session=S1 name=$GW/wt sess"'
 check '--session removes the marked worktree' gone sess
 check "a label holding the separator matches nothing" kept_all c-pipe
