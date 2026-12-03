@@ -96,6 +96,15 @@ READY_TO_MERGE='ready to merge only after that commit and a pass'
 SECTIONS=('Постановка задачи' Контекст Ограничения Решение Последствия Альтернативы 'Изменения в ходе работы' Итоги Проверка 'Риски и непроверенное' Развёртывание Совместимость Исследование 'Дочерние решения' 'Связанные решения')
 AFTER_MERGE='fter its merge into the default branch, an ADR changes only in its `Статус` line'
 COMBINED_NAME='The combined ADR takes the combined pull request'"'"'s number and the combined branch'"'"'s words'
+RECORDS_ONLY='records decisions, the evidence behind them and their sources, and no account of a session'"'"'s working process'
+TASK_SET='the task as it was set at its start, its goal, scope and known constraints, paraphrased from the issue and the task with links to them'
+BASIS='`Основание` gives the evidence or the stated reason with its source, or `не указано` where no reason was given; no reason is invented'
+REPLACED='decision replaced during the task stays as a row whose `Итог` is `отклонён` and whose `Основание` names what replaced it'
+CHANGED='here the scope, a constraint or a decision changed after the task began, changes the user requested at approval included'
+BY_TOPIC='organised by topic, not by the order of events'
+ON_ITS_OWN='reads on its own, without the conversation or the task prompt'
+NO_EMPTY='no empty field, no empty section, and nothing repeated across sections'
+ADR_TEMPLATE=$(cat "$RECORDS/templates/adr.md" 2>/dev/null)
 
 check 'payload: an ADR is Russian, and a repository keeps its own convention' states LANG_SEC 'headings and prose are Russian in every repository' 'its own ADR convention'
 check 'payload: descriptions, commits and code stay English' states LANG_SEC 'commits and code stay' 'English'
@@ -131,6 +140,18 @@ check 'payload: what the status-only commit skips' states DOCS "That commit $NO_
 check 'payload: the approved check before ready to merge' states DOCS "$READY_TO_MERGE" '`scripts/adr-check.sh --approved`' 'on the new head' 'the pull request'"'"'s body and number'
 check 'payload: no question in an ADR, and its answer enters Решение' states DOCS 'n ADR holds no question: the session asks each one in its conversation with the user before its '"$BEFORE_READY"', and the answer enters `Решение` as a decision'
 check 'payload: no maker is named in Решение' states DOCS '`Решение` lists an ADR'"'"'s decisions without naming who made each'
+check 'payload: what an ADR records' states DOCS "n ADR $RECORDS_ONLY"
+check 'payload: Постановка задачи is not in a child'"'"'s ADR' states DOCS 'standalone or combined ADR has `Постановка задачи`, and a child'"'"'s ADR does not'
+check 'payload: what Постановка задачи states' states DOCS "$TASK_SET" 'is not rewritten to match the outcome'
+check 'payload: the columns and outcomes of Альтернативы' states DOCS '`Альтернативы` is a table with the columns `Вариант`, `Итог` and `Основание`' 'each `Итог` is `принят`, `отклонён` or `отложен`'
+check 'payload: Основание' states DOCS "$BASIS"
+check 'payload: a rejected or replaced option stays' states DOCS 'significant rejected option stays in `Альтернативы`' "$REPLACED"
+check 'payload: Изменения в ходе работы' states DOCS "$CHANGED" '`Изменения в ходе работы` records each change in a table with the columns `Изменение` and `Что оно поменяло в решении`, and names no one'
+check 'payload: Итоги' states DOCS 'here the work established a result, a standalone or combined ADR has `Итоги`, a table with the columns `Результат`, `Подтверждение` and `Источник`' 'what was not verified goes under `Риски и непроверенное`' 'follow-up work appears in `Итоги` only as links to registered issues'
+check 'payload: by topic, and read on its own' states DOCS "$BY_TOPIC" "$ON_ITS_OWN"
+check 'payload: facts with sources, apart from conclusions' states DOCS 'observed facts, each with its source as a link, a command or a run, apart from the conclusions drawn from them'
+check 'payload: tables and prose' states DOCS 'uses tables to compare, classify or report results, and states the logic of a decision in prose'
+check 'payload: nothing empty or repeated' states DOCS "$NO_EMPTY"
 check 'payload: the other two statuses' states DOCS 'other statuses are `Заменено ADR-<ACR>-<n>` and `Отменено ADR-<ACR>-<n>`' 'another ADR'"'"'s number'
 check 'payload: a merged ADR changes only in its status' states DOCS "$AFTER_MERGE, which a later ADR's pull request sets"
 check 'payload: a fix to a merged ADR carries its own' states DOCS "$AFTER_MERGE" 'fix that changes a decision recorded' 'carries its own ADR' 'even where' 'would be mechanical'
@@ -205,6 +226,22 @@ check 'skill: the catalogue says it holds no other section' states CATALOGUE 'he
 check 'skill: no question in an ADR' states CATALOGUE 'n ADR holds no question'
 check 'skill: a question is asked in the conversation, and its answer enters Решение' states CATALOGUE 'he session asks each one in its conversation with the user before its '"$BEFORE_READY" 'the answer enters `Решение` as a decision'
 check 'skill: no maker is named in Решение' states CATALOGUE '| `Решение` |' 'without naming who made it'
+check 'skill: the section Постановка задачи' states CATALOGUE '| `Постановка задачи` | In every standalone or combined ADR, and never in a child'"'"'s' "$TASK_SET" 'not rewritten to match the outcome'
+check 'skill: the section Изменения в ходе работы' states CATALOGUE '| `Изменения в ходе работы` |' "$CHANGED"
+check 'skill: the section Итоги' states CATALOGUE '| `Итоги` | In a standalone or combined ADR, where the work established a result'
+check 'skill: what an ADR records' states SKILL "n ADR $RECORDS_ONLY"
+check 'skill: the columns and outcomes of Альтернативы' states SKILL '| `Альтернативы` | `Вариант`, `Итог`, `Основание` |' '`Итог` is `принят`, `отклонён` or `отложен`'
+check 'skill: Основание' states SKILL "$BASIS"
+check 'skill: a rejected or replaced option stays' states SKILL 'significant rejected option stays'
+check 'skill: a replaced decision stays as a row' states SKILL "$REPLACED"
+check 'skill: Изменения в ходе работы' states SKILL '| `Изменения в ходе работы` | `Изменение`, `Что оно поменяло в решении` |' 'names no one'
+check 'skill: the columns of Итоги and what is not verified' states SKILL '| `Итоги` | `Результат`, `Подтверждение`, `Источник` |' 'not verified goes under `Риски и непроверенное`'
+check 'skill: follow-up work only as issue links' states SKILL 'ollow-up work appears only as links to registered issues'
+check 'skill: by topic' states SKILL "$BY_TOPIC"
+check 'skill: read on its own' states SKILL "$ON_ITS_OWN"
+check 'skill: facts with sources, apart from conclusions' states SKILL 'observed fact carries its source, as a link, a command or a run, and stays apart from the conclusions drawn from it'
+check 'skill: tables and prose' states SKILL 'ables compare, classify or report results, and prose states the logic of a decision'
+check 'skill: nothing empty or repeated' states SKILL "$NO_EMPTY"
 check 'skill: no decision mark' lacks "$RECORDS/SKILL.md" 'пользователь|агент'
 check 'skill: no model name and no session link' states SKILL 'n ADR carries no model name and no session link'
 check 'skill: the four statuses and no other' holds_only 'На рассмотрении' Принято 'Заменено ADR-<ACR>-<n>' 'Отменено ADR-<ACR>-<n>' < <(first_cells STATUSES)
@@ -245,6 +282,8 @@ check 'skill: an ADR links its sources' states SKILL 'n ADR links its sources'
 check 'skill: no source text is copied' states SKILL 'copies no attached document or tracker text, under the Attached documents rule'
 
 check 'template: the catalogue'"'"'s sections and no other' holds_only "${SECTIONS[@]}" < <(sed -n 's/^## //p' "$RECORDS/templates/adr.md")
+check 'template: the table header rows' holds_lines "$RECORDS/templates/adr.md" '| Вариант | Итог | Основание |' '| Изменение | Что оно поменяло в решении |' '| Результат | Подтверждение | Источник |'
+check 'template: each header row under its section' in_order ADR_TEMPLATE '## Альтернативы' '| Вариант | Итог | Основание |' '## Изменения в ходе работы' '| Изменение | Что оно поменяло в решении |' '## Итоги' '| Результат | Подтверждение | Источник |' '## Проверка'
 check 'template: the header fields' holds_fields
 check 'template: the first status' holds_lines "$RECORDS/templates/adr.md" '- Статус: На рассмотрении'
 check 'template: the parent link' grep -qE '^- Родительское решение: .*\]\(\.\./' "$RECORDS/templates/adr.md"
