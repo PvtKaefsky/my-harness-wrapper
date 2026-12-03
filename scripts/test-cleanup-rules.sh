@@ -47,7 +47,7 @@ check 'delegation states baseline image removal' in_section TD 'image removal by
 check 'delegation states what --task removes' in_section TD '`leftovers.sh --task` removes what carries the task label, the worktrees marked for the task, and every image new since the baseline'
 check 'delegation names the Windows Permission denied' in_section TD 'fails with `Permission denied` after deleting the worktree'"'"'s files'
 check 'delegation falls back without leftovers.sh' in_section TD 'Where `leftovers.sh` cannot run, the session removes its own labelled objects with `docker` and its worktrees with `git worktree remove`, and the report says so.'
-check 'the deslop baseline worktree is marked' in_section DESLOP '"$harness/scripts/leftovers.sh" --mark "$scratch/base" --session "$CLAUDE_CODE_SESSION_ID"'
+check 'the deslop baseline worktree is marked' in_section DESLOP '"$harness/scripts/leftovers.sh" --mark "$scratch/base" --task "${HARNESS_TASK:-}" --session "$CLAUDE_CODE_SESSION_ID"'
 check 'an exit-2 rerun adds the baseline again' in_section DESLOP 'A baseline run again, under "Exit 2", adds it again the same way.'
 check 'the deslop pass removes its scratch folder' in_section DESLOP 'At the pass'"'"'s end, `rm -rf "$scratch"` removes the allowlist.'
 check 'the orchestrator records the baseline' in_section HARNESS 'The orchestrator runs `leftovers.sh --baseline --task <task label>` at the task'"'"'s start, which records the image IDs present.'

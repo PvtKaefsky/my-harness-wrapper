@@ -62,7 +62,7 @@ scratch="$(git rev-parse --show-toplevel)/.harness-scratch/deslop"
 base=$(git merge-base HEAD origin/<base branch>)
 mkdir -p "$scratch"
 git worktree add -q --detach "$scratch/base" "$base"
-"$harness/scripts/leftovers.sh" --mark "$scratch/base" --session "$CLAUDE_CODE_SESSION_ID"
+"$harness/scripts/leftovers.sh" --mark "$scratch/base" --task "${HARNESS_TASK:-}" --session "$CLAUDE_CODE_SESSION_ID"
 ```
 
 `$harness` is the deployed harness copy; the mark lets the session's cleanup
