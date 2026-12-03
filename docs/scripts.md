@@ -968,6 +968,9 @@ case.
 | --- | --- | --- |
 | `deslop-please` | `scripts/deslop-run.sh` | `deslop-please:<rev>`, built with no `harness.*` label |
 
+`scripts/test-leftovers.sh` checks that this table lists every name in the
+file, one `check` line per name.
+
 ## git-hooks/
 
 The directory `core.hooksPath` names. It holds one file per hook name git looks
