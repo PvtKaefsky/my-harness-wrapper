@@ -3,6 +3,7 @@ set -uo pipefail
 
 RUNNER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ab-probe.sh"
 fails=0
+unset HARNESS_TASK CLAUDE_CODE_SESSION_ID
 
 echo "test -f $RUNNER -> $([ -f "$RUNNER" ] && echo yes || echo no)"
 for tool in git jq; do
@@ -16,7 +17,7 @@ fi
 WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?, not run"; exit 1; }
 trap 'rm -rf -- "$WORK"' EXIT
 BIN="$WORK/bin"
-mkdir -p "$BIN/count"
+mkdir -p "$BIN/count" "$BIN/calls" "$WORK/tmp"
 
 cat > "$BIN/docker" <<'EOF'
 #!/bin/bash
@@ -27,6 +28,12 @@ case $1 in
     if [ "$mode" = nodaemon ]; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi
     echo 0.0.0-fake ;;
   build)
+    printf '%s\n' "$@" > "$(mktemp "$here/calls/build.XXXXXX")"
+    if [ "$mode" = hang ]; then
+      : > "$here/started"
+      for _ in $(seq 100); do [ -f "$here/release" ] && break; sleep 0.1; done
+      exit 1
+    fi
     if [ "$mode" = buildfail ]; then echo "build step failed" >&2; exit 1; fi
     echo sha256:fake ;;
   image | ps | rm) ;;
@@ -42,6 +49,7 @@ case $1 in
             {type: "bind", source: $t, target: "/work", read_only: true},
             {type: "bind", source: $r, target: "/results"}]}}}' | jq "$(cat "$here/config.jq")" ;;
       run)
+        printf '%s\n' "$@" > "$(mktemp "$here/calls/run.XXXXXX")"
         key=$(printf '%s' "$PROBE_TREE" | tr -c 'A-Za-z0-9' _)
         n=$(( $(cat "$here/count/$key" 2>/dev/null || echo 0) + 1 ))
         echo "$n" > "$here/count/$key"
@@ -146,7 +154,7 @@ expect() {
   local args=()
   while [ $# -gt 0 ] && [ "$1" != -- ]; do args+=("$1"); shift; done
   shift
-  out=$(PATH="$BIN:$PATH" bash "$RUNNER" "${args[@]}" 2>&1); got=$?
+  out=$(TMPDIR="$WORK/tmp" PATH="$BIN:$PATH" bash "$RUNNER" "${args[@]}" 2>&1); got=$?
   [ "$got" -eq "$want" ] || verdict=FAIL
   for line in "$@"; do
     if ! grep -q -x -F -- "$line" <<<"$out"; then verdict=FAIL; label="$label, line [$line]"; fi
@@ -246,6 +254,58 @@ fi
 
 expect 'a candidate without probe/' 2 "$R" shown main -- \
   'candidate probe/Dockerfile -> absent, probe not run'
+
+labels() { awk 'p { print; p = 0; next } $0 == "--label" { p = 1 }' "$1"; }
+label_case() {
+  local label=$1 want=$2 kind f n verdict=pass
+  for kind in build run; do
+    n=0
+    for f in "$BIN/calls/$kind".*; do
+      [ -f "$f" ] || continue
+      n=$((n + 1))
+      [ "$(labels "$f")" = "$want" ] || { verdict=FAIL; labels "$f" | sed 's/^/  | /'; }
+    done
+    [ "$n" -gt 0 ] || verdict=FAIL
+    label="$label, $kind calls=$n"
+  done
+  [ "$verdict" = FAIL ] && fails=$((fails + 1))
+  echo "$label -> $verdict"
+}
+tmp_empty() {
+  local verdict=pass
+  [ -z "$(ls -A "$WORK/tmp")" ] || { verdict=FAIL; fails=$((fails + 1)); }
+  echo "$1, folders left under the temp root -> expected none, actual $(ls -A "$WORK/tmp" | wc -l), $verdict"
+}
+
+fake ''
+rm -f "$BIN"/calls/*
+HARNESS_TASK='release/t *' CLAUDE_CODE_SESSION_ID='s 1' expect 'HARNESS_TASK and CLAUDE_CODE_SESSION_ID set' 1 "$R" main shown --runs 2 --
+label_case 'each build and each run carries both labels, each value one argument' "$(printf '%s\n' 'harness.task=release/t *' 'harness.session=s 1')"
+tmp_empty 'a normal run'
+rm -f "$BIN"/calls/*
+HARNESS_TASK= expect 'HARNESS_TASK empty, CLAUDE_CODE_SESSION_ID unset' 0 "$R" main shown --
+label_case 'no build and no run carries a label' ''
+rm -f "$BIN"/calls/*
+HARNESS_TASK=release/t CLAUDE_CODE_SESSION_ID= expect 'HARNESS_TASK set, CLAUDE_CODE_SESSION_ID empty' 0 "$R" main shown --
+label_case 'each build and each run carries the task label alone' 'harness.task=release/t'
+rm -f "$BIN"/calls/*
+CLAUDE_CODE_SESSION_ID=s-1 expect 'HARNESS_TASK unset, CLAUDE_CODE_SESSION_ID set' 0 "$R" main shown --
+label_case 'each build and each run carries the session label alone' 'harness.session=s-1'
+
+fake hang
+rm -f "$BIN/started" "$BIN/release"
+TMPDIR="$WORK/tmp" PATH="$BIN:$PATH" bash "$RUNNER" "$R" main shown > "$WORK/hang.out" 2>&1 &
+pid=$!
+for _ in $(seq 100); do [ -f "$BIN/started" ] && break; sleep 0.1; done
+during=$(ls -A "$WORK/tmp" | wc -l)
+kill -TERM "$pid"
+wait "$pid"
+got=$?
+: > "$BIN/release"
+verdict=pass
+[ -f "$BIN/started" ] && [ "$during" -eq 1 ] && [ "$got" -eq 143 ] || { verdict=FAIL; fails=$((fails + 1)); }
+echo "SIGTERM during the image build -> expected exit=143 with 1 folder before the signal, actual exit=$got with $during, $verdict"
+tmp_empty 'a run ended by SIGTERM'
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]

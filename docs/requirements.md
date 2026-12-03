@@ -377,9 +377,11 @@ These lines govern coding sessions; a Cowork chat follows its Project instructio
 | Where Docker is not available, scratch work runs in a temporary git worktree, and the session's report states that Docker was not available. | `scripts/test-cleanup-rules.sh` |
 | A session writes nothing to Claude Code's per-session scratchpad folder, and its notes go in its reply. | `scripts/test-cleanup-rules.sh`; not probed |
 | Scratch files inside a worktree go in the `.harness-scratch/` folder at its root, which `.gitignore` lists, and are removed with the worktree; a host check's scratch `HOME` and `CLAUDE_CONFIG_DIR` live there. | `scripts/test-cleanup-rules.sh` |
-| Every container, image, volume and network a session creates carries the labels `harness.task=<combined branch>` and `harness.session=<session id>`. | `scripts/test-cleanup-rules.sh` |
+| Every container, image, volume and network a session creates carries the labels `harness.task=<combined branch>` and `harness.session=<session id>`, except a declared cache image, which carries no `harness.*` label. | `scripts/test-cleanup-rules.sh` |
 | The task label's value is the `HARNESS_TASK` environment variable and the session label's value is `CLAUDE_CODE_SESSION_ID`; a variable that is unset or empty adds no label of its kind. | `scripts/test-ab-probe.sh`; `scripts/test-deslop-run.sh` |
-| `scripts/ab-probe.sh` and `scripts/deslop-run.sh` put both labels on every image they build and every container they run. | `scripts/test-ab-probe.sh`; `scripts/test-deslop-run.sh` |
+| `scripts/ab-probe.sh` and `scripts/deslop-run.sh` put both labels on every container they run. | `scripts/test-ab-probe.sh`; `scripts/test-deslop-run.sh` |
+| `scripts/ab-probe.sh` puts both labels on the image it builds. | `scripts/test-ab-probe.sh` |
+| `scripts/deslop-run.sh` builds its declared cache image with no `harness.*` label. | `scripts/test-deslop-run.sh` |
 | A harness script's `mktemp` folder is removed by its exit trap: `scripts/ab-probe.sh` and `scripts/deslop-run.sh` leave no temporary folder after a normal run or after an interrupted run. | `scripts/test-ab-probe.sh`; `scripts/test-deslop-run.sh` |
 | `scripts/leftovers.sh --task <combined branch>` removes the containers, volumes and networks carrying that task label, the task's images, and the worktrees marked for that task, and prints each item it removed. | `scripts/test-leftovers.sh` |
 | `scripts/leftovers.sh --session <id>` removes the containers, images, volumes and networks carrying that session label and the worktrees marked for that session, and prints each item it removed. | `scripts/test-leftovers.sh` |
