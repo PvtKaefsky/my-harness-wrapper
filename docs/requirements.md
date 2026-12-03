@@ -370,7 +370,7 @@ These lines govern coding sessions; a Cowork chat follows its Project instructio
 
 | Requirement | Test |
 | --- | --- |
-| Before a session reports its work done, and when it stops early or fails, it removes every Docker container, image, volume and network it created and every git worktree it added. | `scripts/test-cleanup-rules.sh`; not probed |
+| Before a session reports its work done, and when it stops early or fails, it removes every Docker container, image, volume and network it created, except the most recently created image of each declared cache, and every git worktree it added. | `scripts/test-cleanup-rules.sh`; not probed |
 | The orchestrator removes each nested session's worktree once that session's pull request has merged or closed. | `scripts/test-cleanup-rules.sh`; not probed |
 | A session's scratch work, its verification clones, test runs, reproductions and probe results included, runs in a Docker container, and the session creates no folder outside a worktree. | `scripts/test-cleanup-rules.sh` |
 | A check that must run on the host, such as a native Windows test or a headless `claude -p` run, runs in a temporary git worktree of the ref under test, removed at the check's end. | `scripts/test-cleanup-rules.sh` |
