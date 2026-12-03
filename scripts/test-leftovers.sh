@@ -224,6 +224,22 @@ check 'with no docker it states the skip and still removes the worktree' eval '[
 DIR="$WORK/plain" run --check --task T
 check 'outside a git repository it skips worktrees and says so' has_line 'worktrees -> skipped, not in a git repository'
 
+state
+for i in $(seq 1 50); do printf 'sha256:u%s|||2026-11-01 10:00:00 +0000 UTC|unrelated:%s\n' "$i" "$i"; done >> "$ST/images"
+inspected() { grep '^image inspect ' "$ST/calls" | awk '{ print $NF }' | sort; }
+mkdir -p "$WORK/gbin"
+printf '#!/bin/bash\necho >> "%s"\nexec "%s" "$@"\n' "$ST/greps" "$(command -v grep)" > "$WORK/gbin/grep"
+chmod +x "$WORK/gbin/grep"
+greps() { : > "$ST/greps"; RUNPATH="$WORK/gbin:$BIN:$PATH" run "$@"; wc -l < "$ST/greps"; }
+n=$(greps --check --session S1)
+check "with 50 unrelated images --session inspects only its own image and runs grep $n times, under 20" \
+  eval '[ "$(inspected)" = "sha256:sess" ] && [ "$n" -lt 20 ]'
+run --baseline --task T
+: > "$ST/calls"
+n=$(greps --check --task T)
+check "with 50 unrelated images in its baseline --task inspects only its own image and runs grep $n times, under 20" \
+  eval '[ "$(inspected)" = "sha256:task" ] && [ "$n" -lt 20 ]'
+
 run --check
 check 'neither --task nor --session is a usage error' eval '[ "$code" -eq 2 ]'
 
