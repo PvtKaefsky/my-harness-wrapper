@@ -274,19 +274,19 @@ run '' "$WORK/missing"
 check 'a bad tree exits 2 with the runner line' exits2 "tree $WORK/missing -> not a directory, deslop pass not run"
 
 labels() { awk 'p { print; p = 0; next } $0 == "--label" { p = 1 }' "$BIN/args-$1"; }
-labelled() { [ -f "$BIN/args-build" ] && [ -f "$BIN/args-run" ] && [ "$(labels build)" = "$1" ] && [ "$(labels run)" = "$1" ]; }
+labelled() { [ -f "$BIN/args-build" ] && [ -f "$BIN/args-run" ] && ! grep -q "harness\." "$BIN/args-build" && [ "$(labels run)" = "$1" ]; }
 tmp_empty() { [ -z "$(ls -A "$WORK/tmp")" ]; }
 
 HARNESS_TASK='release/t *' CLAUDE_CODE_SESSION_ID='s 1' run '' "$WORK/tree" --update-allow "$WORK/host/allow.txt"
-check 'with HARNESS_TASK and CLAUDE_CODE_SESSION_ID set the build and the run carry both labels, each value one argument' \
+check 'with HARNESS_TASK and CLAUDE_CODE_SESSION_ID set the cache image build carries no harness label and the run carries both labels, each value one argument' \
   labelled "$(printf '%s\n' 'harness.task=release/t *' 'harness.session=s 1')"
 check 'a normal run leaves no folder under the temp root' eval '[ "$code" -eq 0 ] && tmp_empty'
 HARNESS_TASK= run '' "$WORK/tree"
-check 'with HARNESS_TASK empty and CLAUDE_CODE_SESSION_ID unset the build and the run carry no label' labelled ''
+check 'with HARNESS_TASK empty and CLAUDE_CODE_SESSION_ID unset the build and the run carry no harness label' labelled ''
 HARNESS_TASK=release/t CLAUDE_CODE_SESSION_ID= run '' "$WORK/tree"
-check 'with CLAUDE_CODE_SESSION_ID empty the build and the run carry the task label alone' labelled harness.task=release/t
+check 'with CLAUDE_CODE_SESSION_ID empty the build carries no harness label and the run carries the task label alone' labelled harness.task=release/t
 CLAUDE_CODE_SESSION_ID=s-1 run '' "$WORK/tree"
-check 'with HARNESS_TASK unset the build and the run carry the session label alone' labelled harness.session=s-1
+check 'with HARNESS_TASK unset the build carries no harness label and the run carries the session label alone' labelled harness.session=s-1
 
 rm -f "$BIN/started" "$BIN/release"
 printf 'hang\n' > "$BIN/mode"

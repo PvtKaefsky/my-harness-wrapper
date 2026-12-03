@@ -92,7 +92,7 @@ if [ -n "$FROM_SET" ]; then
   [[ $FROM != -* ]] && BASE=$(git -C "$TREE" rev-parse --verify --quiet "$FROM^{commit}") || notrun "--env-from $FROM -> not a commit"
 fi
 
-if ! dkenv docker build -q ${HARNESS_LABELS[@]+"${HARNESS_LABELS[@]}"} -t "$TAG" --build-arg "IMAGE=$IMAGE" --build-arg "URL=$URL" \
+if ! dkenv docker build -q -t "$TAG" --build-arg "IMAGE=$IMAGE" --build-arg "URL=$URL" \
   --build-arg "REV=$REV" --build-arg "INDEXERS=${INDEXERS[*]}" - < "$DOCKERFILE" > "$SCRATCH/build.log" 2>&1; then
   tail -n 20 "$SCRATCH/build.log" >&2
   notrun "docker build config/deslop-please.Dockerfile -> failed"
