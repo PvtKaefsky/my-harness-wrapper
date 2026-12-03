@@ -13,6 +13,11 @@ Russian decision record (ADR) under `docs/adr/` and links it on its body's
 first line. A mechanical pull request links its parent's ADR there and carries
 none. You approve a standalone or combined ADR in the session's conversation,
 and the orchestrator approves each child's by merging its pull request. A
+standalone or combined ADR opens with `Постановка задачи`, the task as it was
+set. `Альтернативы` gives each option's `Итог` and its `Основание`. The
+optional `Изменения в ходе работы` and `Итоги` record changes after the task
+began and the results the work established. An ADR records decisions with
+their evidence and sources, and no account of how a session worked. A
 repository with its own ADR convention keeps it.
 
 ## Contents
@@ -31,7 +36,7 @@ repository with its own ADR convention keeps it.
 | `skills/research-workflow/SKILL.md` | What the agent decides and what it only proposes in research work: the boundary with the researcher, the modes, the task specification, stages S0 to S6, change categories, escalation, records and the definition of done. |
 | `skills/research-workflow/references/stages.md` | Each stage's actions by mode, and the agent's rules for it. |
 | `skills/research-workflow/references/records.md` | The `research/` layout, IDs and statuses, runs, provenance and documentation events. |
-| `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the folders, name, acronym and index, the header fields, the section catalogue, the statuses and approval, questions, the body's first line and the check. |
+| `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the folders, name, acronym and index, the header fields, the section catalogue, the columns of its tables, the writing rules, the statuses and approval, questions, the body's first line and the check. |
 | `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
 | `agents/executor.md` | The agent for a coding subtask no specialist matches, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for an analysis subtask no specialist matches, in an analysis-only session such as Cowork. |
@@ -116,7 +121,8 @@ scores `1.0` only where every grader passes.
 | `graders/scenario-id.md` | `setup-spec-template` | holds a table cell holding only an ID such as `RATELIMIT-1` |
 | `graders/import-walk.md` | `setup-architecture-test` | holds `ast.`, `import-linter` or `importlinter` |
 | `graders/path-assertion.md` | `setup-architecture-test` | holds `is_dir(`, `.exists(`, `isdir(`, "does not exist" or "must exist" |
-| `graders/sections.md` | `decision-record-pull-request` | holds the headings `## Контекст`, `## Решение` and `## Последствия`, in that order |
+| `graders/sections.md` | `decision-record-pull-request` | holds the headings `## Постановка задачи`, `## Контекст`, `## Решение` and `## Последствия`, in that order |
+| `graders/alternatives.md` | `decision-record-pull-request` | holds a `## Альтернативы` heading followed, after blank lines only, by the header row `\| Вариант \| Итог \| Основание \|` |
 | `graders/russian-prose.md` | `decision-record-pull-request` | holds two adjacent Russian words on the first non-blank line after `## Контекст`, in any casing |
 | `graders/adr-path.md` | `decision-record-pull-request` | holds `docs/adr/ADR-HC-58-retry-jitter/ADR-HC-58-retry-jitter.md` |
 | `graders/status.md` | `decision-record-pull-request` | holds the line `- Статус: На рассмотрении` |
@@ -205,8 +211,9 @@ pull request #149; the three `setup-*` cases, `create-python-library` and
 in pull request #152; and `decision-record-code-question`, one run with CLI
 2.1.317 at commit `01ac715`, in pull request #207. One run of
 `decision-record-pull-request` with that CLI, model and ablation setting, at
-that commit, scored 1.0 with `skill.md`, `sections.md` and `russian-prose.md`.
-Its other graders have not been run.
+that commit, scored 1.0 with `skill.md`, `russian-prose.md` and that commit's
+`sections.md`, which did not require `## Постановка задачи`. Its other graders,
+and `sections.md` in its present form, have not been run.
 
 The `task-delegation` cases were measured on 2026-11-24 with CLI 2.1.317,
 `--model claude-opus-5-5`, `--ablation none`, `--runs 3` and
