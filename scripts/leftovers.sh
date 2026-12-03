@@ -73,8 +73,9 @@ if [ "$docker_ok" = 1 ]; then
   labelled container ps -a --format "{{.ID}}|$L|{{.Names}}"
 
   ours_t="" ours_s="" keep="" base="" has_base=0
+  other=""
   if rows=$(ls_ image ls --no-trunc --format '{{.ID}}|{{.CreatedAt}}|{{.Repository}}:{{.Tag}}') &&
-    other=$(ls_ image ls -q --no-trunc --filter label=harness.task) &&
+    { [ -z "$TASK" ] || other=$(ls_ image ls -q --no-trunc --filter label=harness.task); } &&
     { [ -z "$TASK" ] || ours_t=$(ls_ image ls -q --no-trunc --filter "label=harness.task=$TASK"); } &&
     { [ -z "$SESSION" ] || ours_s=$(ls_ image ls -q --no-trunc --filter "label=harness.session=$SESSION"); } &&
     caches=$(tr -d '\r' < "$CACHES"); then
@@ -89,20 +90,17 @@ if [ "$docker_ok" = 1 ]; then
     keep+=$(printf '%s\n' "$rows" | awk -F'|' -v n="$cache:" 'index($3, n) == 1 { print $2 "|" $1 }' |
       sort | tail -n 1 | cut -d'|' -f2)$'\n'
   done <<< "${caches:-}"
-  [ "$images" = 1 ] && while IFS='|' read -r id name; do
-    [ -n "$id" ] && ! has "$id" "$keep" || continue
-    t="" s=""
-    has "$id" "$ours_t" && t=$TASK
-    has "$id" "$ours_s" && s=$SESSION
-    if [ -n "$TASK" ] && [ -z "$t" ] && has "$id" "$other"; then continue; fi
-    if mine "$t" "$s"; then
-      forced+="$id"$'\n'
-    elif [ "$has_base" = 0 ] || has "$id" "$base"; then
-      continue
-    fi
+  [ "$images" = 1 ] && while IFS='|' read -r id name own; do
+    [ "$own" = 1 ] && forced+="$id"$'\n'
     j=$(ls_ image inspect --format '{{json .Config}}' "$id")
     add image "$(label harness.task "$j")" "$(label harness.session "$j")" "$id" "$name"
-  done < <(printf '%s\n' "$rows" | awk -F'|' '!seen[$1]++ { print $1 "|" $3 }')
+  done < <({ for s in K:"$keep" T:"$ours_t" S:"$ours_s" O:"$other" B:"$base"; do sed "s/^/${s%%:*}|/" <<< "${s#*:}"; done
+    sed 's/^/R|/' <<< "$rows"; } | awk -F'|' -v hb="$has_base" -v ht="${TASK:+1}" '
+    $1 != "R" { if ($2 != "") set[$1, $2] = 1; next }
+    $2 == "" || seen[$2]++ || (("K", $2) in set) { next }
+    ht && !(("T", $2) in set) && (("O", $2) in set) { next }
+    (("T", $2) in set) || (("S", $2) in set) { print $2 "|" $4 "|1"; next }
+    hb == 1 && !(("B", $2) in set) { print $2 "|" $4 "|0" }')
 
   labelled volume volume ls --format "{{.Name}}|$L|{{.Name}}"
   labelled network network ls --format "{{.ID}}|$L|{{.Name}}"
