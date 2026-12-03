@@ -333,10 +333,8 @@ diagrams_show() {
   printf '%s' "${shown//FAIL/fail}"
 }
 diagrams_run() {
-  local limit=$1
-  shift
   (cd / && env -u PYLAUNCHER_ALLOW_INSTALL -u PYLAUNCHER_ALWAYS_INSTALL PYTHON_MANAGER_AUTOMATIC_INSTALL=false \
-    timeout -k 0.5 "$limit" "$@" </dev/null)
+    timeout -k 0.5 4 "$@" -B -c "$DIAGRAMS_PROBE" resvg_py cairosvg </dev/null)
 }
 diagrams_has() {
   local name
@@ -346,22 +344,22 @@ diagrams_has() {
   return 1
 }
 diagrams_report() {
-  local cand out version name module answer rest limit modules="" python=absent pillow=absent renderer=""
-  local deadline=$((SECONDS + 6))
+  local cand out version name module answer rest i=0 modules="" python=absent pillow=absent renderer=""
   local nopy="lookups not run, no Python 3.10 or later with Pillow was found for a module lookup"
-  local -a cmd=() found=() programs=()
+  local -a cmd=() found=() programs=() outs=()
   if ! type -P timeout >/dev/null; then
     python="not looked for, timeout is not on PATH"
     pillow="not looked for"
     nopy="lookups not run, timeout is not on PATH, so no Python was looked for a module lookup"
   else
+    exec 3< <(diagrams_run python3 2>/dev/null) 4< <(diagrams_run python 2>/dev/null) 5< <(diagrams_run py -3 2>/dev/null)
+    IFS= read -r -d '' 'outs[0]' <&3
+    IFS= read -r -d '' 'outs[1]' <&4
+    IFS= read -r -d '' 'outs[2]' <&5
+    exec 3<&- 4<&- 5<&-
     for cand in python3 python "py -3"; do
-      read -r -a cmd <<< "$cand"
-      limit=$((deadline - SECONDS))
-      [ "$limit" -le 2 ] || limit=2
-      if [ "$limit" -lt 1 ]; then python="absent, the time limit ended the search before $cand"; break; fi
-      out=$(diagrams_run "$limit" "${cmd[@]}" -B -c "$DIAGRAMS_PROBE" resvg_py cairosvg 2>/dev/null)
-      out=${out//$'\r'/}
+      out=${outs[i]//$'\r'/}
+      i=$((i + 1))
       [[ $'\n'$out =~ $'\n'python\ (([0-9]{1,4})\.([0-9]{1,4})\.[0-9]{1,4}) ]] || continue
       version=${BASH_REMATCH[1]}
       if [ "${BASH_REMATCH[2]}" -lt 3 ] || { [ "${BASH_REMATCH[2]}" -eq 3 ] && [ "${BASH_REMATCH[3]}" -lt 10 ]; }; then
@@ -370,6 +368,7 @@ diagrams_report() {
       fi
       answer=$(printf '%s\n' "$out" | sed -n 's/^pillow //p')
       [ -n "$answer" ] || continue
+      read -r -a cmd <<< "$cand"
       found=("${cmd[@]}")
       python="$cand, $version"
       pillow=$answer

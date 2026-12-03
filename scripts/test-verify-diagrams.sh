@@ -134,15 +134,19 @@ diag
 case_is "a Python that prints FAIL and exits 3" "$WITH" "$PILLOW fail" \
   "$RENDERER lookups not run, error: python3 gave no answer for module resvg_py"
 
-HANG='echo python 3.12.1; exec sleep 30'
+stubs "python3=exec sleep 30" "py=$(says "python 3.13.2" "pillow 11.0" "${MODS_NO[@]}")"
+diag
+case_is "a first Python that hangs does not hide py -3" "$FIRST py -3, 3.13.2" "$PILLOW 11.0" "$RENDERER absent"
+
+HANG="echo python 3.12.1; sleep 6; touch $(printf '%q' "$WORK/survivor")"
 stubs "python3=$HANG" "python=$HANG" "py=$HANG"
 start=$(date +%s%N)
 diag
 took=$((($(date +%s%N) - start) / 1000000))
-check "three Pythons that hang" report_is "${REPORT%%$'\n'*}" "$PILLOW absent" "$NO_PYTHON"
-check "three Pythons that hang: no Python found" grep -q -x -E -- "$FIRST absent(, the time limit ended the search before (python|py -3))?" <<< "$REPORT"
-check "three Pythons that hang: no FAIL, fail stays 0, the plugin's kit.py not loaded" untouched
+case_is "three Pythons that hang" "$FIRST absent" "$PILLOW absent" "$NO_PYTHON"
 check "three Pythons that hang: the diagrams lines took ${took} ms, at most 10000" [ "$took" -le 10000 ]
+sleep 3
+check "three Pythons that hang: none still runs 7 s after the start" [ ! -e "$WORK/survivor" ]
 check "the test took ${SECONDS} s, at most 60" [ "$SECONDS" -le 60 ]
 
 echo "fail -> $fails"

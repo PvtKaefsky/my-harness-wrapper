@@ -1410,7 +1410,7 @@ hold `FAIL` and never change the exit status. They do not print where
 | Line | Value |
 | --- | --- |
 | `diagrams kit, <command> -> Python <version>, too old, the kit needs 3.10 or later` | Printed for each of `python3`, `python` and `py -3` that reports a version older than 3.10, up to the first one that qualifies. |
-| `diagrams kit, the first of python3, python and py -3 that reports 3.10 or later and imports Pillow -> ...` | `<command>, <version>`; `absent`; `absent, the time limit ended the search before <command>`; or `not looked for, timeout is not on PATH`. A missing command, output without a `python <version>` line, a version of 3.10 or later without a `pillow` line, and a probe stopped at its limit count as not found. |
+| `diagrams kit, the first of python3, python and py -3 that reports 3.10 or later and imports Pillow -> ...` | `<command>, <version>`; `absent`; or `not looked for, timeout is not on PATH`. A missing command, output without a `python <version>` line, a version of 3.10 or later without a `pillow` line, and a probe stopped at its limit count as not found. |
 | `diagrams kit, Pillow -> ...` | The chosen Python's `PIL.__version__`; `absent` where no Python qualifies; or `not looked for` where `timeout` is not on `PATH`. |
 | `diagrams kit, the first renderer in the kit's order that is found (a renderer being found does not show that it draws) -> ...` | One of the renderer values below. |
 
@@ -1449,11 +1449,12 @@ the null device.
 
 `diagrams_run` runs each probe from `/` with standard input from `/dev/null`.
 It unsets `PYLAUNCHER_ALLOW_INSTALL` and `PYLAUNCHER_ALWAYS_INSTALL` and sets
-`PYTHON_MANAGER_AUTOMATIC_INSTALL=false`. Each probe runs under `timeout`, with
-a limit of 2 seconds or the time left before a deadline 6 seconds after the
-Python search starts, whichever is less, and is killed 0.5 seconds after its
-limit. No probe starts with less than 1 second left. The diagrams lines take at
-most 10 seconds in total. Where `timeout` is not on `PATH`, no Python runs.
+`PYTHON_MANAGER_AUTOMATIC_INSTALL=false`. The three probes run concurrently,
+on file descriptors 3, 4 and 5 through process substitution, and their outputs
+are read to the end in the order `python3`, `python`, `py -3`, so no probe runs
+after `diagrams_report` returns. Each probe runs under `timeout` with a limit of
+4 seconds, and is killed 0.5 seconds after it. The diagrams lines take at most
+10 seconds in total. Where `timeout` is not on `PATH`, no Python runs.
 
 `diagrams_show` cuts each Pillow value and renderer value to its first line and
 120 bytes, passes it through `sanitize` and turns `FAIL` into `fail`. The
@@ -3435,7 +3436,8 @@ absent.
 | `resvg` and `chromium` stubs, no Python: the kit's order; `cairosvg,chrome`; `chrome` without `timeout` | `resvg`; the module lookup not run; the `not looked for` lines and `chrome`. |
 | `module cairosvg yes` | `cairosvg`. |
 | A Python that prints `FAIL` on both streams and exits 3 | Pillow `fail` and the no-answer error. |
-| Three Pythons that print a version and hang | No Python found, and the lines take at most 10 seconds. |
+| `python3` that hangs, then `py -3` with Pillow | `py -3` is chosen. |
+| Three Pythons that print a version and hang | No Python found, the lines take at most 10 seconds, and no stub still runs 7 seconds after the start. |
 
 Every case but the launcher case also checks that the output holds no `FAIL`,
 that `fail` is still 0 and that no marker exists. A static check finds no
