@@ -92,7 +92,7 @@ if [ -n "$FROM_SET" ]; then
   [[ $FROM != -* ]] && BASE=$(git -C "$TREE" rev-parse --verify --quiet "$FROM^{commit}") || notrun "--env-from $FROM -> not a commit"
 fi
 
-if ! dkenv docker build -q -t "$TAG" --build-arg "IMAGE=$IMAGE" --build-arg "URL=$URL" \
+if ! dkenv docker build -q ${HARNESS_LABELS[@]+"${HARNESS_LABELS[@]}"} -t "$TAG" --build-arg "IMAGE=$IMAGE" --build-arg "URL=$URL" \
   --build-arg "REV=$REV" --build-arg "INDEXERS=${INDEXERS[*]}" - < "$DOCKERFILE" > "$SCRATCH/build.log" 2>&1; then
   tail -n 20 "$SCRATCH/build.log" >&2
   notrun "docker build config/deslop-please.Dockerfile -> failed"
@@ -159,7 +159,7 @@ COPY='mkdir /tmp/src && tar -C /tmp/src -xif - && (cd /tmp/src && find . -path "
   tar -C /tmp/src --exclude=.git --exclude=node_modules --anchored --no-wildcards -X /tmp/skip -cf - . | tar -C /work -xf - ||
   { echo "copy of the tree -> failed" >&2; exit 2; }
 exec deslop-please "$@"'
-stream | dkenv docker run -i --rm --name "$NAME" --pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges \
+stream | dkenv docker run -i --rm --name "$NAME" ${HARNESS_LABELS[@]+"${HARNESS_LABELS[@]}"} --pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges \
   ${MOUNTS[@]+"${MOUNTS[@]}"} "$TAG" bash -o pipefail -c "$COPY" deslop-run ${ARGS[@]+"${ARGS[@]}"}
 codes=("${PIPESTATUS[@]}")
 code=${codes[1]}
