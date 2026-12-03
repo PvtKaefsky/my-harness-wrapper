@@ -305,7 +305,7 @@ One testable line per behavior a user or caller can observe. The live probe on p
 
 ## Diagrams
 
-The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill, `diagrams:illustration`. The skill draws a picture with a script, `gen.py`, on its Python SVG kit, `scripts/kit.py`. The kit needs Python 3.10 or later and Pillow, and its `RENDERERS` table holds one availability probe per renderer, as verified on 2026-11-30. `scripts/test-diagrams-rules.sh` checks the text of the Harness bullet of `config/CLAUDE.md`.
+The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill, `diagrams:illustration`. The skill draws a picture with a script, `gen.py`, on its Python SVG kit, `scripts/kit.py`. The kit needs Python 3.10 or later and Pillow, and its `RENDERERS` table holds one availability probe per renderer, in the order the kit tries them, as verified on 2026-11-30. `scripts/test-diagrams-rules.sh` checks the text of the Harness bullet of `config/CLAUDE.md`. `scripts/test-verify-diagrams.sh` runs with a `PATH` holding only its own stubs, so its result does not depend on the host's Python, renderers or Claude Code CLI. `scripts/test-verify-diagrams.sh` finishes within 60 s on any host.
 
 | Requirement | Test |
 | --- | --- |
@@ -314,6 +314,7 @@ The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill
 | `diagrams@meklon-skills` ranks below `config/CLAUDE.md`, the `my-harness` plugin's skills, ECC, ponytail and humanizer. | `scripts/test-diagrams-rules.sh` |
 | A session invokes `diagrams:illustration` by name, whatever the skill listing shows, for a task that asks for a static picture as PNG or SVG for a report, ticket, client, slide or document, such as an architecture diagram, a process, a status board, a roadmap or gantt, or an incident write-up; a Mermaid diagram in a document people edit, and a web page, are not such pictures. | `scripts/test-diagrams-rules.sh` |
 | The session that owns a picture draws it itself: a nested session draws a picture committed to a repository, and the main session draws a picture handed to the user; the skill's model question and its drawing subagent do not apply. | `scripts/test-diagrams-rules.sh` |
+| Where no nested-session tool exists, the session that does the part owning a picture's files draws it, the main session or the executor whose brief owns them, and no other subagent is started to draw. | `scripts/test-diagrams-rules.sh` |
 | A picture committed to a repository follows the Language section's rule for repository files, and a picture handed to the user follows the user's language. | `scripts/test-diagrams-rules.sh` |
 | A picture reaches a pull request or an issue only as a file committed in the repository and linked from it, or is named by its path in the reply; it is never uploaded to another host. | `scripts/test-diagrams-rules.sh` |
 | A picture committed to a repository goes in as its PNG and its SVG; its `gen.py` stays outside the repository, and the reply names its path. | `scripts/test-diagrams-rules.sh` |
@@ -321,11 +322,15 @@ The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill
 | A picture gets at most six renders; after the sixth it is handed over, with each remaining ERROR and WARN named. | `scripts/test-diagrams-rules.sh` |
 | Where no Python 3.10 or later with Pillow is found, the session draws nothing and says so. | `scripts/test-diagrams-rules.sh` |
 | Where no renderer is found, the SVG is the result, and the reply says that there is no PNG and that the visual checklist was not walked. | `scripts/test-diagrams-rules.sh` |
-| The kit runs with the first of `python3`, `python` and `py -3` that reports 3.10 or later. | `scripts/test-diagrams-rules.sh` |
-| `scripts/verify.sh` prints report lines giving the first of `python3`, `python` and `py -3` that reports 3.10 or later and its version, and Pillow's version, with `absent` for each one not found, and a renderer line. | `scripts/test-verify-diagrams.sh` |
+| The kit runs with the first of `python3`, `python` and `py -3` that reports 3.10 or later and imports Pillow; a Python 3.10 or later without Pillow is passed over for a later one with Pillow. | `scripts/test-diagrams-rules.sh` |
+| `scripts/verify.sh` prints report lines giving the first of `python3`, `python` and `py -3` that reports 3.10 or later and imports Pillow, its version and Pillow's version, with `absent` for each one not found, and a renderer line. | `scripts/test-verify-diagrams.sh` |
+| `scripts/verify.sh` never loads, imports or runs a file of the installed `diagrams@meklon-skills` plugin. | `scripts/test-verify-diagrams.sh`, with a stub plugin whose `kit.py` writes a marker file when loaded, and no marker after `scripts/verify.sh` runs |
 | The report lines report a Python older than 3.10 as too old. | `scripts/test-verify-diagrams.sh` |
-| The renderer line gives the first renderer whose probe passes among the `RENDERERS` probes of the kit in the installed plugin, in the kit's own order: the names in `KIT_RENDERER` where it is set and not empty, else the order of `RENDERERS`; the line states that a passing probe does not show that the renderer draws. | `scripts/test-verify-diagrams.sh` |
-| The renderer line prints `absent` only where the probes ran and none passed; where they did not run, it prints in place of `absent` that they were not run and why, as the first of these that applies: no Python 3.10 or later was found, the kit needs Pillow, `diagrams@meklon-skills` is not installed, or the error that stopped them. | `scripts/test-verify-diagrams.sh` |
+| `scripts/verify.sh` holds its own copy of the renderer order and of each renderer's lookup, by program or by Python module, from `RENDERERS` in `kit.py` at upstream commit `c2b58ff`; the renderer order is the names in `KIT_RENDERER` where it is set and not empty, else that copy. | `scripts/test-verify-diagrams.sh` |
+| The renderer line gives the first renderer in the renderer order that is found, each looked for by its program on `PATH` or by its Python module in the chosen Python, without running the renderer; the line states that a renderer being found does not show that it draws. | `scripts/test-verify-diagrams.sh` |
+| A renderer looked for by its program is found or not found with no Python. | `scripts/test-verify-diagrams.sh` |
+| The renderer line prints `absent` only where every renderer in the renderer order was looked for and none was found; where the lookups did not run, it prints in place of `absent` that they were not run and why: no Python 3.10 or later with Pillow was found for a module lookup, or the error that stopped them. | `scripts/test-verify-diagrams.sh` |
+| The diagrams report lines take at most 10 s in total on any host, and each probe they run has its own time limit. | `scripts/test-verify-diagrams.sh` |
 | The report lines never print `FAIL` and never change the exit code of `scripts/verify.sh`. | `scripts/test-verify-diagrams.sh` |
 | The installers install nothing for the plugin: no Python, no Pillow and no renderer. | not tested by a script; `scripts/plugin-dependencies.sh`, which the installers run for each row and which does not change for this plugin, installs through `npm ci` only, and only where the plugin holds a `package.json` and a dependency it declares does not resolve |
 
