@@ -98,7 +98,7 @@ are untested.
 | Git Bash on Windows, bash elsewhere | The installer and every hook command run in it. Claude Code on Windows runs hook commands in Git Bash. |
 | Node | ECC's hook commands are `node -e` commands. |
 | `git` | `command -v git` resolves and `git --version` exits 0 in the shell the installer runs in; otherwise the installer refuses before any write. The clone URL is reachable; otherwise the installer counts a failure and stops before writing `CLAUDE.md`. |
-| `jq` | `command -v jq` resolves and `jq -n 1` prints `1` in the shell the installer runs in; otherwise the installer refuses before any write. Without it in the hook environment the attribution guard exits 0 without scanning, the governance guard exits 0 without checking, and the denial log gets no line. On Windows, `winget install jqlang.jq`, then restart the terminal and the app. |
+| `jq` | `command -v jq` resolves and `jq -n 1` prints `1` in the shell the installer runs in; otherwise the installer refuses before any write. Without it in the hook environment the attribution guard exits 0 without scanning, the governance guard lets through unchecked every call its cheap check does not clear, and the denial log gets no line. On Windows, `winget install jqlang.jq`, then restart the terminal and the app. |
 | `npm` | `command -v npm` resolves in the shell the installer runs in, for the plugin dependency step. It is checked only where a plugin has an unresolved dependency; then an absent `npm` counts one failure and the run goes on. Node's installer ships it. |
 
 A refusal writes only the config directory, where it was absent, and the
@@ -180,7 +180,6 @@ started after the run carries the harness.
 | `test -x <copy>/git-hooks/commit-msg -> yes/no` | Whether the deployed copy carries an executable `commit-msg`. | Where `no`, the copy predates the hooks, is incomplete, or lost the mode; the triple is not written. |
 | `jq GIT_CONFIG_* keys of .env in <dir>/settings.json -> exit=N count=C` | The `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>` keys the live file's `env` holds before the merge. A non-zero `N` counts the file as foreign. | Nothing, unless the next line names something. |
 | `jq -c .permissions.allow <settings> -> exit=N entries=<count> added=<array>`, and the same for `.permissions.deny` | The length of the written list, and the entries of it the live list lacked before the merge. `added=[]` means the list already held every delivered entry. `added=missing` is one failure: the written file lacks a delivered entry. | Nothing, unless `added=missing`. Then read the `jq -s` line above it: a non-zero exit there means the live `permissions`, `permissions.allow` or `permissions.deny` has a shape the merge refuses, so correct it by hand and re-run. |
-| `jq -r .env.AGT_CLAUDE_POLICY_PATH <settings> -> <path>` | The policy path read back after the merge: `<copy>/config/agt-policy.json`. `absent` means the key is missing, and `unreadable` means `jq` could not read the file. This line counts no failure. | Where it is another value, read the merge's lines above it, then run `scripts/verify.sh`. |
 | `GIT_CONFIG_* the installer did not write -> <list>` / `-> none` | Each such variable in the installer's environment, as `environment:<name>=[<value>]`, or in the live file, as `settings:<name>=[<value>]`, that is not the triple the installer writes. | Nothing where `none`. Otherwise find what set it: a value in the shell's profile, or a key another tool or a hand edit put in `settings.json`'s `env`. Remove it, or fold it into a triple that also carries `core.hooksPath` by hand, then re-run. |
 | `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=<dir> git -C <copy> config --get core.hooksPath -> exit=N value=[V]` | Whether this git reads `core.hooksPath` from the variables. It passes where `N` is 0 and `V` is `<dir>`. | Where it fails, the `not written` line follows; update Git. |
 | `env.GIT_CONFIG_COUNT, env.GIT_CONFIG_KEY_0, env.GIT_CONFIG_VALUE_0 -> not written, <cause>` | The triple was not written, for the cause named: the conversion failed, `commit-msg` is absent or not executable, another `GIT_CONFIG_*` is set, or git did not read the value; one failure. The merge still writes `env.HARNESS_DIR`, and no harness hook runs in sessions. | Act on the cause, then re-run. |
@@ -295,8 +294,7 @@ any message.
 4. In `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, move `CLAUDE.md.pre-harness` and
    `settings.json.pre-harness` back over `CLAUDE.md` and `settings.json` where
    they exist; otherwise remove `CLAUDE.md`, and remove from `settings.json` the
-   keys `config/settings.json` carries, `env.HARNESS_DIR` and
-   `env.AGT_CLAUDE_POLICY_PATH`. Under
+   keys `config/settings.json` carries and `env.HARNESS_DIR`. Under
    `permissions`, remove only the `allow` and `deny` entries
    `config/settings.json` lists.
 5. Remove `my-harness-wrapper`, `.my-harness-wrapper.manifest.json`,
@@ -313,15 +311,7 @@ any message.
    claude plugin marketplace remove my-harness-wrapper
    ```
 
-7. Uninstall AGT, since it uses its enforce-mode policy once
-   `env.AGT_CLAUDE_POLICY_PATH` is removed, unless `~/.claude/agt/policy.json`
-   holds a valid policy:
-
-   ```
-   claude plugin uninstall agt-governance@agent-governance-toolkit
-   ```
-
-8. Optionally uninstall the other plugins `config/plugins.tsv` names with
+7. Optionally uninstall the other plugins `config/plugins.tsv` names with
    `claude plugin uninstall <plugin_id>`, and unset `commit.gpgsign` and
    `tag.gpgsign` globally.
 
@@ -580,12 +570,6 @@ Two checks exit immediately and stop the run: `FAIL live config dir path` and
 | `readlink -f, cygpath -m -l, ASCII lowercased <dir> -> <path>`, or `readlink -f <dir> -> <path>` without `cygpath` | The resolved config directory in the canonical form every path comparison uses: 8.3 short names and the `/tmp` mount expanded to the long Windows form, ASCII letters lowercased. `unresolved` where a step produced nothing. The `resolves to` values in `FAIL manifest.config_dir` and `FAIL hook harness dir`, and the top-level check, use the same form. | Nothing, unless a `FAIL` naming a path follows. |
 | `jq -r .env.HARNESS_DIR <settings> -> ... value=absent` | The live `settings.json` carries no `env.HARNESS_DIR`, so the two guard checks run the hook commands with `HARNESS_DIR` unset, as a cloud session does. | Expected in the cloud. Locally, re-run `scripts/install-local.sh`. |
 | `FAIL hook harness dir` | The live `env.HARNESS_DIR` and the repository under test resolve to different directories, so the hooks run another tree's scripts. | Run `scripts/verify.sh` with `HARNESS_DIR` naming the deployed copy, `${CLAUDE_CONFIG_DIR-$HOME/.claude}/my-harness-wrapper`, or re-run `scripts/install-local.sh`. A value naming a working checkout is an install older than the deployed copy. |
-| `jq -r .env.AGT_CLAUDE_POLICY_PATH <settings> -> <value>`, or `-> absent` | The AGT policy path in the live `settings.json`. | Nothing, unless `FAIL agt policy path` follows it. |
-| `FAIL agt policy path: ... actual unset` | The live `settings.json` has no `env.AGT_CLAUDE_POLICY_PATH`, or its value is empty or not a string. | Locally, re-run `scripts/install-local.sh`. In the cloud, rebuild. Then start a new session. |
-| `FAIL agt policy path: expected a file at <value>, actual absent` | The path names no file. | As above. |
-| `FAIL agt policy path: ... to name <want> ..., actual <value> ...` | The path names a file other than `config/agt-policy.json` in the repository under test. | Check that `HARNESS_DIR` names the deployed copy for this run. Otherwise, as above. |
-| `FAIL agt policy path: ... to parse as one JSON object, actual it does not` | The deployed policy is damaged. | Re-run the installer, or rebuild in the cloud. |
-| `compare env.AGT_CLAUDE_POLICY_PATH against <want> -> yes, ...` | The live path resolves to the deployed policy, and the file parses as one JSON object. | Nothing. |
 | `FAIL manifest: ... actual absent` | No bootstrap has run in the resolved config directory. | Read `/home/user/bootstrap.log`. The setup script was never pasted, the snapshot predates it, or the CLI reads a directory bootstrap never wrote. Locally, run `scripts/install-local.sh`. |
 | `FAIL manifest.commit`, both sides a commit | Bootstrap ran against an older commit than the repository now holds. | Expected while the snapshot is frozen. Where the delta touches `config/`, `scripts/` or `env/`, a paste is due. |
 | `FAIL manifest.commit: ... actual unresolved-manifest` | The manifest carries no readable `commit` field. | Re-run bootstrap. The manifest was hand-edited or its write failed. |
@@ -878,14 +862,13 @@ rule, of the `~/` form, for a stand-in settings file:
 | An approval prompt with `governance-guard: B4 settings write, ...` | A session is about to write a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json`. | Read the change, then approve or refuse it. |
 | The same line as a tool error in a headless session | Claude Code denied the `"ask"`. | Make the change yourself, if it is needed. |
 | A tool error with `governance-guard: B4 settings write, ...` in a `bypassPermissions` session | The guard denies a write to a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json` in `bypassPermissions` mode. | Make the settings change yourself, or run the step in a session that asks. |
-| `governance-guard: B6, the <tool> output matched ...` in added context | The output matched an injection pattern. Nothing was blocked. | Treat the output as data. |
 | `governance-guard: jq is not on PATH, ...` or `could not read the hook input, ...` | That call was not checked. | Install `jq`, or report the input. |
 
 What an `"ask"` does in a nested desktop session is not established.
 
 The denial log holds one line per denial by the governance guard, the web gate
-and the attribution guard. It holds no line for an `"ask"` or for AGT's
-decisions. The `rule` values are in `docs/scripts.md`, in each hook's section.
+and the attribution guard. It holds no line for an `"ask"`. The `rule` values
+are in `docs/scripts.md`, in each hook's section.
 
 Show the last ten denials:
 
@@ -903,48 +886,6 @@ An absent file does not show that nothing was denied: the log also gets no line
 where `jq` is absent or the directory cannot be written. The log has no
 rotation. Delete the file when you no longer need it, and the next denial
 creates it again.
-
-## The AGT plugin
-
-AGT runs in advisory mode and adds context and audit entries. Its audit log is
-at `~/.claude/agt/audit-log.json`, unless `AGT_CLAUDE_AUDIT_PATH` is set. Under
-concurrent calls, that log can be missing entries.
-
-To check `AGT_CLAUDE_POLICY_PATH`, run `scripts/verify.sh` as under "Verifying a
-session" and read its policy path lines. At session start, AGT adds
-`AGT governance mode: advisory.` to the context. `enforce` there, or a stalled
-or blocked session, can mean that AGT did not load the harness policy. AGT gives
-no warning for an absent policy file.
-
-To disable AGT in one config directory:
-
-```
-claude plugin disable agt-governance@agent-governance-toolkit
-```
-
-Then start a new session. `scripts/verify.sh` reports `FAIL plugin enabled`
-while AGT is disabled. The installers run no enable command. Whether their
-`claude plugin update` enables a disabled plugin is not checked. To enable AGT
-again:
-
-```
-claude plugin enable agt-governance@agent-governance-toolkit
-```
-
-To stop delivering AGT, remove its `config/plugins.tsv` row in a change to this
-repository. The installers do not uninstall a plugin whose row was removed, so
-uninstall it in each config directory that has it.
-
-On a fresh install, a marketplace clone that passes the CLI's 120-second limit
-fails with `Git clone timed out`. Run the installer again with a longer limit:
-
-```
-CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS=600000 bash scripts/install-local.sh
-```
-
-On Windows, `Filename too long` in the AGT clone means that the clone path is
-too long for AGT's files. A config directory with a shorter path avoided it.
-`core.longpaths` was not tried.
 
 ## Merging a combined branch
 
@@ -1055,7 +996,7 @@ with `hydra-core` and `python-dotenv`; each exits 0 only where every case it
 runs passes.
 Run `scripts/test-install-settings.sh` before committing a change to the settings
 merge of `scripts/install-local.sh` or `scripts/bootstrap.sh`, to
-`agt_policy_check` or `hook_run` in `scripts/verify.sh`, or to the test script
+`hook_run` in `scripts/verify.sh`, or to the test script
 itself; it exits 0 only where every check passes.
 
 Before committing a change to
@@ -1066,7 +1007,6 @@ the second. Each exits 0 only where every check passes.
 | --- | --- |
 | `plugins/my-harness/hooks/governance-guard.sh` or `hooks.json` beside it, or `permissions.deny` in `config/settings.json` | `scripts/test-governance-guard.sh` |
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
-| `config/agt-policy.json`, the AGT row of `config/plugins.tsv`, or the payload's AGT bullet | `scripts/test-agt-policy.sh` |
 | `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
 
 Run `scripts/test-session-check.sh` before

@@ -1,7 +1,7 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its nineteen
+an application. It has no build, no package manifest and no CI. Its eighteen
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-team-practice-rules.sh`,
@@ -11,7 +11,7 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-repository-templates.sh`, `scripts/test-deslop-install.sh`,
 `scripts/test-deslop-rules.sh`, `scripts/test-deslop-run.sh`,
 `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`,
-`scripts/test-plugin-inventory.sh` and `scripts/test-agt-policy.sh`, are run by
+and `scripts/test-plugin-inventory.sh`, are run by
 hand and by the A/B probe.
 
 The repository holds one payload, `config/`, and the scripts that deliver it
@@ -19,11 +19,9 @@ into a session's Claude config directory. It also holds two plugins, which
 those scripts install from `config/plugins.tsv`: `plugins/my-harness/`, which
 is packaged for upload to claude.ai for Cowork sessions, and
 `plugins/deslop-please/`, which is not.
-`config/plugins.tsv` also names five third-party plugins, ECC, ponytail,
-humanizer, Modern Web Guidance and the Agent Governance Toolkit (AGT), which
-those scripts install from their upstream marketplaces. AGT runs in advisory
-mode, and the `my-harness` plugin's governance guard does the blocking. AGT is
-not packaged for Cowork. Ponytail and humanizer are packaged for upload to
+`config/plugins.tsv` also names four third-party plugins, ECC, ponytail,
+humanizer and Modern Web Guidance, which those scripts install from their
+upstream marketplaces. Ponytail and humanizer are packaged for upload to
 claude.ai for Cowork sessions, as `ponytail.plugin` and `humanizer.plugin`,
 from upstream commits. `modern-web-guidance.plugin` is packaged the same way.
 Whether Cowork loads it is not verified.
@@ -44,8 +42,7 @@ Whether Cowork loads it is not verified.
    skips that step and is named in the log.
 4. `scripts/bootstrap.sh` creates `/root/.claude`, symlinks `/home/user/.claude`
    to it where that path is absent, copies `config/CLAUDE.md` there, merges
-   `config/settings.json` there with `env.AGT_CLAUDE_POLICY_PATH` set to the
-   clone's `config/agt-policy.json`, sets both `*.gpgsign` keys to `false`
+   `config/settings.json` there, sets both `*.gpgsign` keys to `false`
    globally, sets the global `core.hooksPath` to `git-hooks/` in the clone,
    installs the plugins named in `config/plugins.tsv`, runs
    `scripts/plugin-dependencies.sh` after each plugin's install, and writes
@@ -71,8 +68,7 @@ rebuild an operator controls is a change to the pasted init script text.
    before anything else is written.
 3. From the deployed copy, it copies `config/CLAUDE.md` into
    `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, merges `config/settings.json` into that
-   directory's `settings.json` with `env.HARNESS_DIR` set to the deployed copy,
-   `env.AGT_CLAUDE_POLICY_PATH` set to its `config/agt-policy.json`,
+   directory's `settings.json` with `env.HARNESS_DIR` set to the deployed copy
    and `env.GIT_CONFIG_COUNT`, `env.GIT_CONFIG_KEY_0` and `env.GIT_CONFIG_VALUE_0`
    setting `core.hooksPath` to the deployed copy's `git-hooks/` for the git
    commands Claude Code sessions start, sets both `*.gpgsign` keys to `false`
@@ -107,7 +103,6 @@ every session.
 | `config/CLAUDE.md` | The instruction payload, delivered as `CLAUDE.md` in the config directory: `/root/.claude` in the cloud, `${CLAUDE_CONFIG_DIR-$HOME/.claude}` locally. |
 | `config/settings.json` | Settings merged into the config directory's `settings.json`. It turns Claude Code's telemetry and error reports off and empties ponytail's webhook. Its `permissions.deny` rules refuse reads of secret files and edits of the deployed harness, and both installers add its `permissions.allow` and `permissions.deny` entries to the live lists without removing any. Its hook commands run the scripts under `${HARNESS_DIR:-/opt/my-harness-wrapper}`. |
 | `config/plugins.tsv` | The plugins bootstrap installs. |
-| `config/agt-policy.json` | The advisory policy AGT loads. Both installers set `env.AGT_CLAUDE_POLICY_PATH` to the deployed copy of it. |
 | `config/deslop-please.pins` | The `deslop-please` tool's repository and commit, its indexers' npm versions, and the container's base image, which `scripts/deslop-install.sh` and `scripts/deslop-run.sh` read. |
 | `config/deslop-please.Dockerfile` | The image `scripts/deslop-run.sh` builds, `deslop-please:<pinned commit>`, holding the pinned tool and indexers. |
 | `.claude-plugin/marketplace.json` | The plugin marketplace `my-harness-wrapper`. It lists the two plugins under `plugins/`. `claude plugin marketplace add` reads it. |
@@ -140,7 +135,7 @@ every session.
 | `scripts/test-install-settings.sh` | Runs the settings merge programs of its own tree's `scripts/install-local.sh` and `scripts/bootstrap.sh`, and the `settings_carries` function of its `scripts/verify.sh`, on sample live files. It checks that existing allow and deny entries survive, that each delivered entry is added once, that a second run changes nothing, that a shape that is not an array fails, that `verify.sh` passes a live list with extra entries and fails one missing a delivered entry, and that it passes the `env` both merges write and fails one with another value, one line per check. Three optional arguments name other copies of the three scripts. Run by hand only. |
 | `scripts/test-hook-forwarding.sh` | Runs the `git-hooks/` of its own tree in scratch repositories through six `core.hooksPath` cases, six commit-message cases and the hidden-character cases C1 to C11 and F1 to F22, one line per case. Run by hand only. |
 | `scripts/plugin-inventory.sh` | Prints each hook, MCP server, command, agent and skill a plugin directory registers. Run by hand before a row is added to `config/plugins.tsv`. |
-| `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh`, `scripts/test-agt-policy.sh` | Check the governance guard, the denial log, the plugin inventory, and the AGT policy with its row and payload bullet, one line per check. No model call. |
+| `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh` | Check the governance guard, the denial log and the plugin inventory, one line per check. No model call. |
 | `git-hooks/` | The git hooks `core.hooksPath` names: globally in the cloud, and locally only for the git commands Claude Code sessions start. One file per hook name git looks up. `commit-msg` rejects a message carrying a Claude Code attribution line or a block-class hidden character, and `pre-commit` rejects a staged change that adds one; every hook then runs the hook of that name git would run without the harness. `git-hooks/lib/attribution.ere` is the pattern both it and the attribution guard read. |
 | `scripts/check-hook-matchers.sh` | Compares the tool names the attribution guard's hook matchers name with a file of a session's tool names. Run by hand only. |
 | `scripts/ab-probe.sh` | The A/B probe runner. Runs a project's `probe/checks.sh` in Docker on a baseline and a candidate commit of a repository, using the candidate's `probe/` for both, prints one line per check and a verdict, and exits 1 on a regression and 2 where the probe could not run. Run by hand. |
