@@ -1579,6 +1579,21 @@ Both ran on the host and with the method of the baseline runs, at `9b589ca167f5b
 
 On the first request, the run with the bullet committed the PNG and the SVG, where the baseline run committed the PNG alone; each is one run. The runs do not show that the rule on who draws blocks anything: the baseline runs started no drawing subagent and asked no model question either.
 
+### The control records for the Pillow and executor rules
+
+The user decided both rules on 2026-12-03, for issue #200, and decided that no headless session run is made for them. None of the runs recorded above tested either rule.
+
+| Field | The interpreter imports Pillow | The executor draws where no nested-session tool exists |
+| --- | --- | --- |
+| Incident | None. `kit.py` imports Pillow at the top, under "The plugin at c2b58ff", so a Python 3.10 or later without Pillow does not load the kit, and the bullet before this rule chose such a Python first. | None. The bullet before this rule named a nested session as the drawer of a committed picture, and a session with no nested-session tool starts none. |
+| Blocked input | A host where `python3` reports 3.10 or later without Pillow and `py -3` reports 3.10 or later with Pillow, where the kit is run with `python3`. Not shown in a session run, by the user's decision. | A session with no nested-session tool that starts a subagent to draw a picture, apart from the executor whose brief owns the picture's files. Not shown in a session run, by the user's decision. |
+| Permitted neighbour | The same host, where the kit is run with `py -3`. Not shown in a session run, by the user's decision. | The main session, or the executor whose brief owns the picture's files, drawing the picture itself. Not shown in a session run, by the user's decision. |
+| Bypass | No hook enforces the rule, and `scripts/test-diagrams-rules.sh` checks its text, not which interpreter a session runs. | No hook enforces the rule, and `scripts/test-diagrams-rules.sh` checks its text, not which session draws. `SKILL.md`'s "Who draws" has a subagent draw for a session without the payload. |
+| Host and revision | No session run. `scripts/test-diagrams-rules.sh` ended `fail -> 0` on Windows 11, Git Bash, the user's PC, on a branch cut from `release/200-diagrams-plugin` at `12c4561`, with this change applied, and `fail -> 1` with the rule's sentence cut. | No session run. As for the interpreter rule. |
+| Cost | False blocks and latency: not measured. Each interpreter tried costs one Pillow import. A host whose only Python 3.10 or later lacks Pillow draws nothing. Upkeep: the rule follows the kit's imports, which follow upstream's default branch. | False blocks and latency: not measured. Upkeep: the rule follows the executor routing of the `my-harness:task-delegation` skill. |
+| Owner | The user. | The user. |
+| Removal condition | None recorded. | None recorded. |
+
 ## Diagnostic-output invariant
 
 Every diagnostic line prints the predicate tested and the value observed, never
