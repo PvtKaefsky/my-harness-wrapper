@@ -111,5 +111,12 @@ printf '%s\n' '{"x":["a"]}' > "$WORK/want-x.json"
 printf '%s\n' '{"x":["a","b"]}' > "$WORK/live-x.json"
 check 'verify keeps equality for an array under another key' carry 'does not carry' "$WORK/live-x.json" "$WORK/want-x.json" x
 
+check 'the payload registers the SessionEnd hook running leftovers-hook.sh' jq -e '.hooks.SessionEnd[0].hooks[0].command | test("^h=\\$\\{HARNESS_DIR:-/opt/my-harness-wrapper\\}; if \\[ -f \"\\$h/scripts/leftovers-hook.sh\" \\]; then bash \"\\$h/scripts/leftovers-hook.sh\"; fi$")' "$PAYLOAD"
+check 'the SessionEnd hook sets a timeout of 30' jq -e '.hooks.SessionEnd[0].hooks[0].timeout == 30' "$PAYLOAD"
+check 'both merges deliver the SessionEnd hook' jq -e -s '.[0].hooks.SessionEnd == .[2].hooks.SessionEnd and .[1].hooks.SessionEnd == .[2].hooks.SessionEnd' "$WORK/first.json" "$WORK/cloud.json" "$PAYLOAD"
+check 'verify passes live hooks carrying the SessionEnd hook' carry 'carries' "$WORK/first.json" "$PAYLOAD" hooks
+jq 'del(.hooks.SessionEnd)' "$WORK/first.json" > "$WORK/no-end.json"
+check 'verify fails live hooks missing the SessionEnd hook' carry 'does not carry' "$WORK/no-end.json" "$PAYLOAD" hooks
+
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
