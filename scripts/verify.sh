@@ -317,31 +317,15 @@ os.dup2(null, 2)
 def say(text):
     os.write(out, (" ".join(text.split()) + "\n").encode("ascii", "backslashreplace"))
 
+say("python %d.%d.%d" % tuple(sys.version_info[:3]))
 try:
     import PIL
     say("pillow " + PIL.__version__)
-except (ImportError, AttributeError):
-    say("pillow absent")
-    sys.exit()
-scripts = sys.argv[1]
-if not scripts:
-    sys.exit()
-try:
-    if not os.path.isabs(scripts) or not os.path.isfile(os.path.join(scripts, "kit.py")):
-        raise FileNotFoundError("no kit.py in " + scripts)
-    sys.path.insert(0, scripts)
-    import kit
-    found = "absent"
-    for name in (os.environ.get("KIT_RENDERER") or ",".join(kit.RENDERERS)).split(","):
-        name = name.strip()
-        if name not in kit.RENDERERS:
-            raise ValueError("unknown renderer " + name)
-        if kit.RENDERERS[name][1]():
-            found = name
-            break
-    say("renderer " + found)
-except BaseException as e:
-    say("error " + type(e).__name__ + ": " + str(e))
+    import importlib.util
+    for name in sys.argv[1:]:
+        say("module " + name + (" yes" if importlib.util.find_spec(name) else " no"))
+except BaseException:
+    pass
 '
 diagrams_show() {
   local shown
@@ -350,58 +334,75 @@ diagrams_show() {
 }
 diagrams_run() {
   local limit=$1
-  local -a bound=()
   shift
-  if command -v timeout >/dev/null 2>&1; then bound=(timeout -k 2 "$limit"); fi
   (cd / && env -u PYLAUNCHER_ALLOW_INSTALL -u PYLAUNCHER_ALWAYS_INSTALL PYTHON_MANAGER_AUTOMATIC_INSTALL=false \
-    ${bound[@]+"${bound[@]}"} "$@" </dev/null)
+    timeout -k 0.5 "$limit" "$@" </dev/null)
+}
+diagrams_has() {
+  local name
+  for name; do
+    if [[ $name == /* ]]; then [ -e "$name" ] && return; else type -P "$name" >/dev/null && return; fi
+  done
+  return 1
 }
 diagrams_report() {
-  local id=diagrams@meklon-skills cand out rc why="" scripts="" python=absent pillow=absent renderer
-  local -a cmd=() found=()
-  for cand in python3 python "py -3"; do
-    read -r -a cmd <<< "$cand"
-    out=$(diagrams_run 5 "${cmd[@]}" --version 2>&1) || continue
-    [[ $'\n'$out =~ $'\n'Python\ (([0-9]+)\.([0-9]+)[0-9A-Za-z.+]*) ]] || continue
-    if [ "${BASH_REMATCH[2]}" -gt 3 ] || { [ "${BASH_REMATCH[2]}" -eq 3 ] && [ "${BASH_REMATCH[3]}" -ge 10 ]; }; then
-      found=("${cmd[@]}")
-      python="$cand, $(diagrams_show "${BASH_REMATCH[1]}")"
-      break
-    fi
-    echo "diagrams kit, $cand --version -> $(diagrams_show "${BASH_REMATCH[1]}"), too old, the kit needs 3.10 or later"
-  done
-  echo "diagrams kit, the first of python3, python and py -3 that reports 3.10 or later -> $python"
-  if [ "${#found[@]}" -eq 0 ]; then
-    renderer="probes not run, no Python 3.10 or later was found"
+  local cand out version name module answer rest limit modules="" python=absent pillow=absent renderer=""
+  local deadline=$((SECONDS + 6))
+  local nopy="lookups not run, no Python 3.10 or later with Pillow was found for a module lookup"
+  local -a cmd=() found=() programs=()
+  if ! type -P timeout >/dev/null; then
+    python="not looked for, timeout is not on PATH"
+    pillow="not looked for"
+    nopy="lookups not run, timeout is not on PATH, so no Python was looked for a module lookup"
   else
-    if [ "$CLI_PLUGINS" = unknown ]; then
-      why="error: claude plugin list --json was not read"
-    elif [[ $'\n'$PLUGIN_IDS$'\n' != *$'\n'"$id"$'\n'* ]]; then
-      why="$id is not installed"
-    else
-      scripts=$(printf '%s' "$PLUGIN_JSON" | jq -r --arg id "$id" '[.[] | select(.id == $id) | .installPath | strings] | unique | if length == 1 then .[0] else empty end' 2>/dev/null)
-      scripts=${scripts//$'\r'/}
-      if [ -n "$scripts" ]; then scripts=$scripts/skills/illustration/scripts
-      else why="error: claude plugin list --json gives no single installPath for $id"; fi
-    fi
-    out=$(diagrams_run 10 "${found[@]}" -B -c "$DIAGRAMS_PROBE" "$scripts" 2>/dev/null); rc=$?
-    out=${out//$'\r'/}
-    pillow=$(printf '%s\n' "$out" | sed -n 's/^pillow //p')
-    renderer=$(printf '%s\n' "$out" | sed -n 's/^renderer //p')
-    if [ -z "$pillow" ]; then
-      pillow="not read, exit=$rc"
-      renderer="probes not run, error: exit=$rc before Pillow was read"
-    elif [ "$pillow" = absent ]; then
-      renderer="probes not run, the kit needs Pillow"
-    elif [ -n "$why" ]; then
-      renderer="probes not run, $why"
-    elif [ -z "$renderer" ]; then
-      why=$(printf '%s\n' "$out" | sed -n 's/^error //p')
-      renderer="probes not run, error: ${why:-exit=$rc without a result}"
-    fi
+    for cand in python3 python "py -3"; do
+      read -r -a cmd <<< "$cand"
+      limit=$((deadline - SECONDS))
+      [ "$limit" -le 2 ] || limit=2
+      if [ "$limit" -lt 1 ]; then python="absent, the time limit ended the search before $cand"; break; fi
+      out=$(diagrams_run "$limit" "${cmd[@]}" -B -c "$DIAGRAMS_PROBE" resvg_py cairosvg 2>/dev/null)
+      out=${out//$'\r'/}
+      [[ $'\n'$out =~ $'\n'python\ (([0-9]{1,4})\.([0-9]{1,4})\.[0-9]{1,4}) ]] || continue
+      version=${BASH_REMATCH[1]}
+      if [ "${BASH_REMATCH[2]}" -lt 3 ] || { [ "${BASH_REMATCH[2]}" -eq 3 ] && [ "${BASH_REMATCH[3]}" -lt 10 ]; }; then
+        echo "diagrams kit, $cand -> Python $version, too old, the kit needs 3.10 or later"
+        continue
+      fi
+      answer=$(printf '%s\n' "$out" | sed -n 's/^pillow //p')
+      [ -n "$answer" ] || continue
+      found=("${cmd[@]}")
+      python="$cand, $version"
+      pillow=$answer
+      modules=$out
+      break
+    done
   fi
+  echo "diagrams kit, the first of python3, python and py -3 that reports 3.10 or later and imports Pillow -> $python"
   echo "diagrams kit, Pillow -> $(diagrams_show "$pillow")"
-  echo "diagrams kit, the first renderer in the kit's order whose probe passes (a passing probe does not show that the renderer draws) -> $(diagrams_show "$renderer")"
+  rest=${KIT_RENDERER:-resvg,rsvg,inkscape,cairosvg,chrome},
+  while [ -z "$renderer" ] && [ -n "$rest" ]; do
+    read -r name <<< "${rest%%,*}"
+    rest=${rest#*,}
+    module=""
+    case $name in
+      resvg) programs=(resvg); module=resvg_py ;;
+      rsvg) programs=(rsvg-convert) ;;
+      inkscape) programs=(inkscape) ;;
+      cairosvg) programs=(); module=cairosvg ;;
+      chrome) programs=(google-chrome google-chrome-stable chromium chromium-browser chrome
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome") ;;
+      *) renderer="lookups not run, error: unknown renderer $name"; break ;;
+    esac
+    if diagrams_has ${programs[@]+"${programs[@]}"}; then renderer=$name
+    elif [ -z "$module" ]; then continue
+    elif [ "${#found[@]}" -eq 0 ]; then renderer=$nopy
+    else
+      answer=$(printf '%s\n' "$modules" | sed -n "s/^module $module //p")
+      if [ "$answer" = yes ]; then renderer=$name
+      elif [ "$answer" != no ]; then renderer="lookups not run, error: $cand gave no answer for module $module"; fi
+    fi
+  done
+  echo "diagrams kit, the first renderer in the kit's order that is found (a renderer being found does not show that it draws) -> $(diagrams_show "${renderer:-absent}")"
 }
 
 run id
