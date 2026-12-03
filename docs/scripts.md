@@ -3278,6 +3278,28 @@ An ADR's path has one of two forms. `<folder>` and `<child>` are each an
 `docs/requirements.md`, under "The ADR check script", gives the form of each
 field and row it reads, and what fails each check.
 
+### Sections the ADR check reads
+
+The section catalogue is `Постановка задачи`, `Контекст`, `Ограничения`,
+`Решение`, `Последствия`, `Альтернативы`, `Изменения в ходе работы`, `Итоги`,
+`Проверка`, `Риски и непроверенное`, `Развёртывание`, `Совместимость`,
+`Исследование`, `Дочерние решения` and `Связанные решения`. A `##` heading
+outside it fails `<path> sections`.
+
+| ADR | Required `##` headings | Fails `<path> sections` with |
+| --- | --- | --- |
+| Standalone or combined | `Постановка задачи`, `Контекст`, `Решение`, `Последствия` | a missing required heading |
+| A child's | `Контекст`, `Решение`, `Последствия` | a missing required heading, or a `## Постановка задачи` heading |
+
+- In `Альтернативы`, a row's `Итог` is its second cell, and it must be
+  `принят`, `отклонён` or `отложен`.
+- It reads the tables under a `## Альтернативы` heading up to the next `#` or
+  `##` heading.
+- A table ends at a line that is not a table row, and its first two rows are
+  taken as the header and delimiter rows.
+- A row counts where it starts with `|` after any spaces or tabs.
+- It drops each `\|` from a row before splitting the row into cells.
+
 ### Output and exit status of the ADR check
 
 Each check prints one line, `<subject> -> pass` or
@@ -3310,7 +3332,8 @@ It exits 2 on:
 - a `<base>` or `<head>` that is not a commit;
 - two commits with no merge base;
 - a body file it cannot read;
-- a failed `git ls-tree`, `git cat-file` or `git diff-tree`.
+- a failed `git ls-tree`, `git cat-file` or `git diff-tree`;
+- a failed `awk` on an ADR's `Альтернативы` rows.
 
 ### Limits of the ADR check
 
@@ -3326,6 +3349,8 @@ It exits 2 on:
 - It skips a row of `Дочерние решения` that does not have the form
   `docs/requirements.md` gives.
 - It does not cap the number or the size of the ADRs it reads.
+- Of the tables in sections, it checks only the `Итог` cells of
+  `Альтернативы`, and no column names.
 - It does not decide whether a pull request is mechanical. One that is not
   passes with its parent's ADR and number, or without a body and a number.
 - `--approved` reads each ADR's `Статус` field. It checks neither who approved
@@ -3346,7 +3371,8 @@ test or git is absent.
 | Cases | What they cover |
 | --- | --- |
 | Passing | a standalone folder, children before their combined ADR, a combined folder with `nested/`, changed or not, a mechanical body with CRLF lines, a base that moved, a deleted ADR with its index row, a working tree without the files, and the statuses `На рассмотрении`, `Заменено` and `Отменено` |
-| Sections | each required section missing or only in a code block; one only in an HTML comment, or with a NUL or a carriage return in its heading; every optional section; a heading outside the catalogue, indented or not |
+| Sections | each required section of a standalone ADR missing or only in a code block; one only in an HTML comment, or with a NUL or a carriage return in its heading; a combined ADR without `Постановка задачи`; a child's ADR with it, indented or not; every optional section; a heading outside the catalogue, indented or not |
+| `Альтернативы` | passing rows with extra spaces, an escaped `\|` and a second table, beside a table with another `Итог` in another section; a failing `Итог` of another form, spelled with `е` for `ё`, empty or absent, one an escaped `\|` moves to the third cell, and a row indented four spaces |
 | Paths and layout | an ADR and an index that are symbolic links; a wrong acronym, no words, and another number; an ADR directly under `docs/adr/`, one whose name differs from its folder's, and a child outside `nested/`; unchanged files out of place in `docs/adr/`, in a folder and in `nested/`, a `README.md` in each of the last two among them; a submodule; an empty folder |
 | Header | each field missing or empty, a `Pull request` that is not a link, a field after the first `##` heading, indented or not, an empty field given twice, an empty `Статус` before a known one, and five unknown statuses |
 | Parent | an unchanged child's ADR with no parent line, or with one that lacks `../`, links another folder's ADR or gives another ID |
@@ -3355,7 +3381,7 @@ test or git is absent.
 | Body | a first line that is not the link to the ADR of the given number, an empty body, linked file names outside the ADR file-name form, and a link to an ADR absent at the head: a standalone or a child's path, with a given number that has an ADR or has none, with other characters in the URL, and where the index is absent too |
 | `--approved` | an approved standalone ADR, an approved combined ADR with its children, `На рассмотрении` in the combined ADR or a child's, with and without the option, a child's number, and the number of no ADR |
 | Hostile input | a file name, header and rows holding shell commands, none of which runs |
-| Exit 2 | each cause "Output and exit status of the ADR check" lists, except a failed `git ls-tree`, `git cat-file` or `git diff-tree` |
+| Exit 2 | each cause "Output and exit status of the ADR check" lists, except a failed `git ls-tree`, `git cat-file`, `git diff-tree` or `awk` |
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 
