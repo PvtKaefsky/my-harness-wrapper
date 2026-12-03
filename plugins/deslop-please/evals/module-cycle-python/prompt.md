@@ -49,7 +49,7 @@ def listing(item):
     return f"{item.name}: {price_for(item, 1)} {CURRENCY}"
 ```
 
-Baseline, run in a scratch checkout of the merge base,
+Baseline, run in a temporary git worktree of the merge base,
 `deslop-please --update-allow <scratch>/allow` exited 0 at 10:02 and printed:
 
 ```text

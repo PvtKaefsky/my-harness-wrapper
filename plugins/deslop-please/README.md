@@ -26,7 +26,7 @@ Cowork.
 | Path | Role |
 | --- | --- |
 | `.claude-plugin/plugin.json` | The manifest: name `deslop-please` and the version. |
-| `skills/deslop-please/SKILL.md` | The deslop pass: its rank, the path rule and the container runner's contract, the baseline in a scratch checkout of the merge base, the head run and its exit codes on each path, the fallback on exit 2, the step for each finding and the decline grounds, the six lints per language, the allowlist rule, the cap of two head runs and the orchestrator's runs, the report line, what is not adopted from upstream, and native Windows. |
+| `skills/deslop-please/SKILL.md` | The deslop pass: its rank, the path rule and the container runner's contract, the baseline in a temporary git worktree of the merge base with the allowlist in `.harness-scratch/`, the head run and its exit codes on each path, the fallback on exit 2, the step for each finding and the decline grounds, the six lints per language, the allowlist rule, the cap of two head runs and the orchestrator's runs, the report line, what is not adopted from upstream, and native Windows. |
 | `evals/` | The eval suite: one case directory per row of the case table under "Eval suite", each with a `prompt.md`, `graders/skill.md` and the reply graders that table names. |
 | `evals/.gitignore` | Keeps `results/`, which each eval run writes, out of git. |
 
