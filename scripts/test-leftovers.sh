@@ -243,5 +243,13 @@ check "with 50 unrelated images in its baseline --task inspects only its own ima
 run --check
 check 'neither --task nor --session is a usage error' eval '[ "$code" -eq 2 ]'
 
+: > "$WORK/out"; : > "$WORK/err"
+caches_doc=$(awk '/^## /{on = ($0 == "## Declared caches")} on' "$SRC/docs/scripts.md" 2>/dev/null)
+while IFS= read -r cache || [ -n "$cache" ]; do
+  cache=${cache%$'\r'}
+  [ -n "$cache" ] || continue
+  check "docs/scripts.md Declared caches lists $cache" grep -qF "| \`$cache\` |" <<< "$caches_doc"
+done < "$SRC/config/declared-caches.txt"
+
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
