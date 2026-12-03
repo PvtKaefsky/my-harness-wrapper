@@ -861,8 +861,9 @@ The reply carries the decomposition table, where the task split; the counted
 lines against the budget, with the reason where over; the labels applied and
 each refused, with its reason; and a review guide with the five fields the
 orchestrated path's brief names. For research work it also carries the
-definition-of-done fields. It quotes the output of
-`leftovers.sh --session <its session id>`, run before the reply. A commit
+definition-of-done fields. In a coding session, it quotes the output of
+`leftovers.sh --session <its session id>`, run before the reply. An
+analysis-only session runs no `leftovers.sh`. A commit
 message or a pull request description never carries any of them.
 
 | Column | Contents |
