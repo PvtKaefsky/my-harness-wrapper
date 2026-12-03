@@ -146,11 +146,11 @@ the steps to the merge in place of the calls.
 | `setup-spec-template` | `repository-setup` | invoke | the tree of a repository with `docs/specs/` and a request for the rate limiter's spec |
 | `setup-architecture-test` | `repository-setup` | invoke | a dependency rule from `docs/architecture.md`, the tree of a Python repository and a request for a test enforcing it |
 
-Run it from the repository root, with an output directory outside the
-repository:
+Run it from the repository root, with the output directory in `.harness-scratch/`
+at the worktree's root, which `.gitignore` lists:
 
 ```bash
-claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3 --output-dir <scratch dir> </dev/null
+claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3 --output-dir .harness-scratch/eval </dev/null
 ```
 
 `--ablation none` keeps the `Skill` graders in the score; under the default
