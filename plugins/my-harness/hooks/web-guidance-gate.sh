@@ -80,7 +80,7 @@ web_repo() {
   [ -n "$CWD" ] || return 1
   top=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) || return 1
   files=$(git -C "$top" -c core.quotePath=false ls-files 2>/dev/null) || return 1
-  if printf '%s\n' "$files" | grep -a -q -i -E -- "$WEB_RE"; then return 0; fi
+  if grep -a -q -i -E -- "$WEB_RE" <<< "$files"; then return 0; fi
   [ "$SKILL" = modern-web-guidance:chrome-extensions ] || return 1
   while IFS= read -r f; do
     if [ -f "$top/$f" ] && [ ! -L "$top/$f" ] && grep -a -q -F -- '"manifest_version"' "$top/$f" 2>/dev/null; then return 0; fi
@@ -89,10 +89,11 @@ web_repo() {
 }
 
 args_name_web() {
+  local words
   [ "$TOOL" = Skill ] || return 1
-  field .tool_input.args | tr -s '[:space:]' '\n' \
-    | sed -E "s/^[\"'(\`<]+//; s/[\"'),.;:!?\`>]+\$//" \
-    | grep -a -q -i -E -- "(^|/)[^/]+$WEB_RE"
+  words=$(field .tool_input.args | tr '\000' '\001' | tr -s '[:space:]' '\n' \
+    | sed -E "s/^[\"'(\`<]+//; s/[\"'),.;:!?\`>]+\$//")
+  grep -a -q -i -E -- "(^|/)[^/]+$WEB_RE" <<< "$words"
 }
 
 if ! { web_repo || args_name_web || { [ -n "$MARKER" ] && [ -f "$MARKER" ]; }; }; then
