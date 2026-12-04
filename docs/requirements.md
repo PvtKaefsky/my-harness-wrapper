@@ -317,7 +317,7 @@ The `diagrams` plugin of `https://github.com/meklon/meklon_skills` has one skill
 | Where no nested-session tool exists, the session that does the part owning a picture's files draws it, the main session or the executor whose brief owns them, and no other subagent is started to draw. | `scripts/test-diagrams-rules.sh` |
 | A picture committed to a repository follows the Language section's rule for repository files, and a picture handed to the user follows the user's language. | `scripts/test-diagrams-rules.sh` |
 | A picture reaches a pull request or an issue only as a file committed in the repository and linked from it, or is named by its path in the reply; it is never uploaded to another host. | `scripts/test-diagrams-rules.sh` |
-| A picture committed to a repository goes in as its PNG and its SVG; its `gen.py` stays outside the repository, and the reply names its path. | `scripts/test-diagrams-rules.sh` |
+| A picture committed to a repository goes in as its PNG and its SVG; its `gen.py` is not committed: it goes in `.harness-scratch/` at the worktree's root, and the reply says that it is removed with the worktree. | `scripts/test-diagrams-rules.sh` |
 | A picture in documentation illustrates text that states the same facts, and replaces none of that text. | `scripts/test-diagrams-rules.sh` |
 | A picture gets at most six renders; after the sixth it is handed over, with each remaining ERROR and WARN named. | `scripts/test-diagrams-rules.sh` |
 | Where no Python 3.10 or later with Pillow is found, the session draws nothing and says so. | `scripts/test-diagrams-rules.sh` |
