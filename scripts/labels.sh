@@ -184,7 +184,7 @@ triggered_labels() {
     grep -qE '(^|[^A-Za-z0-9_])(un)?labeled([^A-Za-z0-9_]|$)' <<<"$text" && trig=1
     [ "$KIND" = issue ] && grep -qE '(^|[^A-Za-z0-9_.])issues([^A-Za-z0-9_]|$)' <<<"$text" && trig=1
     grep -qiE "$LABEL_REF" <<<"$text" && test=1
-    if [ "$trig" = 1 ] || grep -viE "$IFLINE" <<<"$text" | grep -qiE "$LABEL_REF"; then
+    if [ "$trig" = 1 ] || grep -qiE "$LABEL_REF" <<<"$(grep -viE "$IFLINE" <<<"$text")"; then
       TRIG_ALL=1
     fi
     TRIG_NAMES+=$(grep -iE "$IFLINE" <<<"$text" | grep -oE "'[^']*'" | tr -d "'")$'\n'
