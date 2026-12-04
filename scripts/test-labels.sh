@@ -181,6 +181,18 @@ run apply pr 7 $L --add type/feat
 expect 'apply refuses every label while a workflow tests label names other than by a literal compare' 1 \
   out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' edit '
 
+fixture "$HAVE"
+workflow "$SHA" big.yml "on: pull_request
+jobs:
+  x:
+    if: startsWith(github.event.label.name, 'size/')
+    steps:
+$(printf '      - run: echo %06d\n' $(seq 1 8000))"
+run apply pr 7 $L --add type/feat
+expect 'apply refuses every label while a workflow over 64 KiB tests label names near its start' 1 \
+  out 'workflow .github/workflows/big.yml at '"$SHA"' -> label trigger=0, label test=1' \
+  out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' edit '
+
 for case in "github.event.label.name != 'size/L'" "!contains(github.event.pull_request.labels.*.name, 'size/L')" \
   "github.event.label.name == 'size/L' || true" "github.event['label'].name == 'size/L'"; do
   fixture "$HAVE"

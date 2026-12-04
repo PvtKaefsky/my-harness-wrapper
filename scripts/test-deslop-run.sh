@@ -3,6 +3,7 @@ set -uo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fails=0
+unset HARNESS_TASK CLAUDE_CODE_SESSION_ID
 
 for f in scripts/deslop-run.sh scripts/docker-lib.sh config/deslop-please.pins config/deslop-please.Dockerfile; do
   echo "test -f $SRC/$f -> $([ -f "$SRC/$f" ] && echo yes || echo no)"
@@ -12,7 +13,7 @@ done
 WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?, not run"; exit 1; }
 trap 'rm -rf -- "$WORK"' EXIT
 BIN="$WORK/bin"
-mkdir -p "$BIN" "$WORK/tree/src" "$WORK/host" "$WORK/harness/scripts" "$WORK/harness/config" "$WORK/nodocker"
+mkdir -p "$BIN" "$WORK/tmp" "$WORK/tree/src" "$WORK/host" "$WORK/harness/scripts" "$WORK/harness/config" "$WORK/nodocker"
 cp "$SRC/scripts/deslop-run.sh" "$SRC/scripts/docker-lib.sh" "$WORK/harness/scripts/"
 cp "$SRC/config/deslop-please.pins" "$SRC/config/deslop-please.Dockerfile" "$WORK/harness/config/"
 RUNNER="$WORK/harness/scripts/deslop-run.sh"
@@ -54,7 +55,13 @@ printf '%s\n' "$@" > "$here/args-$1"
 env > "$here/env-$1"
 case $1 in
   info) [ "$mode" = infofail ] && exit 1; echo 0.0.0-fake ;;
-  build) [ "$mode" = buildfail ] && { echo "build step failed" >&2; exit 1; }; echo sha256:fake ;;
+  build)
+    if [ "$mode" = hang ]; then
+      : > "$here/started"
+      for _ in $(seq 100); do [ -f "$here/release" ] && break; sleep 0.1; done
+      exit 1
+    fi
+    [ "$mode" = buildfail ] && { echo "build step failed" >&2; exit 1; }; echo sha256:fake ;;
   rm) ;;
   run)
     cat > "$here/stream.tar"
@@ -102,7 +109,7 @@ MSYS=winsymlinks:nativestrict ln -s ../venv/pyvenv.cfg "$WORK/copytree/env/pyven
 [ -L "$WORK/copytree/pkg/node_modules" ] && [ -L "$WORK/copytree/pkg/.tool" ] || links=no
 repo "$WORK/copytree" && commit "$WORK/copytree" copy > /dev/null
 ctrl=no
-git -C "$WORK/copytree" ls-files -z | tr '\0' '\n' | grep -qF -- "$CTRL/" && ctrl=yes
+git -C "$WORK/copytree" ls-files -z | tr '\0' '\n' > "$WORK/files" && grep -qF -- "$CTRL/" "$WORK/files" && ctrl=yes
 repo "$WORK/linktree" && mkdir -p "$WORK/linktree/lk" && printf 'x\n' > "$WORK/linktree/lk/secret"
 commit "$WORK/linktree" link > /dev/null && rm -r "$WORK/linktree/lk"
 MSYS=winsymlinks:nativestrict ln -s "$WORK/host" "$WORK/linktree/lk" 2>/dev/null
@@ -128,7 +135,7 @@ run() {
   shift
   rm -f "$BIN"/args-* "$BIN"/env-*
   printf '%s\n' "$mode" > "$BIN/mode"
-  PATH=$STUB_PATH "$BASH" "$RUNNER" "$@" > "$WORK/out" 2> "$WORK/err"
+  TMPDIR="$WORK/tmp" PATH=$STUB_PATH "$BASH" "$RUNNER" "$@" > "$WORK/out" 2> "$WORK/err"
   code=$?
 }
 
@@ -183,7 +190,7 @@ else
 fi
 if [ "$links" = yes ]; then
   check 'the copy leaves out a symlinked node_modules, dot-name and pyvenv.cfg' no '^\./(pkg/node_modules|pkg/\.tool|env)(/|$)' "$BIN/copied"
-  check 'the stream sends the tracked link pkg/.tool as a link' eval 'tar -tvif "$BIN/stream.tar" | grep -qE "^l.* \./pkg/\.tool -> \.\./tools$"'
+  check 'the stream sends the tracked link pkg/.tool as a link' eval 'tar -tvif "$BIN/stream.tar" > "$WORK/listed" && grep -qE "^l.* \./pkg/\.tool -> \.\./tools$" "$WORK/listed"'
   run '' "$WORK/linktree"
   check 'the stream leaves out a tracked file below a symbolically linked directory' eval '[ "$code" -eq 0 ] && ! sent ./lk/secret'
 else
@@ -265,6 +272,35 @@ check 'a failed build exits 2 with the runner line' exits2 'docker build config/
 
 run '' "$WORK/missing"
 check 'a bad tree exits 2 with the runner line' exits2 "tree $WORK/missing -> not a directory, deslop pass not run"
+
+labels() { awk 'p { print; p = 0; next } $0 == "--label" { p = 1 }' "$BIN/args-$1"; }
+labelled() { [ -f "$BIN/args-build" ] && [ -f "$BIN/args-run" ] && ! grep -q "harness\." "$BIN/args-build" && [ "$(labels run)" = "$1" ]; }
+tmp_empty() { [ -z "$(ls -A "$WORK/tmp")" ]; }
+
+HARNESS_TASK='release/t *' CLAUDE_CODE_SESSION_ID='s 1' run '' "$WORK/tree" --update-allow "$WORK/host/allow.txt"
+check 'with HARNESS_TASK and CLAUDE_CODE_SESSION_ID set the cache image build carries no harness label and the run carries both labels, each value one argument' \
+  labelled "$(printf '%s\n' 'harness.task=release/t *' 'harness.session=s 1')"
+check 'a normal run leaves no folder under the temp root' eval '[ "$code" -eq 0 ] && tmp_empty'
+HARNESS_TASK= run '' "$WORK/tree"
+check 'with HARNESS_TASK empty and CLAUDE_CODE_SESSION_ID unset the build and the run carry no harness label' labelled ''
+HARNESS_TASK=release/t CLAUDE_CODE_SESSION_ID= run '' "$WORK/tree"
+check 'with CLAUDE_CODE_SESSION_ID empty the build carries no harness label and the run carries the task label alone' labelled harness.task=release/t
+CLAUDE_CODE_SESSION_ID=s-1 run '' "$WORK/tree"
+check 'with HARNESS_TASK unset the build carries no harness label and the run carries the session label alone' labelled harness.session=s-1
+
+rm -f "$BIN/started" "$BIN/release"
+printf 'hang\n' > "$BIN/mode"
+TMPDIR="$WORK/tmp" PATH=$STUB_PATH "$BASH" "$RUNNER" "$WORK/tree" > "$WORK/out" 2> "$WORK/err" &
+pid=$!
+for _ in $(seq 100); do [ -f "$BIN/started" ] && break; sleep 0.1; done
+during=$(ls -A "$WORK/tmp" | wc -l)
+kill -TERM "$pid"
+wait "$pid"
+code=$?
+: > "$BIN/release"
+check 'SIGTERM during the image build exits 143 with one temp folder present before the signal' \
+  eval '[ -f "$BIN/started" ] && [ "$during" -eq 1 ] && [ "$code" -eq 143 ]'
+check 'a run ended by SIGTERM leaves no folder under the temp root' tmp_empty
 
 printf 'rev=not-a-commit\n' >> "$WORK/harness/config/deslop-please.pins"
 run '' "$WORK/tree"

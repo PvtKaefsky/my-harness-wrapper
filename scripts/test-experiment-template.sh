@@ -123,7 +123,7 @@ expect 'dirty: dirty' true "$(field dirty)"
 start HYP-9-fixture/experiments/secrets; finish
 expect 'secrets: exit code' 0 "$CODE"
 for value in fixture-api-token fixture-private-key fixture-hyphen-key fixture-camel-secret fixture-db-password fixture-list-token; do
-  expect "secrets: $value absent from config.yaml and metadata.json" no "$(cat "$RUN/config.yaml" "$RUN/metadata.json" | grep -q -F -- "$value" && echo yes || echo no)"
+  expect "secrets: $value absent from config.yaml and metadata.json" no "$(grep -q -F -- "$value" "$RUN/config.yaml" "$RUN/metadata.json" && echo yes || echo no)"
 done
 for line in "api_token: '***'" "private_key: '***'" "api-key: '***'" "clientSecret: '***'" 'max_tokens: 512' 'maxTokens: 256' "  password: '***'" "  access_token: '***'" 'data_dir: /fixture/data' '  host: db.local'; do
   expect "secrets: config.yaml holds [$line]" yes "$(has "$RUN/config.yaml" "$line")"
@@ -134,8 +134,8 @@ if command -v make > /dev/null 2>&1; then
     out=$(cd "$FIX" && make -s experiment $args RUN=echo 2>&1); code=$?
     case $args in
       *HYP=*) expect "make experiment $args: runs the one match" "0 python -m fixturepkg.run research/HYP-1-example/experiments/baseline.yaml" "$code $out" ;;
-      *missing) expect "make experiment $args: fails naming no match" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(printf '%s' "$out" | grep -q 'matches 0 override files: \[\]' && echo yes || echo no)" ;;
-      *) expect "make experiment $args: fails naming both matches" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(printf '%s' "$out" | grep -q 'matches 2 override files: \[research/HYP-1-example/experiments/baseline.yaml research/HYP-9-fixture/experiments/baseline.yaml\]' && echo yes || echo no)" ;;
+      *missing) expect "make experiment $args: fails naming no match" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(grep -q 'matches 0 override files: \[\]' <<<"$out" && echo yes || echo no)" ;;
+      *) expect "make experiment $args: fails naming both matches" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(grep -q 'matches 2 override files: \[research/HYP-1-example/experiments/baseline.yaml research/HYP-9-fixture/experiments/baseline.yaml\]' <<<"$out" && echo yes || echo no)" ;;
     esac
   done
 else

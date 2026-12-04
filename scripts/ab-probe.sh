@@ -71,7 +71,7 @@ rm -rf -- "$SCRATCH/baseline/probe"
 cp -R "$SCRATCH/candidate/probe" "$SCRATCH/baseline/probe" || notrun "cp candidate probe/ to baseline -> failed, probe not run"
 
 PROBE_DIR=$(hostpath "$SCRATCH/candidate/probe")
-if ! dk build -q -t "$TAG" -f "$PROBE_DIR/Dockerfile" "$PROBE_DIR" >"$SCRATCH/build.log" 2>&1; then
+if ! dk build -q ${HARNESS_LABELS[@]+"${HARNESS_LABELS[@]}"} -t "$TAG" -f "$PROBE_DIR/Dockerfile" "$PROBE_DIR" >"$SCRATCH/build.log" 2>&1; then
   tail -n 20 "$SCRATCH/build.log"
   notrun "docker build probe/Dockerfile -> failed, probe not run"
 fi
@@ -99,7 +99,7 @@ run_tree() {
     notrun "docker compose config -> failed, probe not run: $config"
   printf '%s\n' "$config" | jq -e --arg tree "$tree" --arg results "$results" --arg tag "$TAG" "$CONFIG_OK" >/dev/null 2>&1 ||
     notrun "probe/compose.yaml -> breaks the probe contract, probe not run"
-  dc "$tree" "$results" run --rm --no-deps -T checks >"$SCRATCH/results/$name-$run.log" 2>&1
+  dc "$tree" "$results" run --rm --no-deps -T ${HARNESS_LABELS[@]+"${HARNESS_LABELS[@]}"} checks >"$SCRATCH/results/$name-$run.log" 2>&1
   code=$?
   [ -f "$SCRATCH/results/$name-$run/checks.jsonl" ] ||
     notrun "run $name $run -> exit=$code, checks.jsonl absent, probe not run"

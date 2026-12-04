@@ -13,7 +13,7 @@ calls, and a log of denials. The marketplace
 | Path | Role |
 | --- | --- |
 | `.claude-plugin/plugin.json` | The manifest: name `my-harness` and the version. |
-| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch files, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation and the deslop pass, with who runs it on which branch and the native or container path; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
+| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch work and cleanup, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation and the deslop pass, with who runs it on which branch and the native or container path; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
 | `skills/task-delegation/references/routing.md` | The routing tables of the subagent path: coding, for a session with no nested-session tool, and analysis, for an analysis-only session. |
 | `skills/python-property-model-tests/SKILL.md` | Writing Python tests that a unit keeps a property across many inputs or operation sequences: tool choice, property kinds, input strategies, state machines, failing examples and CI determinism. |
 | `skills/edit-russian-technical-text/SKILL.md` | Rules for editing Russian technical prose while keeping its meaning, terms and requirements, with before and after examples. |
@@ -160,11 +160,11 @@ the steps to the merge in place of the calls.
 | `setup-spec-template` | `repository-setup` | invoke | the tree of a repository with `docs/specs/` and a request for the rate limiter's spec |
 | `setup-architecture-test` | `repository-setup` | invoke | a dependency rule from `docs/architecture.md`, the tree of a Python repository and a request for a test enforcing it |
 
-Run it from the repository root, with an output directory outside the
-repository:
+Run it from the repository root, with the output directory in `.harness-scratch/`
+at the worktree's root, which `.gitignore` lists:
 
 ```bash
-claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3 --output-dir <scratch dir> </dev/null
+claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3 --output-dir .harness-scratch/eval </dev/null
 ```
 
 `--ablation none` keeps the `Skill` graders in the score; under the default

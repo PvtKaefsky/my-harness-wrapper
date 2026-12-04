@@ -706,7 +706,8 @@ applies, and `image` matching `name:tag` with an optional `@sha256:` digest.
 The pinned `image` is `rust:1.99.0-slim-trixie` with its digest. At every run
 it builds `config/deslop-please.Dockerfile` with `docker build -q -` from
 stdin, with no build context, tagged `deslop-please:<rev>`, and keeps the image,
-so a later build hits Docker's cache. The build arguments are `IMAGE`, `URL`,
+so a later build hits Docker's cache. The build carries no `harness.*` label,
+since the image is a [declared cache](#declared-caches). The build arguments are `IMAGE`, `URL`,
 `REV` and `INDEXERS`, the indexers joined by spaces.
 
 | Dockerfile step | What it installs |
@@ -752,7 +753,8 @@ detection out of both, so neither becomes a project root whose
 `node_modules/.bin` indexer the tool runs.
 
 `docker run` gets `--rm`, `--name deslop-run-<pid>-<random>`,
-`--pids-limit 4096`, `--cap-drop ALL` and `--security-opt no-new-privileges`. It
+`--pids-limit 4096`, `--cap-drop ALL`, `--security-opt no-new-privileges` and
+the `harness.task` and `harness.session` labels `scripts/docker-lib.sh` sets. It
 gets no `--privileged`, no Docker socket, no host network and no `-e` or
 `--env`, and keeps Docker's default bridge network. It sets no memory limit.
 `docker build` and `docker run` run through `dkenv`, so no host variable
@@ -829,13 +831,145 @@ and exits 2.
 
 ## scripts/docker-lib.sh
 
-Sourced by `scripts/ab-probe.sh` and `scripts/deslop-run.sh`.
+Sourced by `scripts/ab-probe.sh`, `scripts/deslop-run.sh` and `scripts/leftovers.sh`.
 
 | Function | What it does |
 | --- | --- |
 | `dk` | Runs `docker` with `MSYS_NO_PATHCONV=1`. |
 | `hostpath` | Prints a path as `cygpath -m` gives it where `cygpath` exists, and unchanged otherwise. |
 | `dkenv` | Runs a command under `env -i` with `MSYS_NO_PATHCONV=1` and, where set, `PATH`, `HOME`, `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY`, `SYSTEMROOT`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMFILES`, `ProgramData`, `TEMP` and `TMP`. |
+
+It also sets the array `HARNESS_LABELS`, which its callers pass to
+`docker build`, `docker run` and `docker compose run`.
+
+| Variable | Label it adds |
+| --- | --- |
+| `HARNESS_TASK` | `--label harness.task=<value>` |
+| `CLAUDE_CODE_SESSION_ID` | `--label harness.session=<value>` |
+
+A variable that is unset or empty adds no label of its kind.
+
+## scripts/leftovers.sh
+
+Lists or removes the Docker objects and git worktrees a task or a session
+left behind. Sessions run it from the deployed harness copy, from inside the
+repository whose worktrees it checks.
+
+```
+bash scripts/leftovers.sh [--check | --baseline | --mark <worktree>] [--task <label>] [--session <id>]
+```
+
+At least one of `--task` and `--session` is required. A value holding `|`, a
+newline or a carriage return is a usage error.
+
+| Argument | Effect |
+| --- | --- |
+| none of the modes | Removes what the given `--task` or `--session` owns. |
+| `--check` | Removes nothing and prints a `leftover ->` line for each item the same removal would remove. |
+| `--baseline` | Needs `--task`. Writes the IDs of every image present to the task's baseline file. |
+| `--mark <worktree>` | Writes the marker file into the git administrative directory of `<worktree>`, holding `task=<label>` and `session=<id>`. |
+| `--task <label>` | Selects objects carrying `harness.task=<label>`, worktrees marked with that task, and images the baseline file does not hold. |
+| `--session <id>` | Selects objects carrying `harness.session=<id>` and worktrees marked with that session. |
+
+### Files
+
+| File | Path | Written by |
+| --- | --- | --- |
+| Baseline file | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/baseline-<hex>.txt`, `<hex>` being the task label's bytes in hexadecimal | `--baseline`; a `--task` removal that leaves nothing deletes it |
+| Marker file | `harness-leftovers` in the directory `git rev-parse --absolute-git-dir` names for the worktree | `--mark` |
+
+The marker lives outside the worktree's working tree, so `git status` does
+not show it.
+
+### What a removal selects
+
+| Kind | `--task <label>` | `--session <id>` |
+| --- | --- | --- |
+| Container, volume, network | Carries `harness.task=<label>` | Carries `harness.session=<id>` |
+| Image | Carries `harness.task=<label>`; or, where the baseline file exists, its ID is not in the file and it carries no other task's label | Carries `harness.session=<id>` |
+| Worktree | Its marker names the task | Its marker names the session |
+
+Every removal keeps the most recently created image of each
+[declared cache](#declared-caches), whatever its labels. Without a baseline
+file, `--task` removes only images carrying its label.
+
+| Kind | Command |
+| --- | --- |
+| Container | `docker rm -f` |
+| Image carrying the task's or the session's own label | `docker image rm -f` |
+| Image selected only by the baseline | `docker image rm`, without force, so Docker refuses an image a container uses or a tag shares |
+| Volume, network | `docker volume rm`, `docker network rm` |
+| Worktree | `git worktree remove`, without `--force`, then `git worktree prune` |
+
+Git refuses to remove a worktree holding uncommitted or untracked files. The
+script removes no branch.
+
+### Output and exit status
+
+| Line | Meaning |
+| --- | --- |
+| `leftover -> <kind> task=<t> session=<s> name=<name>` | `--check`: an item the removal would remove. |
+| `removed -> <kind> task=<t> session=<s> name=<name>` | The item was removed. |
+| `left -> <kind> task=<t> session=<s> name=<name>` | Docker or git refused the removal. |
+| `marked -> <worktree>` | `--mark` wrote the marker. |
+| `baseline -> <file>` | `--baseline` wrote the file. |
+| `docker -> none on PATH, skipped containers, images, volumes and networks` | No `docker` on `PATH`. |
+| `docker info -> failed, skipped containers, images, volumes and networks` | No reachable daemon. |
+| `<kind>s -> skipped, the listing failed`, `images -> skipped, a listing or <file> failed` | A listing failed. |
+| `worktrees -> skipped, not in a git repository` | The working directory is outside git. |
+
+`<kind>` is `container`, `image`, `volume`, `network` or `worktree`. Labels
+are read from each object; `<t>` and `<s>` are empty where it has none.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | `--check` listed nothing, or a removal left nothing among the kinds it examined; `--mark` or `--baseline` succeeded, or `--baseline` found no Docker. |
+| 1 | `--check` listed an item, a removal printed a `left ->` line, or a listing failed during a removal. |
+| 2 | A usage error; `--mark` on a path that is not a git worktree; `--mark` or `--baseline` could not write its file; or the `--baseline` image listing failed. |
+
+A `docker ->`, `docker info ->` or `skipped` line names kinds the run did not
+examine. The exit status does not reflect them, except a failed listing during
+a removal.
+
+With no Docker, the script still checks or removes marked worktrees.
+
+## scripts/leftovers-hook.sh
+
+The `SessionEnd` hook. `config/settings.json` registers it with a `timeout`
+of 30 seconds, running `${HARNESS_DIR:-/opt/my-harness-wrapper}/scripts/leftovers-hook.sh`
+where that file exists.
+
+| Step | What it does |
+| --- | --- |
+| 1 | Reads the hook's JSON input on stdin and takes `session_id` and `cwd`. Without `session_id` it exits. |
+| 2 | Changes to `cwd` where it is a directory. |
+| 3 | Runs `scripts/leftovers.sh --check --session <session_id>` from its own directory. |
+| 4 | Appends one JSON line per `leftover ->` line to `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`, creating the folder. |
+
+| Field | Value |
+| --- | --- |
+| `time` | The UTC time of the check, `YYYY-MM-DDTHH:MM:SSZ`. |
+| `session` | The session id. |
+| `task` | The item's `harness.task` label or marker value, empty where it has none. |
+| `kind` | `container`, `image`, `volume`, `network` or `worktree`. |
+| `name` | The container, image, volume or network name, or the worktree's path. |
+
+The hook removes nothing. It writes nothing where nothing is left, and
+writes no Docker line where `docker` is not on `PATH`. It exits 0 in every
+case.
+
+## Declared caches
+
+`config/declared-caches.txt` lists one image repository name per line.
+`scripts/leftovers.sh` keeps the most recently created image of each, by
+`docker image ls` creation time, at every removal.
+
+| Cache | Kept by | Image |
+| --- | --- | --- |
+| `deslop-please` | `scripts/deslop-run.sh` | `deslop-please:<rev>`, built with no `harness.*` label |
+
+`scripts/test-leftovers.sh` checks that this table lists every name in the
+file, one `check` line per name.
 
 ## git-hooks/
 
@@ -1398,6 +1532,67 @@ silence and its failure are never the same line.
 `/home/user/bootstrap.log` records an install, never the current
 `claude plugin list`, so it cannot witness what these checks assert. In a
 restored session it is also an artifact of a different container.
+
+### The diagrams kit lines
+
+After the `plugin ids ->` line, `diagrams_report` reports what the kit of
+`diagrams@meklon-skills` would run with. It installs nothing, and it never
+loads, imports, runs or opens a file of the installed plugin. Its lines never
+hold `FAIL` and never change the exit status. They do not print where
+`FAIL live config dir path` ends the run.
+
+| Line | Value |
+| --- | --- |
+| `diagrams kit, <command> -> Python <version>, too old, the kit needs 3.10 or later` | Printed for each of `python3`, `python` and `py -3` that reports a version older than 3.10, up to the first one that qualifies. |
+| `diagrams kit, the first of python3, python and py -3 that reports 3.10 or later and imports Pillow -> ...` | `<command>, <version>`; `absent`; or `not looked for, timeout is not on PATH`. A missing command, output without a `python <version>` line, a version of 3.10 or later without a `pillow` line, and a probe stopped at its limit count as not found. |
+| `diagrams kit, Pillow -> ...` | The chosen Python's `PIL.__version__`; `absent` where no Python qualifies; or `not looked for` where `timeout` is not on `PATH`. |
+| `diagrams kit, the first renderer in the kit's order that is found (a renderer being found does not show that it draws) -> ...` | One of the renderer values below. |
+
+The renderer order is the comma-separated names in `KIT_RENDERER` where it is
+set and not empty, else `resvg,rsvg,inkscape,cairosvg,chrome`. Each name is
+trimmed of surrounding whitespace. `diagrams_report` holds its own copy of the
+order and of each renderer's lookup, from `RENDERERS` in `kit.py` at upstream
+commit `c2b58ff`.
+
+| Renderer | Found where |
+| --- | --- |
+| `resvg` | The program `resvg` is on `PATH`, or the chosen Python finds the module `resvg_py`. |
+| `rsvg` | The program `rsvg-convert` is on `PATH`. |
+| `inkscape` | The program `inkscape` is on `PATH`. |
+| `cairosvg` | The chosen Python finds the module `cairosvg`. |
+| `chrome` | One of the programs `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser` and `chrome` is on `PATH`, or the file `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` exists. |
+
+A program is looked for with `type -P`, with no Python. A module is looked for
+with `importlib.util.find_spec`, which does not import it. No renderer runs.
+The names are looked for in order, and the walk stops at the first value below.
+
+| Renderer value | Where |
+| --- | --- |
+| `<renderer>` | The first renderer in the order that is found. |
+| `absent` | Every renderer in the order was looked for and none was found. |
+| `lookups not run, error: unknown renderer <name>` | The walk reaches a name the table does not hold. |
+| `lookups not run, no Python 3.10 or later with Pillow was found for a module lookup` | The walk reaches a module lookup and no Python qualifies. |
+| `lookups not run, timeout is not on PATH, so no Python was looked for a module lookup` | The walk reaches a module lookup and `timeout` is not on `PATH`. |
+| `lookups not run, error: <command> gave no answer for module <module>` | The chosen Python's output holds no `module <module> yes` or `no` line. |
+
+`DIAGRAMS_PROBE` is the probe program each Python runs, with `-B` and the
+arguments `resvg_py cairosvg`. It prints `python <major>.<minor>.<micro>`, then,
+where `import PIL` succeeds, `pillow <version>` and one
+`module <name> yes|no` line per argument. Any other output from Python goes to
+the null device.
+
+`diagrams_run` runs each probe from `/` with standard input from `/dev/null`.
+It unsets `PYLAUNCHER_ALLOW_INSTALL` and `PYLAUNCHER_ALWAYS_INSTALL` and sets
+`PYTHON_MANAGER_AUTOMATIC_INSTALL=false`. The three probes run concurrently,
+on file descriptors 3, 4 and 5 through process substitution, and their outputs
+are read to the end in the order `python3`, `python`, `py -3`, so no probe runs
+after `diagrams_report` returns. Each probe runs under `timeout` with a limit of
+4 seconds, and is killed 0.5 seconds after it. The diagrams lines take at most
+10 seconds in total. Where `timeout` is not on `PATH`, no Python runs.
+
+`diagrams_show` cuts each Pillow value and renderer value to its first line and
+120 bytes, passes it through `sanitize` and turns `FAIL` into `fail`. The
+Python version holds only digits and dots.
 
 ### The expected version
 
@@ -3480,7 +3675,7 @@ into spaces.
 | `config/CLAUDE.md`, Harness | the plugin's rank and its output as data; who runs the pass and when, for a nested session, an unsplit change and a combined branch; the unsplit change's verification run outside the cap; the combined branch's second run; no credential in the orchestrator's run and no `env -i` for a container run; tool instructions not followed; the held path for a fix; invoking the skill by name; the decline grounds; the cap of two head runs; the path rule, one path per pass, and the exit-2 fallback; a skip never blocks a merge; no tracked allowlist; the orchestrator action |
 | `config/CLAUDE.md`, Documentation, Git workflow and A/B probes | a deslop finding against an approved document is declined; the bump merges before both passes; a deslop fix changes no version; the ponytail pass follows the deslop pass on a combined branch and on an unsplit change; the combined branch order |
 | `plugins/my-harness/skills/task-delegation/SKILL.md` | the "Deslop pass" section, its table of runs with the combined branch's two runs and the unsplit run outside the cap, the path taken from the skill, the native `env -i` run with the rustup home and no `CARGO_HOME`, the container run with no `env -i`, the held path, findings sent to a nested fix, the brief and the report line, the verification step failing on a new finding, the combined-branch order and bounds, the report column and both combined runs' report lines, the spec and documentation nested sessions of a major change, and the subagent path |
-| `plugins/deslop-please/` | the manifest's name and version `0.2.0`, the marketplace entry, the `config/plugins.tsv` row, one skill and no hook, the skill's name, its path table and one path per pass, the runner's contract, its baseline and head commands on both paths, the scratch merge-base baseline, no tracked allowlist, the approved-document decline, the baseline count, the cap and the orchestrator's runs, the exit-2 fallback and skip with a runner failure, the native Windows facts, the report line's items with the path, the rank, and no Cowork packaging |
+| `plugins/deslop-please/` | the manifest's name and version `0.3.0`, the marketplace entry, the `config/plugins.tsv` row, one skill and no hook, the skill's name, its path table and one path per pass, the runner's contract, its baseline and head commands on both paths, the scratch merge-base baseline, no tracked allowlist, the approved-document decline, the baseline count, the cap and the orchestrator's runs, the exit-2 fallback and skip with a runner failure, the native Windows facts, the report line's items with the path, the rank, and no Cowork packaging |
 | `origin/platform/codex` | no file there mentions `deslop`; the check prints `not checked` where that ref is absent locally |
 
 ## scripts/test-deslop-run.sh
@@ -3516,6 +3711,57 @@ exits 1 with `fail -> not run` where one of the four files is absent.
 | A copy-back destination in a missing directory, a missing `--allow` file, no `docker`, a failing `docker info`, a failed build, a tree that is not a directory, malformed pins | Exit 2 and each one's failure line. |
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.
+
+## scripts/test-diagrams-rules.sh
+
+Reads the Diagrams bullet in the `## Harness` section of the file its first
+optional argument names, or of its own tree's `config/CLAUDE.md`, and the rows
+of the file its second names, or of its own tree's `config/plugins.tsv`. It
+prints one line per check. It exits 1 with `fail -> not run` where the bullet is
+absent.
+
+| Source | What the checks cover |
+| --- | --- |
+| `config/plugins.tsv` | exactly one Diagrams row, of two fields and no ref |
+| `config/CLAUDE.md`, the Diagrams bullet, verbatim | the rank; invoking the skill by name, and the exclusions; who draws, and, where no nested-session tool exists, the session doing the part that owns the picture's files; no model question and no drawing subagent; the picture's language; the hand-over with no upload; the committed form; documentation text kept; the cap of six renders; the interpreter order, whose Python must also import Pillow; no Python with Pillow; no renderer; any other unmet rule |
+
+The checks read text, not what a session does. The last line is `fail -> N`,
+and the exit status is 0 only where N is 0.
+
+## scripts/test-verify-diagrams.sh
+
+Runs the diagrams lines of its own tree's `scripts/verify.sh`, or of the one its
+optional argument names, under a `mktemp -d` directory. It copies `sanitize`,
+`cap` and the lines from `DIAGRAMS_PROBE` to the end of `diagrams_report` into a
+script that sets `fail=0`, calls `diagrams_report` and prints `fail`. Each case
+runs that script with a `PATH` of the case's stubs and the basic tools only, so
+no host Python, renderer or `claude` is reached. The tools are wrappers for
+`bash`, `cut`, `env`, `sed`, `sleep`, `timeout`, `touch` and `tr`; under
+Git Bash, MSYS or Cygwin, `/usr/bin` itself where it holds none of the commands
+the lines look for. Every case also gets a stub plugin under `CLAUDE_CONFIG_DIR`,
+`PLUGIN_JSON`, `PLUGIN_IDS` and `CLI_PLUGINS` naming it, and a stub `claude`.
+The plugin's `kit.py` writes a marker file when run, and each stub Python
+writes it when its arguments name `kit.py` or `import kit`. It prints one line
+per check, and exits 1 with `fail -> not run` where the script under test is
+absent.
+
+| Cases | Expected |
+| --- | --- |
+| No Python; `python3` at 3.9.18 with Pillow | The exact lines, the second with a too-old line. |
+| A Store stub, then `python` at 3.12.1 without Pillow, then `py -3` with it | `py -3` is chosen. |
+| The launcher's install variables set | The probe gets `PYTHON_MANAGER_AUTOMATIC_INSTALL=false`, neither `PYLAUNCHER_` variable, `/` as its directory and no standard input. |
+| `rsvg-convert` and `inkscape` stubs, no module: the kit's order, `KIT_RENDERER` of ` inkscape ,rsvg`, an empty one, one with the unknown `cairo`, and `chrome,resvg,cairosvg` | `rsvg`, `inkscape`, `rsvg`, the unknown-renderer error, `absent`. |
+| `resvg` and `chromium` stubs, no Python: the kit's order; `cairosvg,chrome`; `chrome` without `timeout` | `resvg`; the module lookup not run; the `not looked for` lines and `chrome`. |
+| `module cairosvg yes` | `cairosvg`. |
+| A Python that prints `FAIL` on both streams and exits 3 | Pillow `fail` and the no-answer error. |
+| `python3` that hangs, then `py -3` with Pillow | `py -3` is chosen. |
+| Three Pythons that print a version and hang | No Python found, the lines take at most 10 seconds, and no stub still runs 7 seconds after the start. |
+
+Every case but the launcher case also checks that the output holds no `FAIL`,
+that `fail` is still 0 and that no marker exists. A static check finds no
+`kit.py`, `import kit` or `skills/illustration` in the script under test. The
+last check is that the test took at most 60 seconds. The last line is
+`fail -> N`, and the exit status is 0 only where N is 0.
 
 ## scripts/test-experiment-template.sh
 
@@ -3624,7 +3870,7 @@ settings steps above describe.
 | `pluginConfigs` | `ponytail@ponytail` options `webhookUrl` `""` and `sendNames` false | Ponytail sends no turn row and no task name to any webhook. The table under `config/plugins.tsv` lists ponytail's options. |
 | `skillListingBudgetFraction` | `0.05` | The share of the context window the skill listing may fill. The paragraph on issue #95 under `config/plugins.tsv` gives the value's source. |
 | `permissions` | `allow` holding `mcp__ccd_pr__set_monitor`, and `deny` holding ten `Read` and four `Edit` rules | A local session's Auto-fix call runs without an approval prompt. Claude Code refuses reads of secret files and edits of the delivered configuration. `docs/runbook.md`, under "Permission deny rules", lists each rule and what it matches. |
-| `hooks` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `SessionStart` entries | The per-prompt reminder, the attribution guard and the session-start check. |
+| `hooks` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SessionStart` and `SessionEnd` entries | The per-prompt reminder, the attribution guard, the session-start check and the leftovers check of `scripts/leftovers-hook.sh`. |
 
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is not set, because it also turns
 off auto-updates, feature flags and Remote Control, by the Claude Code docs,
@@ -3641,6 +3887,7 @@ off auto-updates, feature flags and Remote Control, by the Claude Code docs,
 | `blader/humanizer` | `humanizer@humanizer` | Humanizer, one skill and no hooks. |
 | `PvtKaefsky/my-harness-wrapper` | `my-harness@my-harness-wrapper` | This repository's own plugin, `plugins/my-harness/`, listed by `.claude-plugin/marketplace.json`. |
 | `GoogleChrome/modern-web-guidance` | `modern-web-guidance@googlechrome` | Modern Web Guidance, the skills `modern-web-guidance` and `chrome-extensions` and no hooks. Its skill runs `npx -y modern-web-guidance@latest search` and `retrieve`, which need Node 22 or later. The `my-harness` gate, `plugins/my-harness/hooks/web-guidance-gate.sh`, limits both. |
+| `meklon/meklon_skills` | `diagrams@meklon-skills` | Diagrams, the skill `diagrams:illustration` and no hooks. Its Python kit needs Python 3.10 or later and Pillow, and a renderer for a PNG. The installers install none of them. The row follows upstream's default branch. `docs/environment.md`, "Diagrams", records the plugin and the source forms tried for the row. |
 
 A row's `marketplace_source` pins at most a branch or a tag.
 `claude plugin marketplace add owner/repo@ref` runs `git clone --branch <ref>`,
@@ -3648,7 +3895,8 @@ and a commit as `<ref>` is not accepted. That was observed on 2026-11-29 on
 Windows 11 Pro 10.0.26200.
 
 `config/CLAUDE.md` ranks ponytail and humanizer below itself and the
-`my-harness` skills, and Modern Web Guidance below all of those and ECC. That
+`my-harness` skills, and Modern Web Guidance and Diagrams below all of those
+and ECC. That
 rank is an instruction to the session, and a hook still runs and its text
 still reaches context. `config/CLAUDE.md` also tells a session to invoke
 `modern-web-guidance:modern-web-guidance` by name for every task that creates
@@ -3798,8 +4046,8 @@ with Compose.
 | 1 | Checks that `git`, `jq` and `docker` are on `PATH`, that `docker info` reaches a daemon, and that `docker compose version` runs. |
 | 2 | Resolves each ref in `<repo>` to a commit, makes a standalone clone of `<repo>` per tree under a `mktemp -d` directory, and checks the commit out detached with `core.autocrlf=false`. |
 | 3 | Replaces the baseline's `probe/` with a copy of the candidate's. A candidate without `probe/Dockerfile`, `probe/compose.yaml` or `probe/checks.sh` as regular files, or whose `probe/` is a symlink or holds one, stops the run, since Compose reads `probe/.env` on the host. |
-| 4 | Builds the image once from the candidate's `probe/Dockerfile`, with `probe/` as the build context, tagged `ab-probe:<pid>-<random>`. |
-| 5 | For each run and each tree, baseline first: runs `docker compose config` on the tree's `probe/compose.yaml`, checks the result against the contract, runs `docker compose run --rm --no-deps -T checks`, and reads `checks.jsonl` from that run's results directory. |
+| 4 | Builds the image once from the candidate's `probe/Dockerfile`, with `probe/` as the build context, tagged `ab-probe:<pid>-<random>`, with the `harness.task` and `harness.session` labels `scripts/docker-lib.sh` sets. |
+| 5 | For each run and each tree, baseline first: runs `docker compose config` on the tree's `probe/compose.yaml`, checks the result against the contract, runs `docker compose run --rm --no-deps -T checks` with the same labels on the container, and reads `checks.jsonl` from that run's results directory. |
 | 6 | Reads each check's status per tree, prints one `check` line per check id in sorted order, and prints the verdict. |
 | 7 | On exit, removes every container labelled with the run's Compose project, the image and the scratch directory. |
 

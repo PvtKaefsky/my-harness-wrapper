@@ -66,6 +66,14 @@ git -C "$R" rm -q marker.txt && commit "$R" && touch "$R/marker.txt"
 checks "$R"
 expect "quickstart ignores an untracked file in the working tree" fail "$(status quickstart)"
 
+B=$WORK/big
+git init -q "$B"
+{ printf '# Fixture\n\n```sh quickstart-offline\ntrue\n```\n\n```sh quickstart\nfalse\n```\n\n'
+  printf 'Filler line %06d of a README over 64 KiB.\n' $(seq 1 4000); } > "$B/README.md"
+commit "$B"
+checks "$B"
+expect "quickstart runs the offline block where README.md over 64 KiB opens with one" pass "$(status quickstart)"
+
 sed -i 's/test_ratelimit_2_rejects_burst/test_rejects_burst/' "$R/tests/test_ratelimit.py"
 commit "$R"
 checks "$R"
