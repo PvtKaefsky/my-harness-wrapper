@@ -1594,6 +1594,59 @@ The user decided both rules on 2026-12-03, for issue #200, and decided that no h
 | Owner | The user. | The user. |
 | Removal condition | None recorded. | None recorded. |
 
+## Scratch work and cleanup
+
+Established on Windows 11 with git for Windows and the Claude desktop app:
+
+* The desktop app creates nested-session worktrees under its worktree location. It does not remove one when its session ends or its pull request merges; it removes one only when the session is archived, and not always then.
+* `git worktree remove` on a worktree whose session is still open unregisters the worktree, deletes its files and then fails with `Permission denied`, leaving an empty folder the session's process holds. Archiving the session first, then `git worktree remove` without `--force`, then `git worktree prune` removes it.
+* `CLAUDE_CODE_SESSION_ID` is set in a desktop session's shell.
+* The `SessionEnd` hook took 5.4 to 8.3 s with the real `docker` at `c068ca2`, against its 30 s timeout. Claude Code's default budget for `SessionEnd` hooks is 1.5 s.
+* When the desktop app fires `SessionEnd` (close, archive, app quit) is not documented and not probed.
+
+### The control record
+
+The control is the scratch-work and cleanup bullets of `config/CLAUDE.md`'s Harness section, the "Scratch work and cleanup" section of `my-harness:task-delegation`, and the `SessionEnd` hook that logs what a session left. The record follows `docs/environment-changes.md`, "The evidence record for a new control".
+
+| Field | Record |
+| --- | --- |
+| Incident | Issue #249. The desktop app leaves nested-session worktrees in place after their pull requests merge. |
+| Blocked input | A session that ends with a container labelled with its session id left. A headless `claude -p --session-id <id>` run with an empty `CLAUDE_CONFIG_DIR` exited 1 with `Not logged in`, fired `SessionEnd`, and the hook appended one line naming the container to the scratch `leftovers.jsonl`. |
+| Permitted neighbour | A declared cache image that stays. `leftovers.sh --check --task release/249-docker-worktree-cleanup` did not list `deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0`, first with no baseline file and then with a scratch baseline file that lacked that image's ID. |
+| Bypass | A container, image, volume or network created without the labels, such as one `docker compose` creates, or any object created while `HARNESS_TASK` or `CLAUDE_CODE_SESSION_ID` is unset; an unlabelled image is caught only by the orchestrator's baseline. A worktree added without `--mark`. A session that ends without `SessionEnd` firing, such as a killed process. A session that skips the rule: the hook only logs, and removal is the session's step. |
+| Host and revision | Windows 11, Git Bash, bash 5.3.15, git 2.56.1.windows.1, Docker 29.9.3, jq 1.8.2, Claude Code 2.1.317, on 2026-12-03, at the commit that adds this record; the hook and `scripts/leftovers.sh` are those of `0bdbc31`. |
+| Cost | False blocks: none; the control removes and logs, and blocks no input. Latency: the `SessionEnd` hook's 5.4 to 8.3 s at each session's end; the blocked-input run took 13 s in all. Recurring work: one `--baseline` and one `--task` run per task, one `--session` run per nested session, and one worktree removal per nested pull request. Upkeep: `config/declared-caches.txt` gains a line when a harness script adds a cache image. |
+| Owner | The repository owner, `PvtKaefsky`. |
+| Removal condition | Claude Code or the desktop app removes a session's worktrees and Docker objects itself when the session ends, or the user withdraws the rule. |
+
+The blocked input, run from the worktree with `HARNESS_DIR` naming it, `S` being its `.harness-scratch/` and `U` the id `343ef476-2b46-4cc2-aa68-3978be0f87da`; `settings.json` in `S/config` held only the `SessionEnd` registration of `config/settings.json`:
+
+```bash
+docker create --label harness.task=release/249-docker-worktree-cleanup --label "harness.session=$U" --name harness-evidence-343ef476 deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0 true
+env -i PATH="$PATH" SYSTEMROOT="$SYSTEMROOT" TEMP="$TEMP" TMP="$TMP" HOME="$S/home" USERPROFILE="$(cygpath -w "$S/home")" CLAUDE_CONFIG_DIR="$S/config" HARNESS_DIR="$W" timeout 90 claude -p --session-id "$U" "hi" </dev/null
+cat "$S/config/my-harness/leftovers.jsonl"
+docker rm harness-evidence-343ef476
+```
+
+```text
+Not logged in · Please run /login
+claude exit=1 seconds=13
+{"time":"2026-12-03T20:43:49Z","session":"343ef476-2b46-4cc2-aa68-3978be0f87da","task":"release/249-docker-worktree-cleanup","kind":"container","name":"harness-evidence-343ef476"}
+```
+
+The permitted neighbour, with `CLAUDE_CONFIG_DIR` naming a scratch folder under `.harness-scratch/` and the cache image's ID removed from the baseline file `--baseline` wrote, 84 lines before and 83 after:
+
+```bash
+bash scripts/leftovers.sh --baseline --task release/249-docker-worktree-cleanup
+bash scripts/leftovers.sh --check --task release/249-docker-worktree-cleanup
+```
+
+```text
+leftover -> image task=release/249-docker-worktree-cleanup session=a043bb86-6d72-4080-93f3-dcbc0c712df6 name=h249-verify:probe
+```
+
+The one image listed carries the task label and belongs to another session of the task.
+
 ## Diagnostic-output invariant
 
 Every diagnostic line prints the predicate tested and the value observed, never
