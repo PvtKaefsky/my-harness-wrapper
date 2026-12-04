@@ -109,7 +109,7 @@ MSYS=winsymlinks:nativestrict ln -s ../venv/pyvenv.cfg "$WORK/copytree/env/pyven
 [ -L "$WORK/copytree/pkg/node_modules" ] && [ -L "$WORK/copytree/pkg/.tool" ] || links=no
 repo "$WORK/copytree" && commit "$WORK/copytree" copy > /dev/null
 ctrl=no
-git -C "$WORK/copytree" ls-files -z | tr '\0' '\n' | grep -qF -- "$CTRL/" && ctrl=yes
+git -C "$WORK/copytree" ls-files -z | tr '\0' '\n' > "$WORK/files" && grep -qF -- "$CTRL/" "$WORK/files" && ctrl=yes
 repo "$WORK/linktree" && mkdir -p "$WORK/linktree/lk" && printf 'x\n' > "$WORK/linktree/lk/secret"
 commit "$WORK/linktree" link > /dev/null && rm -r "$WORK/linktree/lk"
 MSYS=winsymlinks:nativestrict ln -s "$WORK/host" "$WORK/linktree/lk" 2>/dev/null
@@ -190,7 +190,7 @@ else
 fi
 if [ "$links" = yes ]; then
   check 'the copy leaves out a symlinked node_modules, dot-name and pyvenv.cfg' no '^\./(pkg/node_modules|pkg/\.tool|env)(/|$)' "$BIN/copied"
-  check 'the stream sends the tracked link pkg/.tool as a link' eval 'tar -tvif "$BIN/stream.tar" | grep -qE "^l.* \./pkg/\.tool -> \.\./tools$"'
+  check 'the stream sends the tracked link pkg/.tool as a link' eval 'tar -tvif "$BIN/stream.tar" > "$WORK/listed" && grep -qE "^l.* \./pkg/\.tool -> \.\./tools$" "$WORK/listed"'
   run '' "$WORK/linktree"
   check 'the stream leaves out a tracked file below a symbolically linked directory' eval '[ "$code" -eq 0 ] && ! sent ./lk/secret'
 else

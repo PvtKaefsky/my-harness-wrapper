@@ -123,7 +123,7 @@ expect 'dirty: dirty' true "$(field dirty)"
 start HYP-9-fixture/experiments/secrets; finish
 expect 'secrets: exit code' 0 "$CODE"
 for value in fixture-api-token fixture-private-key fixture-hyphen-key fixture-camel-secret fixture-db-password fixture-list-token; do
-  expect "secrets: $value absent from config.yaml and metadata.json" no "$(cat "$RUN/config.yaml" "$RUN/metadata.json" | grep -q -F -- "$value" && echo yes || echo no)"
+  expect "secrets: $value absent from config.yaml and metadata.json" no "$(grep -q -F -- "$value" "$RUN/config.yaml" "$RUN/metadata.json" && echo yes || echo no)"
 done
 for line in "api_token: '***'" "private_key: '***'" "api-key: '***'" "clientSecret: '***'" 'max_tokens: 512' 'maxTokens: 256' "  password: '***'" "  access_token: '***'" 'data_dir: /fixture/data' '  host: db.local'; do
   expect "secrets: config.yaml holds [$line]" yes "$(has "$RUN/config.yaml" "$line")"
