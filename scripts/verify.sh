@@ -611,7 +611,7 @@ else
   GUARD_ERR=$(printf '%s' "$GUARD_INPUT" | hook_run "$GUARD_CMD" 2>&1 >/dev/null); GUARD_RC=$?
   if [ "$GUARD_RC" -ne 2 ]; then
     GUARD_SHOW="exit=$GUARD_RC"
-  elif printf '%s\n' "$GUARD_ERR" | grep -a -q -F -- "$GUARD_MARK"; then
+  elif grep -a -q -F -- "$GUARD_MARK" <<<"$GUARD_ERR"; then
     GUARD_SHOW="exit=2 carrying $GUARD_MARK"
     GUARD_OK=yes
   else
@@ -639,7 +639,7 @@ else
   POST_ERR=$(printf '%s' "$POST_INPUT" | hook_run "$POST_CMD" 2>&1 >/dev/null); POST_RC=$?
   if [ "$POST_RC" -ne 2 ]; then
     POST_SHOW="exit=$POST_RC"
-  elif printf '%s\n' "$POST_ERR" | grep -a -q -F -- "$POST_MARK"; then
+  elif grep -a -q -F -- "$POST_MARK" <<<"$POST_ERR"; then
     POST_SHOW="exit=2 carrying $POST_MARK"
     POST_OK=yes
   else
@@ -1074,11 +1074,11 @@ ht_case() {
   else
     printf '%s\n' "$msg" > "$HT_ROOT/message"
     err=$(ht_git commit -q --allow-empty -F "$HT_ROOT/message" 2>&1 >/dev/null); rc=$?
-    shown=$(printf '%s\n' "$err" | grep -a -m1 -F -- "$mark") \
-      || shown=$(printf '%s\n' "$err" | grep -a -m1 -F -- 'harness ') || shown=$err
+    shown=$(grep -a -m1 -F -- "$mark" <<<"$err") \
+      || shown=$(grep -a -m1 -F -- 'harness ' <<<"$err") || shown=$err
     show="exit=$rc [$(sanitize "$(cap "$shown")")]"
     if [ "$want" = refused ]; then
-      [ "$rc" -eq 0 ] || ! printf '%s\n' "$err" | grep -a -q -F -- "$mark" || ok=yes
+      [ "$rc" -eq 0 ] || ! grep -a -q -F -- "$mark" <<<"$err" || ok=yes
     else
       [ "$rc" -ne 0 ] || ok=yes
     fi
