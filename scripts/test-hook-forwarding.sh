@@ -108,7 +108,7 @@ msg_case() {
   err=$(cgit commit -q -m 'what changed, in one sentence.' -m "$line" 2>&1 >/dev/null); commit_rc=$?
   if [ "$commit_rc" -ne 0 ]; then
     got="exit=$commit_rc without the marker"
-    if printf '%s\n' "$err" | grep -a -q -F -- "harness commit-msg: matched line -> $line"; then got=refused; fi
+    if grep -a -q -F -- "harness commit-msg: matched line -> $line" <<<"$err"; then got=refused; fi
   fi
   if [ "$got" != "$want" ]; then verdict=FAIL; fails=$((fails + 1)); fi
   echo "$id commit message ending in '$line' -> expected $want, actual $got, $verdict"

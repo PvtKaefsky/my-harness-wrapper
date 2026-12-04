@@ -94,7 +94,7 @@ run_case() {
   if [ "$got" -ne "$want" ]; then
     verdict=FAIL
   elif [ "$want" -eq 2 ]; then
-    if printf '%s\n' "$err" | grep -a -q -F -- "$mark"; then
+    if grep -a -q -F -- "$mark" <<<"$err"; then
       show="exit=2 carrying the marker"
     else
       show="exit=2 without the marker"
@@ -421,7 +421,7 @@ run_case "$COMMENT -F body=@soh-after.md, U+0001 after Co-Authored-By: Claude" 2
 err=$(bash_in "$COMMENT -F body=@U+0000.md" | run_guard 2>&1 >/dev/null); got=$?
 stray=$(printf '%s\n' "$err" | grep -a -c -v -- '^attribution-guard: ')
 verdict=pass
-if [ "$got" -ne 2 ] || [ "$stray" -ne 0 ] || [ "$(printf '%s\n' "$err" | wc -l)" -ne 2 ] || ! printf '%s\n' "$err" | grep -a -q -F -- "$HIDDEN U+0000 on line 3"; then verdict=FAIL; fails=$((fails + 1)); fi
+if [ "$got" -ne 2 ] || [ "$stray" -ne 0 ] || [ "$(printf '%s\n' "$err" | wc -l)" -ne 2 ] || ! grep -a -q -F -- "$HIDDEN U+0000 on line 3" <<<"$err"; then verdict=FAIL; fails=$((fails + 1)); fi
 echo "$COMMENT -F body=@U+0000.md, stderr holds the two attribution-guard lines only -> expected exit=2 and 0 other lines, actual exit=$got and $stray other lines, $verdict"
 
 echo "fail -> $fails"

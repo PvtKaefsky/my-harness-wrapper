@@ -112,7 +112,11 @@ every session.
 | `scripts/plugin-dependencies.sh` | Installs a delivered plugin's npm dependencies where any is unresolved, and runs nothing otherwise. Run by both delivery scripts after each plugin's install. Needs `npm` only where it installs. |
 | `scripts/deslop-install.sh` | Builds the `deslop-please` tool with `cargo` and installs its indexers with `npm` at the versions `config/deslop-please.pins` fixes, skipping each without its toolchain and both on native Windows, and skipping an indexer already at its pinned version or without the tool on `PATH`. Run by both delivery scripts after the plugin rows. |
 | `scripts/deslop-run.sh` | Runs the pinned `deslop-please` in a Linux container on the tracked files of a git work tree, which it streams in with the `.env` files it builds from `--env-from <commit>`: the deslop pass's container path. Run by sessions from the deployed copy, and by hand. |
-| `scripts/docker-lib.sh` | The Docker helpers `scripts/ab-probe.sh` and `scripts/deslop-run.sh` source. |
+| `scripts/docker-lib.sh` | The Docker helpers `scripts/ab-probe.sh`, `scripts/deslop-run.sh` and `scripts/leftovers.sh` source, and the `harness.task` and `harness.session` labels the first two put on the containers they run and the probe image. |
+| `scripts/leftovers.sh` | Lists or removes the containers, images, volumes, networks and marked git worktrees a task or a session left, keeping the newest image of each declared cache. Sessions run scratch work in Docker or a temporary worktree and run it before they report. Run by sessions from the deployed copy, and by hand. |
+| `scripts/leftovers-hook.sh` | The `SessionEnd` hook: logs the ending session's leftovers to `leftovers.jsonl` and removes nothing. |
+| `config/declared-caches.txt` | The image names every removal keeps the newest of. |
+| `scripts/test-leftovers.sh`, `scripts/test-leftovers-hook.sh`, `scripts/test-cleanup-rules.sh` | Run the cleanup script and hook of their own tree with a stub `docker`, and check the cleanup rules, one line per case. Run by hand only. |
 | `scripts/test-deslop-run.sh` | Runs the `scripts/deslop-run.sh` of its own tree with a stub `docker`, one line per case. Run by hand only. |
 | `scripts/test-deslop-install.sh` | Runs the `scripts/deslop-install.sh` of its own tree with stub tools, one line per case. Run by hand only. |
 | `scripts/test-deslop-rules.sh` | Checks a `config/CLAUDE.md`, its own tree's unless an argument names another, the `task-delegation` skill and the `deslop-please` plugin for the deslop pass rules issues #159 and #168 add, one line per check. Run by hand only. |
@@ -201,6 +205,14 @@ bash scripts/ab-probe.sh . origin/main HEAD
 
 It needs Docker with Compose. A `regression` line and exit 1 mean a check
 passing on the first commit fails or is missing on the second.
+
+### Remove a task's leftovers
+
+```
+bash <harness>/scripts/leftovers.sh --task <combined branch>
+```
+
+Add `--check` to list without removing. `docs/runbook.md` states what stays.
 
 ### Sync a repository's labels
 

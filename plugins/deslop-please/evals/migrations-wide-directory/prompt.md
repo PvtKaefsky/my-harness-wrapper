@@ -26,7 +26,7 @@ The branch's diff against `main` adds `Meta.indexes` to `Order` in
 `orders/models.py` and the file `orders/migrations/0015_order_created_index.py`,
 which `python manage.py makemigrations orders` generated.
 
-Baseline, run in a scratch checkout of the merge base,
+Baseline, run in a temporary git worktree of the merge base,
 `deslop-please --update-allow <scratch>/allow` exited 0 at 14:20 and printed:
 
 ```text

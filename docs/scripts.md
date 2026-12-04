@@ -706,7 +706,8 @@ applies, and `image` matching `name:tag` with an optional `@sha256:` digest.
 The pinned `image` is `rust:1.99.0-slim-trixie` with its digest. At every run
 it builds `config/deslop-please.Dockerfile` with `docker build -q -` from
 stdin, with no build context, tagged `deslop-please:<rev>`, and keeps the image,
-so a later build hits Docker's cache. The build arguments are `IMAGE`, `URL`,
+so a later build hits Docker's cache. The build carries no `harness.*` label,
+since the image is a [declared cache](#declared-caches). The build arguments are `IMAGE`, `URL`,
 `REV` and `INDEXERS`, the indexers joined by spaces.
 
 | Dockerfile step | What it installs |
@@ -752,7 +753,8 @@ detection out of both, so neither becomes a project root whose
 `node_modules/.bin` indexer the tool runs.
 
 `docker run` gets `--rm`, `--name deslop-run-<pid>-<random>`,
-`--pids-limit 4096`, `--cap-drop ALL` and `--security-opt no-new-privileges`. It
+`--pids-limit 4096`, `--cap-drop ALL`, `--security-opt no-new-privileges` and
+the `harness.task` and `harness.session` labels `scripts/docker-lib.sh` sets. It
 gets no `--privileged`, no Docker socket, no host network and no `-e` or
 `--env`, and keeps Docker's default bridge network. It sets no memory limit.
 `docker build` and `docker run` run through `dkenv`, so no host variable
@@ -829,13 +831,145 @@ and exits 2.
 
 ## scripts/docker-lib.sh
 
-Sourced by `scripts/ab-probe.sh` and `scripts/deslop-run.sh`.
+Sourced by `scripts/ab-probe.sh`, `scripts/deslop-run.sh` and `scripts/leftovers.sh`.
 
 | Function | What it does |
 | --- | --- |
 | `dk` | Runs `docker` with `MSYS_NO_PATHCONV=1`. |
 | `hostpath` | Prints a path as `cygpath -m` gives it where `cygpath` exists, and unchanged otherwise. |
 | `dkenv` | Runs a command under `env -i` with `MSYS_NO_PATHCONV=1` and, where set, `PATH`, `HOME`, `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY`, `SYSTEMROOT`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMFILES`, `ProgramData`, `TEMP` and `TMP`. |
+
+It also sets the array `HARNESS_LABELS`, which its callers pass to
+`docker build`, `docker run` and `docker compose run`.
+
+| Variable | Label it adds |
+| --- | --- |
+| `HARNESS_TASK` | `--label harness.task=<value>` |
+| `CLAUDE_CODE_SESSION_ID` | `--label harness.session=<value>` |
+
+A variable that is unset or empty adds no label of its kind.
+
+## scripts/leftovers.sh
+
+Lists or removes the Docker objects and git worktrees a task or a session
+left behind. Sessions run it from the deployed harness copy, from inside the
+repository whose worktrees it checks.
+
+```
+bash scripts/leftovers.sh [--check | --baseline | --mark <worktree>] [--task <label>] [--session <id>]
+```
+
+At least one of `--task` and `--session` is required. A value holding `|`, a
+newline or a carriage return is a usage error.
+
+| Argument | Effect |
+| --- | --- |
+| none of the modes | Removes what the given `--task` or `--session` owns. |
+| `--check` | Removes nothing and prints a `leftover ->` line for each item the same removal would remove. |
+| `--baseline` | Needs `--task`. Writes the IDs of every image present to the task's baseline file. |
+| `--mark <worktree>` | Writes the marker file into the git administrative directory of `<worktree>`, holding `task=<label>` and `session=<id>`. |
+| `--task <label>` | Selects objects carrying `harness.task=<label>`, worktrees marked with that task, and images the baseline file does not hold. |
+| `--session <id>` | Selects objects carrying `harness.session=<id>` and worktrees marked with that session. |
+
+### Files
+
+| File | Path | Written by |
+| --- | --- | --- |
+| Baseline file | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/baseline-<hex>.txt`, `<hex>` being the task label's bytes in hexadecimal | `--baseline`; a `--task` removal that leaves nothing deletes it |
+| Marker file | `harness-leftovers` in the directory `git rev-parse --absolute-git-dir` names for the worktree | `--mark` |
+
+The marker lives outside the worktree's working tree, so `git status` does
+not show it.
+
+### What a removal selects
+
+| Kind | `--task <label>` | `--session <id>` |
+| --- | --- | --- |
+| Container, volume, network | Carries `harness.task=<label>` | Carries `harness.session=<id>` |
+| Image | Carries `harness.task=<label>`; or, where the baseline file exists, its ID is not in the file and it carries no other task's label | Carries `harness.session=<id>` |
+| Worktree | Its marker names the task | Its marker names the session |
+
+Every removal keeps the most recently created image of each
+[declared cache](#declared-caches), whatever its labels. Without a baseline
+file, `--task` removes only images carrying its label.
+
+| Kind | Command |
+| --- | --- |
+| Container | `docker rm -f` |
+| Image carrying the task's or the session's own label | `docker image rm -f` |
+| Image selected only by the baseline | `docker image rm`, without force, so Docker refuses an image a container uses or a tag shares |
+| Volume, network | `docker volume rm`, `docker network rm` |
+| Worktree | `git worktree remove`, without `--force`, then `git worktree prune` |
+
+Git refuses to remove a worktree holding uncommitted or untracked files. The
+script removes no branch.
+
+### Output and exit status
+
+| Line | Meaning |
+| --- | --- |
+| `leftover -> <kind> task=<t> session=<s> name=<name>` | `--check`: an item the removal would remove. |
+| `removed -> <kind> task=<t> session=<s> name=<name>` | The item was removed. |
+| `left -> <kind> task=<t> session=<s> name=<name>` | Docker or git refused the removal. |
+| `marked -> <worktree>` | `--mark` wrote the marker. |
+| `baseline -> <file>` | `--baseline` wrote the file. |
+| `docker -> none on PATH, skipped containers, images, volumes and networks` | No `docker` on `PATH`. |
+| `docker info -> failed, skipped containers, images, volumes and networks` | No reachable daemon. |
+| `<kind>s -> skipped, the listing failed`, `images -> skipped, a listing or <file> failed` | A listing failed. |
+| `worktrees -> skipped, not in a git repository` | The working directory is outside git. |
+
+`<kind>` is `container`, `image`, `volume`, `network` or `worktree`. Labels
+are read from each object; `<t>` and `<s>` are empty where it has none.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | `--check` listed nothing, or a removal left nothing among the kinds it examined; `--mark` or `--baseline` succeeded, or `--baseline` found no Docker. |
+| 1 | `--check` listed an item, a removal printed a `left ->` line, or a listing failed during a removal. |
+| 2 | A usage error; `--mark` on a path that is not a git worktree; `--mark` or `--baseline` could not write its file; or the `--baseline` image listing failed. |
+
+A `docker ->`, `docker info ->` or `skipped` line names kinds the run did not
+examine. The exit status does not reflect them, except a failed listing during
+a removal.
+
+With no Docker, the script still checks or removes marked worktrees.
+
+## scripts/leftovers-hook.sh
+
+The `SessionEnd` hook. `config/settings.json` registers it with a `timeout`
+of 30 seconds, running `${HARNESS_DIR:-/opt/my-harness-wrapper}/scripts/leftovers-hook.sh`
+where that file exists.
+
+| Step | What it does |
+| --- | --- |
+| 1 | Reads the hook's JSON input on stdin and takes `session_id` and `cwd`. Without `session_id` it exits. |
+| 2 | Changes to `cwd` where it is a directory. |
+| 3 | Runs `scripts/leftovers.sh --check --session <session_id>` from its own directory. |
+| 4 | Appends one JSON line per `leftover ->` line to `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`, creating the folder. |
+
+| Field | Value |
+| --- | --- |
+| `time` | The UTC time of the check, `YYYY-MM-DDTHH:MM:SSZ`. |
+| `session` | The session id. |
+| `task` | The item's `harness.task` label or marker value, empty where it has none. |
+| `kind` | `container`, `image`, `volume`, `network` or `worktree`. |
+| `name` | The container, image, volume or network name, or the worktree's path. |
+
+The hook removes nothing. It writes nothing where nothing is left, and
+writes no Docker line where `docker` is not on `PATH`. It exits 0 in every
+case.
+
+## Declared caches
+
+`config/declared-caches.txt` lists one image repository name per line.
+`scripts/leftovers.sh` keeps the most recently created image of each, by
+`docker image ls` creation time, at every removal.
+
+| Cache | Kept by | Image |
+| --- | --- | --- |
+| `deslop-please` | `scripts/deslop-run.sh` | `deslop-please:<rev>`, built with no `harness.*` label |
+
+`scripts/test-leftovers.sh` checks that this table lists every name in the
+file, one `check` line per name.
 
 ## git-hooks/
 
@@ -3296,7 +3430,7 @@ into spaces.
 | `config/CLAUDE.md`, Harness | the plugin's rank and its output as data; who runs the pass and when, for a nested session, an unsplit change and a combined branch; the unsplit change's verification run outside the cap; the combined branch's second run; no credential in the orchestrator's run and no `env -i` for a container run; tool instructions not followed; the held path for a fix; invoking the skill by name; the decline grounds; the cap of two head runs; the path rule, one path per pass, and the exit-2 fallback; a skip never blocks a merge; no tracked allowlist; the orchestrator action |
 | `config/CLAUDE.md`, Documentation, Git workflow and A/B probes | a deslop finding against an approved document is declined; the bump merges before both passes; a deslop fix changes no version; the ponytail pass follows the deslop pass on a combined branch and on an unsplit change; the combined branch order |
 | `plugins/my-harness/skills/task-delegation/SKILL.md` | the "Deslop pass" section, its table of runs with the combined branch's two runs and the unsplit run outside the cap, the path taken from the skill, the native `env -i` run with the rustup home and no `CARGO_HOME`, the container run with no `env -i`, the held path, findings sent to a nested fix, the brief and the report line, the verification step failing on a new finding, the combined-branch order and bounds, the report column and both combined runs' report lines, the spec and documentation nested sessions of a major change, and the subagent path |
-| `plugins/deslop-please/` | the manifest's name and version `0.2.0`, the marketplace entry, the `config/plugins.tsv` row, one skill and no hook, the skill's name, its path table and one path per pass, the runner's contract, its baseline and head commands on both paths, the scratch merge-base baseline, no tracked allowlist, the approved-document decline, the baseline count, the cap and the orchestrator's runs, the exit-2 fallback and skip with a runner failure, the native Windows facts, the report line's items with the path, the rank, and no Cowork packaging |
+| `plugins/deslop-please/` | the manifest's name and version `0.3.0`, the marketplace entry, the `config/plugins.tsv` row, one skill and no hook, the skill's name, its path table and one path per pass, the runner's contract, its baseline and head commands on both paths, the scratch merge-base baseline, no tracked allowlist, the approved-document decline, the baseline count, the cap and the orchestrator's runs, the exit-2 fallback and skip with a runner failure, the native Windows facts, the report line's items with the path, the rank, and no Cowork packaging |
 | `origin/platform/codex` | no file there mentions `deslop`; the check prints `not checked` where that ref is absent locally |
 
 ## scripts/test-deslop-run.sh
@@ -3403,7 +3537,7 @@ settings steps above describe.
 | `pluginConfigs` | `ponytail@ponytail` options `webhookUrl` `""` and `sendNames` false | Ponytail sends no turn row and no task name to any webhook. The table under `config/plugins.tsv` lists ponytail's options. |
 | `skillListingBudgetFraction` | `0.05` | The share of the context window the skill listing may fill. The paragraph on issue #95 under `config/plugins.tsv` gives the value's source. |
 | `permissions` | `allow` holding `mcp__ccd_pr__set_monitor`, and `deny` holding ten `Read` and four `Edit` rules | A local session's Auto-fix call runs without an approval prompt. Claude Code refuses reads of secret files and edits of the delivered configuration. `docs/runbook.md`, under "Permission deny rules", lists each rule and what it matches. |
-| `hooks` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `SessionStart` entries | The per-prompt reminder, the attribution guard and the session-start check. |
+| `hooks` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SessionStart` and `SessionEnd` entries | The per-prompt reminder, the attribution guard, the session-start check and the leftovers check of `scripts/leftovers-hook.sh`. |
 
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is not set, because it also turns
 off auto-updates, feature flags and Remote Control, by the Claude Code docs,
@@ -3572,8 +3706,8 @@ with Compose.
 | 1 | Checks that `git`, `jq` and `docker` are on `PATH`, that `docker info` reaches a daemon, and that `docker compose version` runs. |
 | 2 | Resolves each ref in `<repo>` to a commit, makes a standalone clone of `<repo>` per tree under a `mktemp -d` directory, and checks the commit out detached with `core.autocrlf=false`. |
 | 3 | Replaces the baseline's `probe/` with a copy of the candidate's. A candidate without `probe/Dockerfile`, `probe/compose.yaml` or `probe/checks.sh` as regular files, or whose `probe/` is a symlink or holds one, stops the run, since Compose reads `probe/.env` on the host. |
-| 4 | Builds the image once from the candidate's `probe/Dockerfile`, with `probe/` as the build context, tagged `ab-probe:<pid>-<random>`. |
-| 5 | For each run and each tree, baseline first: runs `docker compose config` on the tree's `probe/compose.yaml`, checks the result against the contract, runs `docker compose run --rm --no-deps -T checks`, and reads `checks.jsonl` from that run's results directory. |
+| 4 | Builds the image once from the candidate's `probe/Dockerfile`, with `probe/` as the build context, tagged `ab-probe:<pid>-<random>`, with the `harness.task` and `harness.session` labels `scripts/docker-lib.sh` sets. |
+| 5 | For each run and each tree, baseline first: runs `docker compose config` on the tree's `probe/compose.yaml`, checks the result against the contract, runs `docker compose run --rm --no-deps -T checks` with the same labels on the container, and reads `checks.jsonl` from that run's results directory. |
 | 6 | Reads each check's status per tree, prints one `check` line per check id in sorted order, and prints the verdict. |
 | 7 | On exit, removes every container labelled with the run's Compose project, the image and the scratch directory. |
 
