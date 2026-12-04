@@ -27,7 +27,7 @@ check 'without nested sessions, the session owning the files draws' in_bullet 'W
 check 'no model question and no drawing subagent' in_bullet 'The skill'"'"'s model question and its drawing subagent do not apply.'
 check 'the language of a picture' in_bullet 'A picture committed to a repository follows Language'"'"'s rule for repository files, and a picture handed to the user follows the user'"'"'s language.'
 check 'the hand-over, with no upload' in_bullet 'A picture reaches a pull request or an issue only as a file committed in the repository and linked from it, or is named by its path in the reply; it is never uploaded to another host.'
-check 'the committed form' in_bullet 'A picture committed to a repository goes in as its PNG and its SVG; its `gen.py`, which holds the absolute path of the plugin cache, stays outside the repository, and the reply names its path.'
+check 'the committed form' in_bullet 'A picture committed to a repository goes in as its PNG and its SVG; its `gen.py`, which holds the absolute path of the plugin cache, is not committed: it goes in `.harness-scratch/` at the worktree'"'"'s root, and the reply says that it is removed with the worktree.'
 check 'a picture replaces no documentation text' in_bullet 'A picture in documentation illustrates text that states the same facts, and replaces none of that text.'
 check 'the cap of six renders' in_bullet 'A picture gets at most six renders; after the sixth, it is handed over with each remaining ERROR and WARN named.'
 check 'the interpreter order' in_bullet 'The kit runs with the first of `python3`, `python` and `py -3` that reports 3.10 or later and imports Pillow.'
