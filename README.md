@@ -1,7 +1,7 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its seventeen
+an application. It has no build, no package manifest and no CI. Its twenty
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-team-practice-rules.sh`,
@@ -10,7 +10,9 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-labels.sh`, `scripts/test-experiment-template.sh`,
 `scripts/test-repository-templates.sh`, `scripts/test-deslop-install.sh`,
 `scripts/test-deslop-rules.sh`, `scripts/test-deslop-run.sh`,
-`scripts/test-diagrams-rules.sh` and `scripts/test-verify-diagrams.sh`, are run
+`scripts/test-diagrams-rules.sh`, `scripts/test-verify-diagrams.sh`,
+`scripts/test-cleanup-rules.sh`, `scripts/test-leftovers.sh` and
+`scripts/test-leftovers-hook.sh`, are run
 by hand and by the A/B probe.
 
 The repository holds one payload, `config/`, and the scripts that deliver it
