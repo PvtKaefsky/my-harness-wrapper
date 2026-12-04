@@ -20,7 +20,7 @@ status=fail
 scratch=$(mktemp -d)
 if git clone -q "$WORK" "$scratch/tree"; then
   block=quickstart-offline
-  tr -d '\r' < "$scratch/tree/README.md" 2> /dev/null | grep -q -x '```sh quickstart-offline' || block=quickstart
+  grep -q -x '```sh quickstart-offline' <<<"$(tr -d '\r' < "$scratch/tree/README.md" 2> /dev/null)" || block=quickstart
   command=$(awk -v open="\`\`\`sh $block" '{ sub(/\r$/, "") } $0 == open { on = 1; next } on && /^```/ { exit } on' "$scratch/tree/README.md" 2> /dev/null)
   echo "quickstart -> README.md block [sh $block]: ${command:-none}"
   if [ -n "$command" ]; then

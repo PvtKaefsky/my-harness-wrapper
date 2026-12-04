@@ -52,15 +52,21 @@ network.
 ## Baseline
 
 The baseline is the merge base of the branch and its base branch, checked out
-in a scratch directory outside every working tree. The allowlist is a scratch
-file beside it.
+in a temporary git worktree that is removed before the pass ends. The
+allowlist is a scratch file in the `.harness-scratch/` folder at the root of
+the session's worktree, which `.gitignore` or the repository's `info/exclude`
+lists.
 
 ```bash
-scratch=<a new scratch directory outside every working tree>
+scratch="$(git rev-parse --show-toplevel)/.harness-scratch/deslop"
 base=$(git merge-base HEAD origin/<base branch>)
-git clone -q "$(git rev-parse --show-toplevel)" "$scratch/base"
-git -C "$scratch/base" checkout -q --detach "$base"
+mkdir -p "$scratch"
+git worktree add -q --detach "$scratch/base" "$base"
+"$harness/scripts/leftovers.sh" --mark "$scratch/base" --task "${HARNESS_TASK:-}" --session "$CLAUDE_CODE_SESSION_ID"
 ```
+
+`$harness` is the deployed harness copy; the mark lets the session's cleanup
+remove the baseline worktree where the pass stops before removing it.
 
 Then the baseline run, on the native path:
 
@@ -77,7 +83,18 @@ or on the container path, `$harness` being the deployed harness copy:
 Each run uses only its pass's path. On the container path the `.env.example`
 files are read from the merge base once, through `--env-from "$base"`, and the
 baseline and the head run of the pass get the same built `.env` files. The baseline
-stays a git clone, since the runner refuses a tree that is not a git work tree.
+is a git worktree, since the runner refuses a tree that is not a git work tree.
+
+After the baseline run, before the head run, the baseline worktree is removed,
+so no head run reads it:
+
+```bash
+git worktree remove --force "$scratch/base" && git worktree prune
+```
+
+It holds only the merge base and the tool's output. A baseline run again,
+under "Exit 2", adds it again the same way. At the pass's end, `rm -rf
+"$scratch"` removes the allowlist.
 
 `--update-allow` writes every finding of the baseline into the allowlist, and
 cannot be combined with `--json`. No JSON field counts baseline findings. The

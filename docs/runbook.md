@@ -1053,6 +1053,62 @@ run`. The combined pull request then stays a draft whose description states
 "A/B not run", and the user runs the committed probe by hand with the
 command above on a machine that has Docker.
 
+## Leftovers after a task
+
+A session runs its scratch work in a Docker container, or in a temporary git
+worktree where the check must run on the host. Its scratch files go in
+`.harness-scratch/` at the worktree's root, which `.gitignore` lists.
+Containers, images, volumes and networks carry the labels
+`harness.task=<combined branch>` and `harness.session=<session id>`.
+`scripts/leftovers.sh` removes them at the task's end; `docs/scripts.md`
+describes what it selects.
+
+### What stays on the PC
+
+| Item | Why it stays |
+| --- | --- |
+| The most recently created image of each declared cache | Every removal keeps it, so the next run hits Docker's build cache. |
+| Local branches | `scripts/leftovers.sh` removes no branch. |
+| An item printed as `left ->` | Docker refused it, as for an image a container uses, or git refused a worktree holding uncommitted or untracked files. |
+| Objects of another running task or session | They carry another label or marker. |
+| Unlabelled containers, volumes, networks and worktrees | Removal needs the object's own label or marker. |
+| Unlabelled images present when the task's baseline was taken, or every unlabelled image where no baseline was taken | The baseline file holds their IDs, or there is no baseline to compare with. |
+
+### Reading leftovers.jsonl
+
+The `SessionEnd` hook appends one line per leftover of the ending session to
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`. The hook
+only appends to the file.
+
+```
+{"time":"2026-12-04T10:00:00Z","session":"<id>","task":"release/249-docker-worktree-cleanup","kind":"container","name":"<name>"}
+```
+
+`task` names the task label the item carries, and is empty for an unlabelled
+item. A line records a check, not a removal: the item may have been removed
+since.
+
+### Removing a task's leftovers by hand
+
+From a checkout of the repository the task ran in, list what the removal
+would remove:
+
+```
+bash "$HARNESS_DIR/scripts/leftovers.sh" --check --task <combined branch>
+```
+
+Then remove it:
+
+```
+bash "$HARNESS_DIR/scripts/leftovers.sh" --task <combined branch>
+```
+
+Exit 0 means nothing is left among the kinds it examined. A `docker ->` or
+`docker info ->` line means Docker objects were not examined. For each `left ->` line, act on what Docker or
+git refused: stop the container using the image, or commit or delete the
+worktree's files, then run the removal again. `--session <id>` in place of
+`--task` acts on one session's items.
+
 ## Where a change belongs
 
 | Change | Repository | File |
