@@ -86,6 +86,7 @@ check 'a nested session may not clean others' in_section TD 'remove a Docker obj
 check 'the brief report carries the cleanup output' in_section TD '- the output of `leftovers.sh --session <its session id>`;'
 check 'the orchestrator report carries the cleanup output' in_section TD 'It also quotes the output of `leftovers.sh --task <task label>` at the task'"'"'s end'
 check 'the acceptance check runs in a container or worktree' in_section TD 'request'"'"'s head with no credential in reach: in a container, which gets no host variable or credential, or, for a check that must run on the host, in a temporary git worktree of the head'
+check 'the acceptance host form adds SystemDrive on Windows' in_section TD 'under `env -i PATH="$PATH" HOME=<scratch directory>`, the scratch directory in that worktree'"'"'s `.harness-scratch/`; where `uname -s` starts with `MINGW`, `MSYS` or `CYGWIN`, the form adds `SystemDrive="$SystemDrive"`, and it passes no other variable;'
 check 'the subagent snapshot is in .harness-scratch' in_section TD 'save a copy of each listed file in `.harness-scratch/` at the worktree'"'"'s root, as the snapshot'
 check 'the subagent report carries the cleanup output' in_section TD 'In a coding session, it quotes the output of `leftovers.sh --session <its session id>`, run before the reply.'
 check 'an analysis-only subagent session runs no cleanup' in_section TD 'An analysis-only session runs no `leftovers.sh`.'
