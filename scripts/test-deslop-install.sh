@@ -63,7 +63,7 @@ check() {
   echo "$label -> $verdict"
 }
 
-has_line() { printf '%s\n' "$OUT" | grep -a -q -x -F -- "$1"; }
+has_line() { grep -a -q -x -F -- "$1" <<<"$OUT"; }
 calls_are() { [ "$CALLS" = "$(printf '%s\n' "$@")" ] || { printf 'calls -> [%s]\n' "$CALLS"; return 1; }; }
 cargo_calls() { printf '%s\n' "$CALLS" | grep -a -c '^cargo '; }
 npm_calls() { printf '%s\n' "$CALLS" | grep -a -c '^npm install '; }

@@ -134,8 +134,8 @@ if command -v make > /dev/null 2>&1; then
     out=$(cd "$FIX" && make -s experiment $args RUN=echo 2>&1); code=$?
     case $args in
       *HYP=*) expect "make experiment $args: runs the one match" "0 python -m fixturepkg.run research/HYP-1-example/experiments/baseline.yaml" "$code $out" ;;
-      *missing) expect "make experiment $args: fails naming no match" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(printf '%s' "$out" | grep -q 'matches 0 override files: \[\]' && echo yes || echo no)" ;;
-      *) expect "make experiment $args: fails naming both matches" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(printf '%s' "$out" | grep -q 'matches 2 override files: \[research/HYP-1-example/experiments/baseline.yaml research/HYP-9-fixture/experiments/baseline.yaml\]' && echo yes || echo no)" ;;
+      *missing) expect "make experiment $args: fails naming no match" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(grep -q 'matches 0 override files: \[\]' <<<"$out" && echo yes || echo no)" ;;
+      *) expect "make experiment $args: fails naming both matches" "yes yes" "$([ "$code" -ne 0 ] && echo yes || echo no) $(grep -q 'matches 2 override files: \[research/HYP-1-example/experiments/baseline.yaml research/HYP-9-fixture/experiments/baseline.yaml\]' <<<"$out" && echo yes || echo no)" ;;
     esac
   done
 else
