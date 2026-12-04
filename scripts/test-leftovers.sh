@@ -84,7 +84,7 @@ run() {
 }
 removals() { grep -E '^(rm|image rm|volume rm|network rm) ' "$ST/calls" | sort; }
 has_line() { grep -qxF "$1" "$WORK/out"; }
-listed() { git -C "$REPO" worktree list --porcelain | grep -q "^worktree .*/wt $1\$"; }
+listed() { git -C "$REPO" worktree list --porcelain > "$WORK/listing" && grep -q "^worktree .*/wt $1\$" "$WORK/listing"; }
 gone() { [ ! -e "$WORK/wt $1/.git" ] && ! listed "$1"; }
 kept_all() {
   local f
