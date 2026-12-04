@@ -445,7 +445,7 @@ A nested pull request is verified where all of these hold:
   a temporary git worktree of the head under
   `env -i PATH="$PATH" HOME=<scratch directory>`, the scratch directory in
   that worktree's `.harness-scratch/`; where `uname -s` starts with `MINGW`,
-  `MSYS` or `CYGWIN`, the form adds `SystemDrive="$SystemDrive"`, and it
+  `MSYS` or `CYGWIN`, the form adds `SystemDrive="$SYSTEMDRIVE"`, and it
   passes no other variable;
 - for the one pull request of a change that does not split, the orchestrator
   has run the deslop pass on its head, under "Deslop pass", and the run reports
