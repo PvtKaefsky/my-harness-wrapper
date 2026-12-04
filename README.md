@@ -1,7 +1,7 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its fifteen
+an application. It has no build, no package manifest and no CI. Its twenty
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-team-practice-rules.sh`,
@@ -9,20 +9,28 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-session-check.sh`, `scripts/test-ab-probe.sh`,
 `scripts/test-labels.sh`, `scripts/test-experiment-template.sh`,
 `scripts/test-repository-templates.sh`, `scripts/test-deslop-install.sh`,
-`scripts/test-deslop-rules.sh` and `scripts/test-deslop-run.sh`, are run by
-hand and by the A/B probe.
+`scripts/test-deslop-rules.sh`, `scripts/test-deslop-run.sh`,
+`scripts/test-diagrams-rules.sh`, `scripts/test-verify-diagrams.sh`,
+`scripts/test-cleanup-rules.sh`, `scripts/test-leftovers.sh` and
+`scripts/test-leftovers-hook.sh`, are run
+by hand and by the A/B probe.
 
 The repository holds one payload, `config/`, and the scripts that deliver it
 into a session's Claude config directory. It also holds two plugins, which
 those scripts install from `config/plugins.tsv`: `plugins/my-harness/`, which
 is packaged for upload to claude.ai for Cowork sessions, and
 `plugins/deslop-please/`, which is not.
-`config/plugins.tsv` also names four third-party plugins, ECC, ponytail,
-humanizer and Modern Web Guidance, which those scripts install from their
-upstream marketplaces. Ponytail and humanizer are packaged for upload to
+`config/plugins.tsv` also names five third-party plugins, ECC, ponytail,
+humanizer, Modern Web Guidance and Diagrams, which those scripts install from
+their upstream marketplaces. Diagrams, `diagrams@meklon-skills`, has one skill,
+`diagrams:illustration`, which draws static PNG and SVG pictures with a Python
+kit. The session that owns a picture draws it itself. `scripts/verify.sh`
+reports the kit's Python, Pillow and renderer. Neither it nor the installers
+install any of them. Ponytail and humanizer are packaged for upload to
 claude.ai for Cowork sessions, as `ponytail.plugin` and `humanizer.plugin`,
 from upstream commits. `modern-web-guidance.plugin` is packaged the same way.
-Whether Cowork loads it is not verified.
+Whether Cowork loads it is not verified. A Diagrams package, `diagrams.plugin`,
+is built by hand under the runbook.
 `docs/runbook.md` carries the steps.
 
 ## How delivery works
@@ -120,9 +128,11 @@ every session.
 | `scripts/test-deslop-run.sh` | Runs the `scripts/deslop-run.sh` of its own tree with a stub `docker`, one line per case. Run by hand only. |
 | `scripts/test-deslop-install.sh` | Runs the `scripts/deslop-install.sh` of its own tree with stub tools, one line per case. Run by hand only. |
 | `scripts/test-deslop-rules.sh` | Checks a `config/CLAUDE.md`, its own tree's unless an argument names another, the `task-delegation` skill and the `deslop-please` plugin for the deslop pass rules issues #159 and #168 add, one line per check. Run by hand only. |
+| `scripts/test-diagrams-rules.sh` | Checks the Diagrams bullet in the Harness section of a `config/CLAUDE.md` and the Diagrams row of a `config/plugins.tsv`, its own tree's unless two arguments name others, one line per check. Run by hand only. |
 | `scripts/session-check.sh` | Reports what a session starts with, and prints a `NOTE` line for each hidden character in the working repository's instruction files. Run by the `SessionStart` hook in every session, and by hand. Reads the same `$HARNESS_DIR`. |
 | `scripts/test-session-check.sh` | Runs the `scripts/session-check.sh` of its own tree in scratch repositories against the hidden-character scan's cases, one line per case. Run by hand only. |
 | `scripts/verify.sh` | Reports what bootstrap left behind. Run by hand. Reads the delivered copy at `$HARNESS_DIR`, `/opt/my-harness-wrapper` by default. |
+| `scripts/test-verify-diagrams.sh` | Runs the `diagrams kit` lines of its own tree's `scripts/verify.sh`, or of the one its argument names, with only stub commands and basic tools on `PATH`, and checks them, one line per check, within 60 s. Run by hand only. |
 | `scripts/attribution-guard.sh` | Blocks a pull request, issue, comment, review or review reply body, or a commit a GitHub tool makes, carrying a Claude Code attribution line or a block-class hidden character, and tells the session to resend a description the create call returns with an attribution line. Run by the `PreToolUse` and `PostToolUse` hooks `config/settings.json` registers. |
 | `scripts/test-attribution-guard.sh` | Runs the attribution guard in its own tree against a fixed set of cases, the hidden-character cases among them, directly and through the `PreToolUse` hook the tree's `config/settings.json` registers, one line per case. Run by hand only. |
 | `scripts/test-web-guidance-gate.sh` | Runs the Modern Web Guidance gate of its own tree in scratch repositories against a fixed set of cases, directly and through the `PreToolUse` hook `plugins/my-harness/hooks/hooks.json` registers, one line per case. Run by hand only. |

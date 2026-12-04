@@ -1533,6 +1533,67 @@ silence and its failure are never the same line.
 `claude plugin list`, so it cannot witness what these checks assert. In a
 restored session it is also an artifact of a different container.
 
+### The diagrams kit lines
+
+After the `plugin ids ->` line, `diagrams_report` reports what the kit of
+`diagrams@meklon-skills` would run with. It installs nothing, and it never
+loads, imports, runs or opens a file of the installed plugin. Its lines never
+hold `FAIL` and never change the exit status. They do not print where
+`FAIL live config dir path` ends the run.
+
+| Line | Value |
+| --- | --- |
+| `diagrams kit, <command> -> Python <version>, too old, the kit needs 3.10 or later` | Printed for each of `python3`, `python` and `py -3` that reports a version older than 3.10, up to the first one that qualifies. |
+| `diagrams kit, the first of python3, python and py -3 that reports 3.10 or later and imports Pillow -> ...` | `<command>, <version>`; `absent`; or `not looked for, timeout is not on PATH`. A missing command, output without a `python <version>` line, a version of 3.10 or later without a `pillow` line, and a probe stopped at its limit count as not found. |
+| `diagrams kit, Pillow -> ...` | The chosen Python's `PIL.__version__`; `absent` where no Python qualifies; or `not looked for` where `timeout` is not on `PATH`. |
+| `diagrams kit, the first renderer in the kit's order that is found (a renderer being found does not show that it draws) -> ...` | One of the renderer values below. |
+
+The renderer order is the comma-separated names in `KIT_RENDERER` where it is
+set and not empty, else `resvg,rsvg,inkscape,cairosvg,chrome`. Each name is
+trimmed of surrounding whitespace. `diagrams_report` holds its own copy of the
+order and of each renderer's lookup, from `RENDERERS` in `kit.py` at upstream
+commit `c2b58ff`.
+
+| Renderer | Found where |
+| --- | --- |
+| `resvg` | The program `resvg` is on `PATH`, or the chosen Python finds the module `resvg_py`. |
+| `rsvg` | The program `rsvg-convert` is on `PATH`. |
+| `inkscape` | The program `inkscape` is on `PATH`. |
+| `cairosvg` | The chosen Python finds the module `cairosvg`. |
+| `chrome` | One of the programs `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser` and `chrome` is on `PATH`, or the file `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` exists. |
+
+A program is looked for with `type -P`, with no Python. A module is looked for
+with `importlib.util.find_spec`, which does not import it. No renderer runs.
+The names are looked for in order, and the walk stops at the first value below.
+
+| Renderer value | Where |
+| --- | --- |
+| `<renderer>` | The first renderer in the order that is found. |
+| `absent` | Every renderer in the order was looked for and none was found. |
+| `lookups not run, error: unknown renderer <name>` | The walk reaches a name the table does not hold. |
+| `lookups not run, no Python 3.10 or later with Pillow was found for a module lookup` | The walk reaches a module lookup and no Python qualifies. |
+| `lookups not run, timeout is not on PATH, so no Python was looked for a module lookup` | The walk reaches a module lookup and `timeout` is not on `PATH`. |
+| `lookups not run, error: <command> gave no answer for module <module>` | The chosen Python's output holds no `module <module> yes` or `no` line. |
+
+`DIAGRAMS_PROBE` is the probe program each Python runs, with `-B` and the
+arguments `resvg_py cairosvg`. It prints `python <major>.<minor>.<micro>`, then,
+where `import PIL` succeeds, `pillow <version>` and one
+`module <name> yes|no` line per argument. Any other output from Python goes to
+the null device.
+
+`diagrams_run` runs each probe from `/` with standard input from `/dev/null`.
+It unsets `PYLAUNCHER_ALLOW_INSTALL` and `PYLAUNCHER_ALWAYS_INSTALL` and sets
+`PYTHON_MANAGER_AUTOMATIC_INSTALL=false`. The three probes run concurrently,
+on file descriptors 3, 4 and 5 through process substitution, and their outputs
+are read to the end in the order `python3`, `python`, `py -3`, so no probe runs
+after `diagrams_report` returns. Each probe runs under `timeout` with a limit of
+4 seconds, and is killed 0.5 seconds after it. The diagrams lines take at most
+10 seconds in total. Where `timeout` is not on `PATH`, no Python runs.
+
+`diagrams_show` cuts each Pillow value and renderer value to its first line and
+120 bytes, passes it through `sanitize` and turns `FAIL` into `fail`. The
+Python version holds only digits and dots.
+
 ### The expected version
 
 `docs/runbook.md`, under "The version line", carries where the expectation is
@@ -3467,6 +3528,57 @@ exits 1 with `fail -> not run` where one of the four files is absent.
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 
+## scripts/test-diagrams-rules.sh
+
+Reads the Diagrams bullet in the `## Harness` section of the file its first
+optional argument names, or of its own tree's `config/CLAUDE.md`, and the rows
+of the file its second names, or of its own tree's `config/plugins.tsv`. It
+prints one line per check. It exits 1 with `fail -> not run` where the bullet is
+absent.
+
+| Source | What the checks cover |
+| --- | --- |
+| `config/plugins.tsv` | exactly one Diagrams row, of two fields and no ref |
+| `config/CLAUDE.md`, the Diagrams bullet, verbatim | the rank; invoking the skill by name, and the exclusions; who draws, and, where no nested-session tool exists, the session doing the part that owns the picture's files; no model question and no drawing subagent; the picture's language; the hand-over with no upload; the committed form; documentation text kept; the cap of six renders; the interpreter order, whose Python must also import Pillow; no Python with Pillow; no renderer; any other unmet rule |
+
+The checks read text, not what a session does. The last line is `fail -> N`,
+and the exit status is 0 only where N is 0.
+
+## scripts/test-verify-diagrams.sh
+
+Runs the diagrams lines of its own tree's `scripts/verify.sh`, or of the one its
+optional argument names, under a `mktemp -d` directory. It copies `sanitize`,
+`cap` and the lines from `DIAGRAMS_PROBE` to the end of `diagrams_report` into a
+script that sets `fail=0`, calls `diagrams_report` and prints `fail`. Each case
+runs that script with a `PATH` of the case's stubs and the basic tools only, so
+no host Python, renderer or `claude` is reached. The tools are wrappers for
+`bash`, `cut`, `env`, `sed`, `sleep`, `timeout`, `touch` and `tr`; under
+Git Bash, MSYS or Cygwin, `/usr/bin` itself where it holds none of the commands
+the lines look for. Every case also gets a stub plugin under `CLAUDE_CONFIG_DIR`,
+`PLUGIN_JSON`, `PLUGIN_IDS` and `CLI_PLUGINS` naming it, and a stub `claude`.
+The plugin's `kit.py` writes a marker file when run, and each stub Python
+writes it when its arguments name `kit.py` or `import kit`. It prints one line
+per check, and exits 1 with `fail -> not run` where the script under test is
+absent.
+
+| Cases | Expected |
+| --- | --- |
+| No Python; `python3` at 3.9.18 with Pillow | The exact lines, the second with a too-old line. |
+| A Store stub, then `python` at 3.12.1 without Pillow, then `py -3` with it | `py -3` is chosen. |
+| The launcher's install variables set | The probe gets `PYTHON_MANAGER_AUTOMATIC_INSTALL=false`, neither `PYLAUNCHER_` variable, `/` as its directory and no standard input. |
+| `rsvg-convert` and `inkscape` stubs, no module: the kit's order, `KIT_RENDERER` of ` inkscape ,rsvg`, an empty one, one with the unknown `cairo`, and `chrome,resvg,cairosvg` | `rsvg`, `inkscape`, `rsvg`, the unknown-renderer error, `absent`. |
+| `resvg` and `chromium` stubs, no Python: the kit's order; `cairosvg,chrome`; `chrome` without `timeout` | `resvg`; the module lookup not run; the `not looked for` lines and `chrome`. |
+| `module cairosvg yes` | `cairosvg`. |
+| A Python that prints `FAIL` on both streams and exits 3 | Pillow `fail` and the no-answer error. |
+| `python3` that hangs, then `py -3` with Pillow | `py -3` is chosen. |
+| Three Pythons that print a version and hang | No Python found, the lines take at most 10 seconds, and no stub still runs 7 seconds after the start. |
+
+Every case but the launcher case also checks that the output holds no `FAIL`,
+that `fail` is still 0 and that no marker exists. A static check finds no
+`kit.py`, `import kit` or `skills/illustration` in the script under test. The
+last check is that the test took at most 60 seconds. The last line is
+`fail -> N`, and the exit status is 0 only where N is 0.
+
 ## scripts/test-experiment-template.sh
 
 Runs the `repository-setup` skill's `templates/python-experiment/` of its own
@@ -3554,9 +3666,11 @@ off auto-updates, feature flags and Remote Control, by the Claude Code docs,
 | `blader/humanizer` | `humanizer@humanizer` | Humanizer, one skill and no hooks. |
 | `PvtKaefsky/my-harness-wrapper` | `my-harness@my-harness-wrapper` | This repository's own plugin, `plugins/my-harness/`, listed by `.claude-plugin/marketplace.json`. |
 | `GoogleChrome/modern-web-guidance` | `modern-web-guidance@googlechrome` | Modern Web Guidance, the skills `modern-web-guidance` and `chrome-extensions` and no hooks. Its skill runs `npx -y modern-web-guidance@latest search` and `retrieve`, which need Node 22 or later. The `my-harness` gate, `plugins/my-harness/hooks/web-guidance-gate.sh`, limits both. |
+| `meklon/meklon_skills` | `diagrams@meklon-skills` | Diagrams, the skill `diagrams:illustration` and no hooks. Its Python kit needs Python 3.10 or later and Pillow, and a renderer for a PNG. The installers install none of them. The row follows upstream's default branch. `docs/environment.md`, "Diagrams", records the plugin and the source forms tried for the row. |
 
 `config/CLAUDE.md` ranks ponytail and humanizer below itself and the
-`my-harness` skills, and Modern Web Guidance below all of those and ECC. That
+`my-harness` skills, and Modern Web Guidance and Diagrams below all of those
+and ECC. That
 rank is an instruction to the session, and a hook still runs and its text
 still reaches context. `config/CLAUDE.md` also tells a session to invoke
 `modern-web-guidance:modern-web-guidance` by name for every task that creates
