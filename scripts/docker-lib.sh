@@ -14,3 +14,7 @@ dkenv() {
   done
   env -i "${keep[@]}" MSYS_NO_PATHCONV=1 "$@"
 }
+
+HARNESS_LABELS=()
+[ -z "${HARNESS_TASK:-}" ] || HARNESS_LABELS+=(--label "harness.task=$HARNESS_TASK")
+[ -z "${CLAUDE_CODE_SESSION_ID:-}" ] || HARNESS_LABELS+=(--label "harness.session=$CLAUDE_CODE_SESSION_ID")

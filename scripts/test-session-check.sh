@@ -35,10 +35,10 @@ expect() {
   local label=$1 want=$2 out got notes verdict=pass line
   out=$(run_check "${3:-}"); got=$?
   notes=$(printf '%s\n' "$out" | grep -a -c '^NOTE ')
-  if [ "$got" -ne 0 ] || [ "$notes" -ne "$want" ] || printf '%s\n' "$out" | grep -a -q '^FAIL'; then verdict=FAIL; fi
+  if [ "$got" -ne 0 ] || [ "$notes" -ne "$want" ] || grep -a -q '^FAIL' <<<"$out"; then verdict=FAIL; fi
   shift 3 2>/dev/null || shift $#
   for line in "$@"; do
-    if ! printf '%s\n' "$out" | grep -a -q -x -F -- "$line"; then verdict=FAIL; label="$label, line [$line]"; fi
+    if ! grep -a -q -x -F -- "$line" <<<"$out"; then verdict=FAIL; label="$label, line [$line]"; fi
   done
   if [ "$verdict" = FAIL ]; then fails=$((fails + 1)); fi
   echo "$label -> expected exit=0, $want NOTE lines and no FAIL line, actual exit=$got and $notes NOTE lines, $verdict"
@@ -86,7 +86,7 @@ expect '60 distinct tag characters in one file, U+202E in a later file' 51 '' \
 out=$(SESSION_CHECK_HIDDEN_TIMEOUT=0.001 run_check); got=$?
 notes=$(printf '%s\n' "$out" | grep -a -c '^NOTE ')
 verdict=pass
-if [ "$got" -ne 0 ] || [ "$notes" -ge 51 ] || ! printf '%s\n' "$out" | grep -a -q -x -E 'NOTE hidden-character scan stopped at the cap of 0\.001s \(exit=(124|137)\)'; then verdict=FAIL; fails=$((fails + 1)); fi
+if [ "$got" -ne 0 ] || [ "$notes" -ge 51 ] || ! grep -a -q -x -E 'NOTE hidden-character scan stopped at the cap of 0\.001s \(exit=(124|137)\)' <<<"$out"; then verdict=FAIL; fails=$((fails + 1)); fi
 echo "the same repository with a 0.001 s bound -> expected exit=0, the time cap NOTE with exit=124 or 137 and under 51 NOTE lines, actual exit=$got and $notes NOTE lines, $verdict"
 
 repo several
@@ -183,7 +183,7 @@ STUB_UNAME=MINGW64_NT-10.0-26200 PATH="$NODOCKER" expect 'native Windows, no doc
 mv "$WORK/docker.off" "$WORK/os/docker"
 out=$(STUB_UNAME=MINGW64_NT-10.0-26200 PATH="$WORK/stubs:$PATH" run_check)
 verdict=pass
-if printf '%s\n' "$out" | grep -a -q -E '^(command -v deslop-please|cargo install --list|scip-python --version) '; then verdict=FAIL; fails=$((fails + 1)); fi
+if grep -a -q -E '^(command -v deslop-please|cargo install --list|scip-python --version) ' <<<"$out"; then verdict=FAIL; fails=$((fails + 1)); fi
 echo "native Windows: the native deslop lines -> expected absent, $verdict"
 printf 'url=%s\nrev=%s\nindexer=@sourcegraph/deslop-test-absent@0.0.1\n' "$D_URL" "$D_REV" > "$WORK/harness/config/deslop-please.pins"
 PATH="$WORK/stubs:$PATH" expect 'an indexer not on PATH' 0 '' 'command -v deslop-test-absent -> none'

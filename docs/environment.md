@@ -1611,6 +1611,156 @@ The items and their names are those of the "OWASP Top 10 for Agentic Application
 | ASI09 Human-Agent Trust Exploitation | The payload requires evidence for claims and the user's release for held changes. The user merges the combined pull request. B4 asks before a project settings write and denies it in `bypassPermissions` mode. | `config/CLAUDE.md`, "Claims", "Git workflow" and "Pull request comments"; `plugins/my-harness/hooks/governance-guard.sh` | Nothing checks that the user read what they approve. A headless session cannot approve the `"ask"`. |
 | ASI10 Rogue Agents | B5 records hook denials. | `plugins/my-harness/hooks/denial-log.sh` | The harness has no behaviour monitor, quarantine or kill switch, and no alert on the denial log. A session can edit the log. |
 
+## Diagrams
+
+The `diagrams@meklon-skills` plugin of `https://github.com/meklon/meklon_skills` carries the `diagrams:illustration` skill, which draws a static picture with a script, `gen.py`, on its Python SVG kit. `config/CLAUDE.md`'s Harness bullet for the plugin sets when a session invokes the skill, which session draws, and how the picture is committed and handed over.
+
+### The plugin at c2b58ff
+
+Read on 2026-11-30 at `c2b58ff0083dc668609e4433d70ae0d4c1e167be`; nothing in it was run for this table.
+
+| Subject | Read |
+| --- | --- |
+| Marketplace | `meklon-skills`, with one plugin, `diagrams` 0.1.0 |
+| Licenses | MIT; the bundled IBM Plex fonts under the SIL Open Font License 1.1 |
+| The plugin directory | `.claude-plugin/`, `README.md`, `docs/` and `skills/illustration/`, with no hook, MCP server, command or agent |
+| Network | The kit's scripts import no network library |
+| Processes the kit starts | Through `subprocess`: `resvg`, `rsvg-convert`, `inkscape`, `cairosvg` through `python -c`, and headless Chrome on a `file://` page the kit writes, to render; `inkscape`, also to measure text. Where the `resvg` binary is absent, the kit imports the `resvg_py` package and renders in its own process |
+| Pillow | `kit.py` imports it at the top, so the kit does not load without it |
+| `SKILL.md`, "Who draws" | A subagent draws, after the user picks Opus or Sonnet; the main session draws only a tiny picture, or where the user explicitly asks it to |
+| `SKILL.md`, "Text" | The picture uses "The reader's language and terms" |
+| `SKILL.md`, "Work cycle", step 7 | "Attach it to the ticket the way the user usually does it" |
+| `SKILL.md`, "Kit: quick start" | `gen.py` adds the skill's base directory to `sys.path` as a literal path, which for an installed plugin is in the plugin cache |
+
+### Plugin source lookup
+
+Read on 2026-11-30 under `docs/environment-changes.md`, "Checking a plugin source". The guide's default branch, `main`, resolved to the commit below, dated 2026-11-30; the file's header reads `version: "2.34.0"` and `updated: "2026-11-05"`.
+
+| Field | Value |
+| --- | --- |
+| Commit | `28a439a9c3b04d49827806d343c4643bdb90d907` of `https://github.com/FlorianBruniaux/claude-code-ultimate-guide`, file `examples/commands/resources/threat-db.yaml` |
+| Searched | The author `meklon` and the names `meklon_skills`, `meklon-skills` and `diagrams`, each case-insensitively over the whole file, which holds `malicious_authors`, `malicious_skills` and `malicious_skill_patterns`; the names were also compared with each prefix in `malicious_skill_patterns` |
+| Result | `not listed` |
+
+### The row is not pinned
+
+The `config/plugins.tsv` row names no ref. `#main`, a branch, is accepted. A commit SHA after `#` in the full-URL form is rejected as an unknown remote branch. The two short forms with a SHA exit 1 with an error that does not name the ref, so they do not show the cause. A tag was not tried, and upstream has none. No form tried pins `c2b58ff`, so the row follows upstream's default branch, as the other rows follow theirs. Run on 2026-11-30 in a scratch config directory:
+
+| Command | Result |
+| --- | --- |
+| `claude plugin marketplace add meklon/meklon_skills#main` | Exit 0; records `"ref": "main"` |
+| The same command with `meklon/meklon_skills#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1; the output ends with the two lines "Please make sure you have the correct access rights" and "and the repository exists." |
+| The same command with `meklon/meklon_skills@c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1; the output ends with the two lines "Please make sure you have the correct access rights" and "and the repository exists." |
+| The same command with `https://github.com/meklon/meklon_skills.git#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, `fatal: Remote branch c2b58ff0083dc668609e4433d70ae0d4c1e167be not found in upstream origin` |
+| `git ls-remote https://github.com/meklon/meklon_skills` | The branches `main`, at `c2b58ff`, and `diagrams`, at `3056f40`; no tag |
+
+The facts under "The plugin at c2b58ff" and the runs below hold for that commit; a later upstream commit reaches a session without a change to this repository.
+
+### The control record for the diagrams bullet
+
+| Field | Value |
+| --- | --- |
+| Incident | None. Adopted on the user's request, issue #200. |
+| Blocked input | A picture committed to a repository without its SVG. Shown by the first baseline run below, which committed `docs/orders-db-backup.png` alone. The bullet requires the PNG and the SVG, so the control must change this input's result. The rule on who draws has no blocked input shown: both baseline runs started no drawing subagent and asked no model question. No blocked input is shown for the bullet's other rules. |
+| Permitted neighbour | The two requests under "The baseline runs", rerun with the bullet in place. Both passed: each session drew and handed over its picture, under "The runs with the bullet". |
+| Bypass | No hook enforces the bullet, and `scripts/test-diagrams-rules.sh` checks its text, not what a session does. A session that loads the plugin without the payload has `SKILL.md` alone, whose "Who draws" has a subagent draw. A picture drawn without the skill meets neither the kit's checks nor the render cap. |
+| Host and revision | Windows 11, Git Bash, the user's PC; the baseline on `main` at `fba6729c59b837d3951ef3df1dfb43e8dde6821e`, with `diagrams@meklon-skills` 0.1.0. The neighbour on the same host, at `9b589ca167f5b26366283a58dafa9c67b76e7b32`, with `diagrams@meklon-skills` 0.1.0. |
+| Cost | The first baseline request took 21 turns, 274 s and $1.75 without the bullet, and 31 turns, 179 s and $2.44 with it. The second took 17 turns, 544 s and $1.31 without it, with 4 renders, and 13 turns, 69 s and $1.18 with it. With one run each, these figures do not separate the bullet's cost from variation between runs. False blocks: none in the two neighbour runs. Upkeep: the row follows upstream, so an upstream change to the skill's text or the kit can leave the bullet or the table above out of date. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The baseline runs
+
+Both ran in a scratch `CLAUDE_CONFIG_DIR` built by `scripts/install-local.sh` at the baseline revision (`fails -> 0`), with the plugin installed by hand. Each was one headless `claude -p` session on `claude-opus-5-5` at effort `medium`, with `--permission-mode bypassPermissions`.
+
+| Run | Request | Observed |
+| --- | --- | --- |
+| First | In Russian, in a git repository with no remote and no language convention, holding `README.md` and `docs/architecture.md`: add a picture of the facts below to `docs/` and link it from `docs/architecture.md` | Called `Skill` for `diagrams:illustration`, started no drawing subagent, asked no model question, rendered twice (`RESULT: OK`), and committed `docs/orders-db-backup.png` alone; the SVG and `gen.py` stayed outside the repository |
+| Second | "Draw these facts as a PNG for a report" | Called the skill, started no subagent, asked no model question, and rendered 4 times |
+
+The facts in both requests: `orders-db`, PostgreSQL 16, 220 GB, is backed up nightly with `pg_dump` at 02:00, which takes 38 minutes, to an S3 bucket with object lock for 35 days. A restore test runs every Monday on a scratch VM; the last, on 18.11, took 41 minutes.
+
+A headless session's tool list holds no `AskUserQuestion`, so neither run distinguishes a payload that already stops the subagent from a headless session that has no way to ask.
+
+### The runs with the bullet
+
+Both ran on the host and with the method of the baseline runs, at `9b589ca167f5b26366283a58dafa9c67b76e7b32`, in git repositories with no remote. The scratch `CLAUDE_CONFIG_DIR` was built by that commit's `scripts/install-local.sh` (`fails -> 0`); the `config/plugins.tsv` row installed `diagrams@meklon-skills` 0.1.0, enabled, with no manual step. Both sessions called `Skill` for `my-harness:task-delegation` and `diagrams:illustration`, and neither called `AskUserQuestion`.
+
+| Request | Observed |
+| --- | --- |
+| The first, in Russian, in a repository holding `README.md` and `docs/architecture.md`, with no language convention | Called `Agent` only for `ecc:code-reviewer`, twice, for the review gate. The commit added `docs/orders-db-backup.png` and `docs/orders-db-backup.svg`, and no `gen.py`. The SVG's `<text>` content has 187 letters, none of them Cyrillic. The diff holds no path into the plugin cache, the scratch config or a home directory. `docs/architecture.md` gained a table stating the facts, with the picture below it. |
+| The second | Made no `Agent` call. By its reply, it rendered twice; `RESULT: OK`. It wrote a 2400x602 PNG, its 1000 px preview, the SVG and `gen.py` outside the repository, named them by path in the reply, and committed nothing. The reply states that it skipped the skill's model question and drawing subagent because the main session draws a picture handed to the user. |
+
+On the first request, the run with the bullet committed the PNG and the SVG, where the baseline run committed the PNG alone; each is one run. The runs do not show that the rule on who draws blocks anything: the baseline runs started no drawing subagent and asked no model question either.
+
+### The control records for the Pillow and executor rules
+
+The user decided both rules on 2026-12-03, for issue #200, and decided that no headless session run is made for them. None of the runs recorded above tested either rule.
+
+| Field | The interpreter imports Pillow | The executor draws where no nested-session tool exists |
+| --- | --- | --- |
+| Incident | None. `kit.py` imports Pillow at the top, under "The plugin at c2b58ff", so a Python 3.10 or later without Pillow does not load the kit, and the bullet before this rule chose such a Python first. | None. The bullet before this rule named a nested session as the drawer of a committed picture, and a session with no nested-session tool starts none. |
+| Blocked input | A host where `python3` reports 3.10 or later without Pillow and `py -3` reports 3.10 or later with Pillow, where the kit is run with `python3`. Not shown in a session run, by the user's decision. | A session with no nested-session tool that starts a subagent to draw a picture, apart from the executor whose brief owns the picture's files. Not shown in a session run, by the user's decision. |
+| Permitted neighbour | The same host, where the kit is run with `py -3`. Not shown in a session run, by the user's decision. | The main session, or the executor whose brief owns the picture's files, drawing the picture itself. Not shown in a session run, by the user's decision. |
+| Bypass | No hook enforces the rule, and `scripts/test-diagrams-rules.sh` checks its text, not which interpreter a session runs. | No hook enforces the rule, and `scripts/test-diagrams-rules.sh` checks its text, not which session draws. `SKILL.md`'s "Who draws" has a subagent draw for a session without the payload. |
+| Host and revision | No session run. `scripts/test-diagrams-rules.sh` ended `fail -> 0` on Windows 11, Git Bash, the user's PC, on a branch cut from `release/200-diagrams-plugin` at `12c4561`, with this change applied, and `fail -> 1` with the rule's sentence cut. | No session run. As for the interpreter rule. |
+| Cost | False blocks and latency: not measured. Each interpreter tried costs one Pillow import. A host whose only Python 3.10 or later lacks Pillow draws nothing. Upkeep: the rule follows the kit's imports, which follow upstream's default branch. | False blocks and latency: not measured. Upkeep: the rule follows the executor routing of the `my-harness:task-delegation` skill. |
+| Owner | The user. | The user. |
+| Removal condition | None recorded. | None recorded. |
+
+## Scratch work and cleanup
+
+Established on Windows 11 with git for Windows and the Claude desktop app:
+
+* The desktop app creates nested-session worktrees under its worktree location. It does not remove one when its session ends or its pull request merges; it removes one only when the session is archived, and not always then.
+* `git worktree remove` on a worktree whose session is still open unregisters the worktree, deletes its files and then fails with `Permission denied`, leaving an empty folder the session's process holds. Archiving the session first, then `git worktree remove` without `--force`, then `git worktree prune` removes it.
+* `CLAUDE_CODE_SESSION_ID` is set in a desktop session's shell.
+* The `SessionEnd` hook took 5.4 to 8.3 s with the real `docker` at `c068ca2`, against its 30 s timeout. Claude Code's default budget for `SessionEnd` hooks is 1.5 s.
+* When the desktop app fires `SessionEnd` (close, archive, app quit) is not documented and not probed.
+
+### The control record
+
+The control is the scratch-work and cleanup bullets of `config/CLAUDE.md`'s Harness section, the "Scratch work and cleanup" section of `my-harness:task-delegation`, and the `SessionEnd` hook that logs what a session left. The record follows `docs/environment-changes.md`, "The evidence record for a new control".
+
+| Field | Record |
+| --- | --- |
+| Incident | Issue #249. The desktop app leaves nested-session worktrees in place after their pull requests merge. |
+| Blocked input | A session that ends with a container labelled with its session id left. A headless `claude -p --session-id <id>` run with an empty `CLAUDE_CONFIG_DIR` exited 1 with `Not logged in`, fired `SessionEnd`, and the hook appended one line naming the container to the scratch `leftovers.jsonl`. |
+| Permitted neighbour | A declared cache image that stays. `leftovers.sh --check --task release/249-docker-worktree-cleanup` did not list `deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0`, first with no baseline file and then with a scratch baseline file that lacked that image's ID. |
+| Bypass | A container, image, volume or network created without the labels, such as one `docker compose` creates, or any object created while `HARNESS_TASK` or `CLAUDE_CODE_SESSION_ID` is unset; an unlabelled image is caught only by the orchestrator's baseline. A worktree added without `--mark`. A session that ends without `SessionEnd` firing, such as a killed process. A session that skips the rule: the hook only logs, and removal is the session's step. |
+| Host and revision | Windows 11, Git Bash, bash 5.3.15, git 2.56.1.windows.1, Docker 29.9.3, jq 1.8.2, Claude Code 2.1.317, on 2026-12-03, at the commit that adds this record; the hook and `scripts/leftovers.sh` are those of `0bdbc31`. |
+| Cost | False blocks: none; the control removes and logs, and blocks no input. Latency: the `SessionEnd` hook's 5.4 to 8.3 s at each session's end; the blocked-input run took 13 s in all. Recurring work: one `--baseline` and one `--task` run per task, one `--session` run per nested session, and one worktree removal per nested pull request. Upkeep: `config/declared-caches.txt` gains a line when a harness script adds a cache image. |
+| Owner | The repository owner, `PvtKaefsky`. |
+| Removal condition | Claude Code or the desktop app removes a session's worktrees and Docker objects itself when the session ends, or the user withdraws the rule. |
+
+The blocked input, run from the worktree with `HARNESS_DIR` naming it, `S` being its `.harness-scratch/` and `U` the id `343ef476-2b46-4cc2-aa68-3978be0f87da`; `settings.json` in `S/config` held only the `SessionEnd` registration of `config/settings.json`:
+
+```bash
+docker create --label harness.task=release/249-docker-worktree-cleanup --label "harness.session=$U" --name harness-evidence-343ef476 deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0 true
+env -i PATH="$PATH" SYSTEMROOT="$SYSTEMROOT" TEMP="$TEMP" TMP="$TMP" HOME="$S/home" USERPROFILE="$(cygpath -w "$S/home")" CLAUDE_CONFIG_DIR="$S/config" HARNESS_DIR="$W" timeout 90 claude -p --session-id "$U" "hi" </dev/null
+cat "$S/config/my-harness/leftovers.jsonl"
+docker rm harness-evidence-343ef476
+```
+
+```text
+Not logged in · Please run /login
+claude exit=1 seconds=13
+{"time":"2026-12-03T20:43:49Z","session":"343ef476-2b46-4cc2-aa68-3978be0f87da","task":"release/249-docker-worktree-cleanup","kind":"container","name":"harness-evidence-343ef476"}
+```
+
+The permitted neighbour, with `CLAUDE_CONFIG_DIR` naming a scratch folder under `.harness-scratch/` and the cache image's ID removed from the baseline file `--baseline` wrote, 84 lines before and 83 after:
+
+```bash
+bash scripts/leftovers.sh --baseline --task release/249-docker-worktree-cleanup
+bash scripts/leftovers.sh --check --task release/249-docker-worktree-cleanup
+```
+
+```text
+leftover -> image task=release/249-docker-worktree-cleanup session=a043bb86-6d72-4080-93f3-dcbc0c712df6 name=h249-verify:probe
+```
+
+The one image listed carries the task label and belongs to another session of the task.
+
 ## Diagnostic-output invariant
 
 Every diagnostic line prints the predicate tested and the value observed, never

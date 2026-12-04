@@ -123,6 +123,12 @@ check 'a direct run of the guard on the footer probe writes one denial line' den
 rm -rf "$WORK/live-config/my-harness"
 leaves_log() { printf '%s' "$FOOTER" | CLAUDE_CONFIG_DIR=$WORK/live-config HOOK_HARNESS_DIR=$ROOT hook_run "$GUARD_CMD" 2>/dev/null; [ $? -eq 2 ] && [ ! -e "$WORK/live-config/my-harness/denials.jsonl" ]; }
 check 'verify hook_run denies the footer probe and writes no line to the live denial log' leaves_log
+check 'the payload registers the SessionEnd hook running leftovers-hook.sh' jq -e '.hooks.SessionEnd[0].hooks[0].command | test("^h=\\$\\{HARNESS_DIR:-/opt/my-harness-wrapper\\}; if \\[ -f \"\\$h/scripts/leftovers-hook.sh\" \\]; then bash \"\\$h/scripts/leftovers-hook.sh\"; fi$")' "$PAYLOAD"
+check 'the SessionEnd hook sets a timeout of 30' jq -e '.hooks.SessionEnd[0].hooks[0].timeout == 30' "$PAYLOAD"
+check 'both merges deliver the SessionEnd hook' jq -e -s '.[0].hooks.SessionEnd == .[2].hooks.SessionEnd and .[1].hooks.SessionEnd == .[2].hooks.SessionEnd' "$WORK/first.json" "$WORK/cloud.json" "$PAYLOAD"
+check 'verify passes live hooks carrying the SessionEnd hook' carry 'carries' "$WORK/first.json" "$PAYLOAD" hooks
+jq 'del(.hooks.SessionEnd)' "$WORK/first.json" > "$WORK/no-end.json"
+check 'verify fails live hooks missing the SessionEnd hook' carry 'does not carry' "$WORK/no-end.json" "$PAYLOAD" hooks
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
