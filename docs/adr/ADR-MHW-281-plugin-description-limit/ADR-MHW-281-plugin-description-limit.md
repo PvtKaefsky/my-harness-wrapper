@@ -30,8 +30,9 @@ claude.ai не принимает пакет плагина `my-harness` вер�
 
 - Описание `my-harness` сокращено до 497 символов: фраза «and keeping its reply section out» заменена на «and its reply section out», остальной текст не изменился.
 - Проверка длины добавлена в `scripts/test-plugin-inventory.sh` и охватывает каждый плагин, включая `deslop-please`: для каждого `plugins/*/.claude-plugin/plugin.json` она выводит длину, полученную через `jq '.description | length'`, и не проходит, если длина больше 500 или поле не читается. Строка вывода называет файл и длину.
+- В `probe/checks.sh` добавлена проверка `plugin-description-length` с той же границей 500 символов. Она читает манифесты проверяемого дерева, поэтому A/B probe этого изменения против `main` показывает её как изменение: на базе она не проходит, на кандидате проходит. Проверка в `scripts/test-plugin-inventory.sh` этого не даёт, потому что probe запускает на базе её собственную копию скрипта.
 - Ограничение записано в раздел «Packaging plugins for claude.ai» файла `docs/runbook.md` вместе с тем, что `claude plugin validate` его не проверяет.
-- Требование добавлено в раздел «Plugin inventory» файла `docs/requirements.md`, а новая проверка указана в строке `scripts/test-plugin-inventory.sh` файла `docs/scripts.md`.
+- Требования добавлены в разделы «Plugin inventory» и «A/B probe» файла `docs/requirements.md`, а обе проверки описаны в `docs/scripts.md`.
 - Версия плагина повышена до 0.11.1, `BOOTSTRAP_VERSION` в `env/setup.sh` до 0.1.78.
 
 ## Последствия
@@ -49,6 +50,12 @@ claude.ai не принимает пакет плагина `my-harness` вер�
 | Место проверки: `scripts/test-deslop-rules.sh` | отклонён | скрипт проверяет правила прохода deslop и плагин `plugins/deslop-please` (`scripts/test-deslop-rules.sh`) |
 | Запись об ограничении: раздел «Packaging plugins for claude.ai» в `docs/runbook.md` | принят | решение пользователя |
 
+## Изменения в ходе работы
+
+| Изменение | Что оно поменяло в решении |
+| --- | --- |
+| При утверждении ADR добавлено требование, чтобы A/B probe показывал изменение | Добавлена проверка `plugin-description-length` в `probe/checks.sh` и строка требования о ней в `docs/requirements.md` |
+
 ## Итоги
 
 | Результат | Подтверждение | Источник |
@@ -61,6 +68,7 @@ claude.ai не принимает пакет плагина `my-harness` вер�
 - Не установлено, применяют ли этот предел сессии Claude Code.
 - `jq` считает длину в кодовых точках Unicode; как считает claude.ai, не проверено. Текущие описания состоят из символов ASCII, и для них оба способа дают одно число.
 - Загрузка пакета 0.11.1 в claude.ai не проверялась.
+- Результат A/B probe с проверкой `plugin-description-length` против `main` не подтверждён.
 
 ## Развёртывание
 
