@@ -98,7 +98,7 @@ are untested.
 | Git Bash on Windows, bash elsewhere | The installer and every hook command run in it. Claude Code on Windows runs hook commands in Git Bash. |
 | Node | ECC's hook commands are `node -e` commands. |
 | `git` | `command -v git` resolves and `git --version` exits 0 in the shell the installer runs in; otherwise the installer refuses before any write. The clone URL is reachable; otherwise the installer counts a failure and stops before writing `CLAUDE.md`. |
-| `jq` | `command -v jq` resolves and `jq -n 1` prints `1` in the shell the installer runs in; otherwise the installer refuses before any write. Without it in the hook environment the attribution guard exits 0 without scanning. On Windows, `winget install jqlang.jq`, then restart the terminal and the app. |
+| `jq` | `command -v jq` resolves and `jq -n 1` prints `1` in the shell the installer runs in; otherwise the installer refuses before any write. Without it in the hook environment the attribution guard exits 0 without scanning, the governance guard lets through unchecked every call its cheap check does not clear, and the denial log gets no line. On Windows, `winget install jqlang.jq`, then restart the terminal and the app. |
 | `npm` | `command -v npm` resolves in the shell the installer runs in, for the plugin dependency step. It is checked only where a plugin has an unresolved dependency; then an absent `npm` counts one failure and the run goes on. Node's installer ships it. |
 
 A refusal writes only the config directory, where it was absent, and the
@@ -298,7 +298,8 @@ any message.
    `permissions`, remove only the `allow` and `deny` entries
    `config/settings.json` lists.
 5. Remove `my-harness-wrapper`, `.my-harness-wrapper.manifest.json`,
-   `.my-harness-wrapper.install.log` and `session-check.log` there.
+   `.my-harness-wrapper.install.log` and `session-check.log` there. Remove
+   `my-harness/` as well, unless you want to keep the denial log in it.
 6. Uninstall the harness's own plugin and remove its marketplace. The payload
    removed in step 4 is what names its skill:
 
@@ -505,6 +506,29 @@ only where the command itself sets `DISABLE_TELEMETRY=1`. Where the gate does
 not run, a package run without that assignment sends its search query to
 `play.googleapis.com/log`.
 
+### Diagrams
+
+The package is made the same way, from a clone of `meklon/meklon_skills` at a
+named commit.
+
+1. In the clone, write the package. It holds the contents of
+   `plugins/diagrams/`, with `.claude-plugin/plugin.json` at the archive root:
+
+   ```
+   git archive --format=zip --output=diagrams.plugin <commit>:plugins/diagrams
+   ```
+
+   Upstream's `LICENSE` is outside `plugins/diagrams/`, so the package does not
+   hold it.
+
+2. A chat session scans the archive for keys and validates it.
+3. Upload it through claude.ai and accept it there.
+
+The package is not committed to this repository. `config/CLAUDE.md` does not
+reach claude.ai, so the claude.ai Project instruction carries the harness
+rules. Whether claude.ai accepts the package and Cowork loads it is not
+verified.
+
 ### Ranking and hooks in Cowork
 
 The Project's instruction is not in this repository. It tells chat sessions to
@@ -528,6 +552,7 @@ new chat.
 | --- | --- |
 | The `my-harness` command writes a zip holding `.claude-plugin/plugin.json`, `agents/`, `evals/`, `hooks/` and `skills/` at its root | Verified with git 2.56 in Git Bash without `evals/`. With `evals/`, verified with git 2.43.0 in a cloud session on 2026-11-12 by `unzip -l` on `git archive --format=zip` of the branch head for #98. |
 | The `ponytail` and `humanizer` commands write zips of the paths they name | Verified by a Cowork chat session on 2026-11-12. In a clone of `DietrichGebert/ponytail`, the command at `96608e0` writes 31 files, the same byte for byte as the `ponytail.plugin` the user accepted, by `unzip` and `diff -r`. In a clone of `blader/humanizer`, the command at `b48c832` writes 15 files, and `claude plugin validate` passes them; no byte comparison of the humanizer package is recorded. Neither result covers another commit. |
+| The `diagrams` command writes a zip holding `.claude-plugin/`, `README.md`, `docs/` and `skills/` at its root | Verified with git 2.56.1 in Git Bash on 2026-12-01, in a clone of `meklon/meklon_skills` at `c2b58ff`: 30 files by `unzip -Z1`, as many as `git ls-tree -r` lists under `plugins/diagrams`. The result does not cover another commit, a byte comparison, the key scan or the validation. |
 | claude.ai accepts a package and a Cowork session loads it | Observed for `ponytail` and `humanizer` in a Cowork chat session on 2026-11-12. After the user accepted both packages, `~/.claude/plugins/synced/` held `humanizer` 4.0.0, `ponytail` 5.3.3, `my-harness` and `ecc`, by `ls` and each `plugin.json`. The session listed `humanizer:humanizer` and six `ponytail:` skills. Ponytail's `SessionStart` hook ran on resume: its output `PONYTAIL MODE ACTIVE — level: full` reached the session's context, and `~/.claude/.ponytail-active` held `full`. `~/.config/ponytail/band/` did not exist at that point, so the band's ledger had not been written. The session's transcript under `/root/.claude/projects/` holds 3 `hook_success` records under `SessionStart:resume` with `command` `Loading ponytail mode...` and none under `SessionStart:startup`. Its ledger, `/root/.config/ponytail/band/claude.csv` with `board.html`, was later first written at 10:19 UTC and rewritten at 11:18 UTC, at turn ends. For `my-harness.plugin`, a synced `my-harness` was present, and that synced copy is all that was observed. One session shows nothing about a later package or about ponytail's other hooks. |
 | A new Cowork chat runs ponytail's hooks | Not established. A new chat in the same Project on 2026-11-12 reads `id -un` `root`, `HOME` `/root` and hostname `vm`, with `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` unset, the long-running chat's values. Its synced ponytail is under `~/.claude/plugins/synced/<bucket>/ponytail/`, mtime 11:01:09 UTC, with `hooks/claude-band.json` listing `./band/register.tsx`, and `humanizer:humanizer` is in its skill listing. Across two turns its context holds no `PONYTAIL MODE ACTIVE` line; `/root/.claude/projects/` is absent; `/root/.config/ponytail/band/` is absent after its first turn completed; `~/.claude/.ponytail-band` is absent. The user reports no band above the prompt. These absences do not separate hooks that did not run from hooks whose output and files went outside the container. |
 | A Claude Code session holding both an installed plugin and a synced copy of the same name | In a cloud session with all four plugins installed (scratch config directory, CLI 2.1.322, issue #88), `claude plugin list` reports `ecc@synced`, `my-harness@synced`, `ponytail@synced` and `humanizer@synced` each as "from claude.ai not loaded", because the installed plugin of the same name takes precedence. The line reports the list's state, not what a session loaded. |
@@ -853,6 +878,39 @@ rule, of the `~/` form, for a stand-in settings file:
 | `cp <file> <stand-in>`, `echo x > <stand-in>` | refused, with the Bash message |
 | `sh -c "cat .env"`, `/usr/bin/cat .env`, `grep -r PROBE_VALUE .` | the file's text |
 
+## Governance guard and denial log
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| A refused call with `governance-guard: B1 ...` to `B4 ...` | The guard denied the call. The line names the rule, what matched and the next step. | Do the step the line names yourself, if it is needed. `docs/environment.md`, "Native governance controls", lists the known false blocks. |
+| An approval prompt with `governance-guard: B4 settings write, ...` | A session is about to write a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json`. | Read the change, then approve or refuse it. |
+| The same line as a tool error in a headless session | Claude Code denied the `"ask"`. | Make the change yourself, if it is needed. |
+| A tool error with `governance-guard: B4 settings write, ...` in a `bypassPermissions` session | The guard denies a write to a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json` in `bypassPermissions` mode. | Make the settings change yourself, or run the step in a session that asks. |
+| `governance-guard: jq is not on PATH, ...` or `could not read the hook input, ...` | That call was not checked. | Install `jq`, or report the input. |
+
+What an `"ask"` does in a nested desktop session is not established.
+
+The denial log holds one line per denial by the governance guard, the web gate
+and the attribution guard. It holds no line for an `"ask"`. The `rule` values
+are in `docs/scripts.md`, in each hook's section.
+
+Show the last ten denials:
+
+```
+tail -n 10 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl"
+```
+
+Count the denials by hook and rule:
+
+```
+jq -r '[.hook, .rule] | join(" ")' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl" | sort | uniq -c
+```
+
+An absent file does not show that nothing was denied: the log also gets no line
+where `jq` is absent or the directory cannot be written. The log has no
+rotation. Delete the file when you no longer need it, and the next denial
+creates it again.
+
 ## Merging a combined branch
 
 A major change, one the orchestrator splits into two or more pull requests,
@@ -1008,8 +1066,21 @@ or to the test script itself, in the probe image where the host lacks Python
 with `hydra-core` and `python-dotenv`; each exits 0 only where every case it
 runs passes.
 Run `scripts/test-install-settings.sh` before committing a change to the settings
-merge of `scripts/install-local.sh` or to the test script itself; it exits 0
-only where every check passes. Run `scripts/test-session-check.sh` before
+merge of `scripts/install-local.sh` or `scripts/bootstrap.sh`, to
+`hook_run` in `scripts/verify.sh`, or to the test script
+itself; it exits 0 only where every check passes.
+
+Before committing a change to
+a file in the first column, or to the test script itself, run the test script in
+the second. Each exits 0 only where every check passes.
+
+| Change | Test script |
+| --- | --- |
+| `plugins/my-harness/hooks/governance-guard.sh` or `hooks.json` beside it, or `permissions.deny` in `config/settings.json` | `scripts/test-governance-guard.sh` |
+| `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
+| `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
+
+Run `scripts/test-session-check.sh` before
 committing a change to `scripts/session-check.sh`, to
 `git-hooks/lib/hidden-chars.sh` or `git-hooks/lib/hidden-chars.tsv`, or to the
 test script itself; it exits 0 only where every case passes. Run
@@ -1026,6 +1097,11 @@ test script itself, and `scripts/test-ab-probe.sh` as well for a change to
 section, to the `task-delegation` skill, to `plugins/deslop-please/`, to
 `.claude-plugin/marketplace.json`, to `config/plugins.tsv` or to the test
 script itself; it exits 0 only where every check passes. Run
+`scripts/test-diagrams-rules.sh` before committing a change to the Diagrams
+bullet of `config/CLAUDE.md`, to `config/plugins.tsv` or to the test script
+itself, and `scripts/test-verify-diagrams.sh` before committing a change to
+`scripts/verify.sh` or to the test script itself; each exits 0 only where
+every check it runs passes. Run
 `scripts/test-hook-forwarding.sh` before committing a change to `git-hooks/`
 or to that script. It exits 0 only where every case passes, and it needs a
 checkout holding commit `5f3f87a`. `bash -n` is not
@@ -1070,6 +1146,62 @@ Where no Docker is available, as in a cloud session, the runner exits 2 with
 run`. The combined pull request then stays a draft whose description states
 "A/B not run", and the user runs the committed probe by hand with the
 command above on a machine that has Docker.
+
+## Leftovers after a task
+
+A session runs its scratch work in a Docker container, or in a temporary git
+worktree where the check must run on the host. Its scratch files go in
+`.harness-scratch/` at the worktree's root, which `.gitignore` lists.
+Containers, images, volumes and networks carry the labels
+`harness.task=<combined branch>` and `harness.session=<session id>`.
+`scripts/leftovers.sh` removes them at the task's end; `docs/scripts.md`
+describes what it selects.
+
+### What stays on the PC
+
+| Item | Why it stays |
+| --- | --- |
+| The most recently created image of each declared cache | Every removal keeps it, so the next run hits Docker's build cache. |
+| Local branches | `scripts/leftovers.sh` removes no branch. |
+| An item printed as `left ->` | Docker refused it, as for an image a container uses, or git refused a worktree holding uncommitted or untracked files. |
+| Objects of another running task or session | They carry another label or marker. |
+| Unlabelled containers, volumes, networks and worktrees | Removal needs the object's own label or marker. |
+| Unlabelled images present when the task's baseline was taken, or every unlabelled image where no baseline was taken | The baseline file holds their IDs, or there is no baseline to compare with. |
+
+### Reading leftovers.jsonl
+
+The `SessionEnd` hook appends one line per leftover of the ending session to
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`. The hook
+only appends to the file.
+
+```
+{"time":"2026-12-04T10:00:00Z","session":"<id>","task":"release/249-docker-worktree-cleanup","kind":"container","name":"<name>"}
+```
+
+`task` names the task label the item carries, and is empty for an unlabelled
+item. A line records a check, not a removal: the item may have been removed
+since.
+
+### Removing a task's leftovers by hand
+
+From a checkout of the repository the task ran in, list what the removal
+would remove:
+
+```
+bash "$HARNESS_DIR/scripts/leftovers.sh" --check --task <combined branch>
+```
+
+Then remove it:
+
+```
+bash "$HARNESS_DIR/scripts/leftovers.sh" --task <combined branch>
+```
+
+Exit 0 means nothing is left among the kinds it examined. A `docker ->` or
+`docker info ->` line means Docker objects were not examined. For each `left ->` line, act on what Docker or
+git refused: stop the container using the image, or commit or delete the
+worktree's files, then run the removal again. `--session <id>` in place of
+`--task` acts on one session's items.
 
 ## Where a change belongs
 

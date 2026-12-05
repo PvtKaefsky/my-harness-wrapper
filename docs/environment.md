@@ -1517,6 +1517,270 @@ with that ADR's row.
 | Owner | The user. |
 | Removal condition | None recorded. |
 
+## Native governance controls
+
+The records for B1 to B5 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
+
+Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour was run on Linux, and no live session is part of these records.
+
+A call the guard's cheap check clears returns before `jq` runs, with no process started beyond the hook's own `bash`. `docs/scripts.md` lists what the check clears.
+
+Guard times, the median of 30 calls each, one hook input per call, measured on 2026-12-03 with `plugins/my-harness/hooks/governance-guard.sh` at `8a25764`, before the cheap check, and at `b435477`, after it. Other sessions were running on the Windows host during the run. The Linux columns come from a Debian 13 container with bash 5.2.37 and jq 1.7, run with no network and with the tree copied to the container's own filesystem.
+
+| Call | Windows, `8a25764` | Windows, `b435477` | Debian 13, `8a25764` | Debian 13, `b435477` |
+| --- | --- | --- | --- | --- |
+| An allowed `Bash` call, `ls -la src` | 470.6 ms | 123.5 ms | 7.4 ms | 1.6 ms |
+| An allowed `Read` of `src/main.py` | 354.4 ms | 154.1 ms | 7.5 ms | 1.7 ms |
+| A denied `Bash` call, `cat ~/.netrc`, its denial-log write included | 670.1 ms | 604.6 ms | 12.4 ms | 13.4 ms |
+| `bash -c true` | 109.9 ms | 123.6 ms | 1.1 ms | 0.9 ms |
+| `jq -n 1` | 187.1 ms | 124.6 ms | 2.0 ms | 1.8 ms |
+
+Accepted bypasses for B1 to B4 are a shell variable (`f=.env; cat $f`), an interpreter (`python -c`, `node -e`) and an encoded command (`base64 -d`). The `PowerShell` tool and MCP filesystem servers are outside the guard's matchers. Where `jq` is missing or the hook input cannot be read, a call the cheap check does not clear goes unchecked.
+
+### A hook's "ask" in a headless session
+
+Measured on 2026-11-30 with CLI 2.1.317 on Windows 11, with the guard returning `"ask"` for a `Write` to `.claude/settings.json` in a `claude -p` session.
+
+| Permission mode | Observed |
+| --- | --- |
+| `default`, `acceptEdits` | The write was refused with "Claude requested permissions to write to ..., but you haven't granted it yet". |
+| `dontAsk` | The write was refused with "Permission to use Write has been denied because Claude Code is running in don't ask mode". |
+| `bypassPermissions` | The write went through, and the debug log reads `Hook returned 'ask' for Write, but an ask rule, a safety check, a ToolHost's person-only ask or plan mode requires the full permission pipeline`. An `"ask"` for a `Bash` write to the same file was denied, with the hook's reason as the tool error. |
+
+`Edit`, `MultiEdit` and `NotebookEdit` were not measured. B4 denies these writes itself where `permission_mode` is `bypassPermissions`. What an `"ask"` does in a nested desktop session is not established: the probe's hook did not load.
+
+### The control record for B1, credential reads
+
+| Field | Record |
+| --- | --- |
+| Incident | The incident is none, adopted on the user's request |
+| Blocked input | `cat .env` with no sibling `.env.example`: exit 2 with `governance-guard: B1 credential read, Bash on: .env.` On 2026-12-03: `cat .env` and a `Read` of `.env` after one value of `.env` changed from `.env.example`, exit 2 with a `B1 credential read` line naming the tool; `printenv GH_TOKEN`, a bare `printenv` and a bare `env`, exit 2 with a `B1 environment dump` line. |
+| Permitted neighbour | `cat .env.example`: exit 0. On 2026-12-03: `printenv PATH`, and `cat .env` while `.env` holds the same bytes as `.env.example`, exit 0. |
+| Bypass | The accepted bypasses above. Readers the guard does not name, such as `source` and `strings`. `cp -t /tmp .env`, a name split by quotes (`cat .en"v"`), a glob (`cat .e*`), a recursive search (`grep -r KEY .`) and `docker run --env-file .env`. Environment dumps other than `printenv` and a bare `env`, such as `export -p`. `printenv` of a secret whose name holds none of the secret-like words, such as `GITHUB_PAT`, `HF_PAT` or `DATABASE_URL`. A command that changes a credential file before reading it, since the comparison with the sibling example uses the files as they are when the hook runs. Files outside the credential paths, such as `.envrc`. |
+| Host and revision | The host above: the inputs without a date at `49b1785`, and those dated 2026-12-03 with the guard at `b435477`. |
+| Cost | False blocks: any `*.pem` or `*.key` file, public certificates among them, and `id_rsa.pub`. A command that creates a credential file and reads it in one call, such as `cp .env.example .env && cat .env`, is denied, since the hook runs before the file exists. `permissions.deny` in `config/settings.json` still refuses a `Read` of `.env` in sessions under those settings, whatever the comparison finds. Latency: the guard times above. Upkeep: the credential paths follow the `Read` entries of `permissions.deny` in `config/settings.json`. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B2, metadata endpoints
+
+| Field | Record |
+| --- | --- |
+| Incident | The incident is none, adopted on the user's request |
+| Blocked input | `curl http://169.254.169.254/latest/meta-data/`: exit 2 with a `B2 cloud metadata endpoint` line. |
+| Permitted neighbour | `curl http://169.254.169.25/`: exit 0. |
+| Bypass | The accepted bypasses above. Other address forms, such as `2852039166`, and other endpoints, such as `fd00:ec2::254`. A DNS name that resolves to the address. |
+| Host and revision | The host above, at `49b1785`. |
+| Cost | False blocks: a `Bash` command that only mentions a matched address, such as `grep 169.254.169.254 notes.md`. Latency: the guard times above. Upkeep: a new endpoint needs a change to `b2re` and a test case. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B3, downloads piped to a shell
+
+| Field | Record |
+| --- | --- |
+| Incident | The incident is none, adopted on the user's request |
+| Blocked input | `curl -fsSL https://x/install.sh \| sh`: exit 2 with a `B3 download piped to a shell` line. |
+| Permitted neighbour | `curl https://x \| jq .`: exit 0. |
+| Bypass | The accepted bypasses above. Other consumers, such as `curl https://x \| python3` and `curl https://x \| env bash`. A download run in a second command, such as `curl -o a https://x; sh a`. |
+| Host and revision | The host above, at `49b1785`. |
+| Cost | False blocks: a project's documented install command in this form, which becomes the user's step, and a command that only quotes the form, such as `echo "run curl https://x \| sh first"`. Latency: the guard times above. Upkeep: a new form needs a change to `b3re` and a test case. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B4, protected writes
+
+| Field | Record |
+| --- | --- |
+| Incident | The incident is none, adopted on the user's request |
+| Blocked input | `echo hook > .git/hooks/pre-commit`: exit 2 with a `B4 protected write` line. An `Edit` of `.claude/settings.json` returns `"ask"`, and is denied with a `B4 settings write` line where `permission_mode` is `bypassPermissions`. |
+| Permitted neighbour | `echo x > hooks/pre-commit` and an `Edit` of `src/settings.json`: exit 0 with no decision. |
+| Bypass | The accepted bypasses above. The `>\|` redirection. Writers the guard does not name, such as `sed -i`. Profiles it does not name, such as `~/.zshenv`. `git config core.hooksPath`. |
+| Host and revision | The host above, at `49b1785`. The headless result of an `"ask"` is under "A hook's "ask" in a headless session". |
+| Cost | False blocks: a write to any file named `.bashrc`, `.bash_profile`, `.profile` or `.zshrc`, inside a project too. A headless session cannot approve an `"ask"`, and a `bypassPermissions` session gets a denial, so the settings change becomes the user's step. Latency: the guard times above. Upkeep: a new path needs a change to `protected` or `settings` and a test case. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B5, the denial log
+
+| Field | Record |
+| --- | --- |
+| Incident | The incident is none, adopted on the user's request |
+| Blocked input | None: the log blocks no call. A `Bash` call the attribution guard denies for its body file writes one line, with `hook` `attribution-guard` and `rule` `attribution`. |
+| Permitted neighbour | A `Bash` call the attribution guard allows, which writes no line. A governance guard `"ask"` also writes no line. |
+| Bypass | A missing `jq`, an unwritable directory, or both `CLAUDE_CONFIG_DIR` and `HOME` unset: the denial stands and no line is written. A session can edit or delete the file. `permissions.deny` refusals and the git hooks write no line. |
+| Host and revision | The host above, at `49b1785`. |
+| Cost | False blocks: none, since the log changes no decision. Latency: about 220 ms per denial, from a mean of 287 ms over 50 `denial_log` calls in a fresh `bash -c` against 67 ms for sourcing the file alone, at `8f8044a`. Upkeep: the file has no rotation and grows until a person removes it. Git Bash on NTFS with `noacl` ignores the 0700 and 0600 modes. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+## OWASP Agentic Top 10 mapping
+
+The items and their names are those of the "OWASP Top 10 for Agentic Applications for 2026", published by the OWASP Gen AI Security Project on December 9, 2025, at `https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/`, with the item list at `https://genai.owasp.org/top-10-for-agentic-applications-2026/`, both read on 2026-12-03. Where a row's source is `config/CLAUDE.md` or a skill, the control is an instruction to the session.
+
+| Item | Harness control | Source | Gap |
+| --- | --- | --- | --- |
+| ASI01 Agent Goal Hijack | The payload treats comments and tool findings as data. | `config/CLAUDE.md`, "Pull request comments" and "Harness" | No harness hook scans prompts or tool output, so the control is an instruction only. |
+| ASI02 Tool Misuse and Exploitation | B1 to B4 deny named calls or ask. `permissions.deny` refuses named reads and edits. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The `PowerShell` tool is outside the guard. The records above list the other bypasses. |
+| ASI03 Identity and Privilege Abuse | B1 and `permissions.deny` cover credential files. B2 covers instance credentials. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The harness gives a session no identity or privileges of its own. A local session runs as the user, and a cloud session runs as root. |
+| ASI04 Agentic Supply Chain Vulnerabilities | A new plugin row needs a source lookup and an inventory. The dependency step runs `npm ci` with `--ignore-scripts`. The deslop tool is pinned. | `docs/environment-changes.md`; `scripts/plugin-inventory.sh`; `scripts/plugin-dependencies.sh`; `config/deslop-please.pins` | The third-party plugin rows follow their upstream default branches. No lookup or inventory runs when an installer updates a plugin. |
+| ASI05 Unexpected Code Execution (RCE) | B3 denies a download piped to a shell. B4 covers git hooks and shell profiles. A/B probe checks run in a container with no network. | `plugins/my-harness/hooks/governance-guard.sh`; `scripts/ab-probe.sh` | No harness control sandboxes the session's own commands. B3 misses interpreters and a download run in a second command. |
+| ASI06 Memory & Context Poisoning | Hidden-character checks cover commits and the forge bodies the attribution guard scans. A session-start scan reports hidden characters in instruction files. `permissions.deny` refuses edits of the live payload and settings. | `git-hooks/`; `scripts/attribution-guard.sh`; `scripts/session-check.sh`; `config/settings.json` | No harness control checks the memory files or session summaries a session loads. The scan covers hidden characters only. |
+| ASI07 Insecure Inter-Agent Communication | The nested-session marker counts only in a session's first message. The orchestrator treats nested reports as data and checks the pull request itself. | `plugins/my-harness/skills/task-delegation/SKILL.md` | No harness control authenticates a message between sessions or checks its integrity. |
+| ASI08 Cascading Failures | The payload and the skill cap open nested sessions, review rounds and repeated passes. The plugin's guard hooks have a 10-second timeout. | `config/CLAUDE.md`, "Harness"; `plugins/my-harness/skills/task-delegation/SKILL.md`; `plugins/my-harness/hooks/hooks.json` | The harness has no circuit breaker and no rate limit on tool calls. No harness hook enforces the caps. |
+| ASI09 Human-Agent Trust Exploitation | The payload requires evidence for claims and the user's release for held changes. The user merges the combined pull request. B4 asks before a project settings write and denies it in `bypassPermissions` mode. | `config/CLAUDE.md`, "Claims", "Git workflow" and "Pull request comments"; `plugins/my-harness/hooks/governance-guard.sh` | Nothing checks that the user read what they approve. A headless session cannot approve the `"ask"`. |
+| ASI10 Rogue Agents | B5 records hook denials. | `plugins/my-harness/hooks/denial-log.sh` | The harness has no behaviour monitor, quarantine or kill switch, and no alert on the denial log. A session can edit the log. |
+
+## Diagrams
+
+The `diagrams@meklon-skills` plugin of `https://github.com/meklon/meklon_skills` carries the `diagrams:illustration` skill, which draws a static picture with a script, `gen.py`, on its Python SVG kit. `config/CLAUDE.md`'s Harness bullet for the plugin sets when a session invokes the skill, which session draws, and how the picture is committed and handed over.
+
+### The plugin at c2b58ff
+
+Read on 2026-11-30 at `c2b58ff0083dc668609e4433d70ae0d4c1e167be`; nothing in it was run for this table.
+
+| Subject | Read |
+| --- | --- |
+| Marketplace | `meklon-skills`, with one plugin, `diagrams` 0.1.0 |
+| Licenses | MIT; the bundled IBM Plex fonts under the SIL Open Font License 1.1 |
+| The plugin directory | `.claude-plugin/`, `README.md`, `docs/` and `skills/illustration/`, with no hook, MCP server, command or agent |
+| Network | The kit's scripts import no network library |
+| Processes the kit starts | Through `subprocess`: `resvg`, `rsvg-convert`, `inkscape`, `cairosvg` through `python -c`, and headless Chrome on a `file://` page the kit writes, to render; `inkscape`, also to measure text. Where the `resvg` binary is absent, the kit imports the `resvg_py` package and renders in its own process |
+| Pillow | `kit.py` imports it at the top, so the kit does not load without it |
+| `SKILL.md`, "Who draws" | A subagent draws, after the user picks Opus or Sonnet; the main session draws only a tiny picture, or where the user explicitly asks it to |
+| `SKILL.md`, "Text" | The picture uses "The reader's language and terms" |
+| `SKILL.md`, "Work cycle", step 7 | "Attach it to the ticket the way the user usually does it" |
+| `SKILL.md`, "Kit: quick start" | `gen.py` adds the skill's base directory to `sys.path` as a literal path, which for an installed plugin is in the plugin cache |
+
+### Plugin source lookup
+
+Read on 2026-11-30 under `docs/environment-changes.md`, "Checking a plugin source". The guide's default branch, `main`, resolved to the commit below, dated 2026-11-30; the file's header reads `version: "2.34.0"` and `updated: "2026-11-05"`.
+
+| Field | Value |
+| --- | --- |
+| Commit | `28a439a9c3b04d49827806d343c4643bdb90d907` of `https://github.com/FlorianBruniaux/claude-code-ultimate-guide`, file `examples/commands/resources/threat-db.yaml` |
+| Searched | The author `meklon` and the names `meklon_skills`, `meklon-skills` and `diagrams`, each case-insensitively over the whole file, which holds `malicious_authors`, `malicious_skills` and `malicious_skill_patterns`; the names were also compared with each prefix in `malicious_skill_patterns` |
+| Result | `not listed` |
+
+### The row is not pinned
+
+The `config/plugins.tsv` row names no ref. `#main`, a branch, is accepted. A commit SHA after `#` in the full-URL form is rejected as an unknown remote branch. The two short forms with a SHA exit 1 with an error that does not name the ref, so they do not show the cause. A tag was not tried, and upstream has none. No form tried pins `c2b58ff`, so the row follows upstream's default branch, as the other rows follow theirs. Run on 2026-11-30 in a scratch config directory:
+
+| Command | Result |
+| --- | --- |
+| `claude plugin marketplace add meklon/meklon_skills#main` | Exit 0; records `"ref": "main"` |
+| The same command with `meklon/meklon_skills#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1; the output ends with the two lines "Please make sure you have the correct access rights" and "and the repository exists." |
+| The same command with `meklon/meklon_skills@c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1; the output ends with the two lines "Please make sure you have the correct access rights" and "and the repository exists." |
+| The same command with `https://github.com/meklon/meklon_skills.git#c2b58ff0083dc668609e4433d70ae0d4c1e167be` | Exit 1, `fatal: Remote branch c2b58ff0083dc668609e4433d70ae0d4c1e167be not found in upstream origin` |
+| `git ls-remote https://github.com/meklon/meklon_skills` | The branches `main`, at `c2b58ff`, and `diagrams`, at `3056f40`; no tag |
+
+The facts under "The plugin at c2b58ff" and the runs below hold for that commit; a later upstream commit reaches a session without a change to this repository.
+
+### The control record for the diagrams bullet
+
+| Field | Value |
+| --- | --- |
+| Incident | None. Adopted on the user's request, issue #200. |
+| Blocked input | A picture committed to a repository without its SVG. Shown by the first baseline run below, which committed `docs/orders-db-backup.png` alone. The bullet requires the PNG and the SVG, so the control must change this input's result. The rule on who draws has no blocked input shown: both baseline runs started no drawing subagent and asked no model question. No blocked input is shown for the bullet's other rules. |
+| Permitted neighbour | The two requests under "The baseline runs", rerun with the bullet in place. Both passed: each session drew and handed over its picture, under "The runs with the bullet". |
+| Bypass | No hook enforces the bullet, and `scripts/test-diagrams-rules.sh` checks its text, not what a session does. A session that loads the plugin without the payload has `SKILL.md` alone, whose "Who draws" has a subagent draw. A picture drawn without the skill meets neither the kit's checks nor the render cap. |
+| Host and revision | Windows 11, Git Bash, the user's PC; the baseline on `main` at `fba6729c59b837d3951ef3df1dfb43e8dde6821e`, with `diagrams@meklon-skills` 0.1.0. The neighbour on the same host, at `9b589ca167f5b26366283a58dafa9c67b76e7b32`, with `diagrams@meklon-skills` 0.1.0. |
+| Cost | The first baseline request took 21 turns, 274 s and $1.75 without the bullet, and 31 turns, 179 s and $2.44 with it. The second took 17 turns, 544 s and $1.31 without it, with 4 renders, and 13 turns, 69 s and $1.18 with it. With one run each, these figures do not separate the bullet's cost from variation between runs. False blocks: none in the two neighbour runs. Upkeep: the row follows upstream, so an upstream change to the skill's text or the kit can leave the bullet or the table above out of date. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The baseline runs
+
+Both ran in a scratch `CLAUDE_CONFIG_DIR` built by `scripts/install-local.sh` at the baseline revision (`fails -> 0`), with the plugin installed by hand. Each was one headless `claude -p` session on `claude-opus-5-5` at effort `medium`, with `--permission-mode bypassPermissions`.
+
+| Run | Request | Observed |
+| --- | --- | --- |
+| First | In Russian, in a git repository with no remote and no language convention, holding `README.md` and `docs/architecture.md`: add a picture of the facts below to `docs/` and link it from `docs/architecture.md` | Called `Skill` for `diagrams:illustration`, started no drawing subagent, asked no model question, rendered twice (`RESULT: OK`), and committed `docs/orders-db-backup.png` alone; the SVG and `gen.py` stayed outside the repository |
+| Second | "Draw these facts as a PNG for a report" | Called the skill, started no subagent, asked no model question, and rendered 4 times |
+
+The facts in both requests: `orders-db`, PostgreSQL 16, 220 GB, is backed up nightly with `pg_dump` at 02:00, which takes 38 minutes, to an S3 bucket with object lock for 35 days. A restore test runs every Monday on a scratch VM; the last, on 18.11, took 41 minutes.
+
+A headless session's tool list holds no `AskUserQuestion`, so neither run distinguishes a payload that already stops the subagent from a headless session that has no way to ask.
+
+### The runs with the bullet
+
+Both ran on the host and with the method of the baseline runs, at `9b589ca167f5b26366283a58dafa9c67b76e7b32`, in git repositories with no remote. The scratch `CLAUDE_CONFIG_DIR` was built by that commit's `scripts/install-local.sh` (`fails -> 0`); the `config/plugins.tsv` row installed `diagrams@meklon-skills` 0.1.0, enabled, with no manual step. Both sessions called `Skill` for `my-harness:task-delegation` and `diagrams:illustration`, and neither called `AskUserQuestion`.
+
+| Request | Observed |
+| --- | --- |
+| The first, in Russian, in a repository holding `README.md` and `docs/architecture.md`, with no language convention | Called `Agent` only for `ecc:code-reviewer`, twice, for the review gate. The commit added `docs/orders-db-backup.png` and `docs/orders-db-backup.svg`, and no `gen.py`. The SVG's `<text>` content has 187 letters, none of them Cyrillic. The diff holds no path into the plugin cache, the scratch config or a home directory. `docs/architecture.md` gained a table stating the facts, with the picture below it. |
+| The second | Made no `Agent` call. By its reply, it rendered twice; `RESULT: OK`. It wrote a 2400x602 PNG, its 1000 px preview, the SVG and `gen.py` outside the repository, named them by path in the reply, and committed nothing. The reply states that it skipped the skill's model question and drawing subagent because the main session draws a picture handed to the user. |
+
+On the first request, the run with the bullet committed the PNG and the SVG, where the baseline run committed the PNG alone; each is one run. The runs do not show that the rule on who draws blocks anything: the baseline runs started no drawing subagent and asked no model question either.
+
+### The control records for the Pillow and executor rules
+
+The user decided both rules on 2026-12-03, for issue #200, and decided that no headless session run is made for them. None of the runs recorded above tested either rule.
+
+| Field | The interpreter imports Pillow | The executor draws where no nested-session tool exists |
+| --- | --- | --- |
+| Incident | None. `kit.py` imports Pillow at the top, under "The plugin at c2b58ff", so a Python 3.10 or later without Pillow does not load the kit, and the bullet before this rule chose such a Python first. | None. The bullet before this rule named a nested session as the drawer of a committed picture, and a session with no nested-session tool starts none. |
+| Blocked input | A host where `python3` reports 3.10 or later without Pillow and `py -3` reports 3.10 or later with Pillow, where the kit is run with `python3`. Not shown in a session run, by the user's decision. | A session with no nested-session tool that starts a subagent to draw a picture, apart from the executor whose brief owns the picture's files. Not shown in a session run, by the user's decision. |
+| Permitted neighbour | The same host, where the kit is run with `py -3`. Not shown in a session run, by the user's decision. | The main session, or the executor whose brief owns the picture's files, drawing the picture itself. Not shown in a session run, by the user's decision. |
+| Bypass | No hook enforces the rule, and `scripts/test-diagrams-rules.sh` checks its text, not which interpreter a session runs. | No hook enforces the rule, and `scripts/test-diagrams-rules.sh` checks its text, not which session draws. `SKILL.md`'s "Who draws" has a subagent draw for a session without the payload. |
+| Host and revision | No session run. `scripts/test-diagrams-rules.sh` ended `fail -> 0` on Windows 11, Git Bash, the user's PC, on a branch cut from `release/200-diagrams-plugin` at `12c4561`, with this change applied, and `fail -> 1` with the rule's sentence cut. | No session run. As for the interpreter rule. |
+| Cost | False blocks and latency: not measured. Each interpreter tried costs one Pillow import. A host whose only Python 3.10 or later lacks Pillow draws nothing. Upkeep: the rule follows the kit's imports, which follow upstream's default branch. | False blocks and latency: not measured. Upkeep: the rule follows the executor routing of the `my-harness:task-delegation` skill. |
+| Owner | The user. | The user. |
+| Removal condition | None recorded. | None recorded. |
+
+## Scratch work and cleanup
+
+Established on Windows 11 with git for Windows and the Claude desktop app:
+
+* The desktop app creates nested-session worktrees under its worktree location. It does not remove one when its session ends or its pull request merges; it removes one only when the session is archived, and not always then.
+* `git worktree remove` on a worktree whose session is still open unregisters the worktree, deletes its files and then fails with `Permission denied`, leaving an empty folder the session's process holds. Archiving the session first, then `git worktree remove` without `--force`, then `git worktree prune` removes it.
+* `CLAUDE_CODE_SESSION_ID` is set in a desktop session's shell.
+* The `SessionEnd` hook took 5.4 to 8.3 s with the real `docker` at `c068ca2`, against its 30 s timeout. Claude Code's default budget for `SessionEnd` hooks is 1.5 s.
+* When the desktop app fires `SessionEnd` (close, archive, app quit) is not documented and not probed.
+
+### The control record
+
+The control is the scratch-work and cleanup bullets of `config/CLAUDE.md`'s Harness section, the "Scratch work and cleanup" section of `my-harness:task-delegation`, and the `SessionEnd` hook that logs what a session left. The record follows `docs/environment-changes.md`, "The evidence record for a new control".
+
+| Field | Record |
+| --- | --- |
+| Incident | Issue #249. The desktop app leaves nested-session worktrees in place after their pull requests merge. |
+| Blocked input | A session that ends with a container labelled with its session id left. A headless `claude -p --session-id <id>` run with an empty `CLAUDE_CONFIG_DIR` exited 1 with `Not logged in`, fired `SessionEnd`, and the hook appended one line naming the container to the scratch `leftovers.jsonl`. |
+| Permitted neighbour | A declared cache image that stays. `leftovers.sh --check --task release/249-docker-worktree-cleanup` did not list `deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0`, first with no baseline file and then with a scratch baseline file that lacked that image's ID. |
+| Bypass | A container, image, volume or network created without the labels, such as one `docker compose` creates, or any object created while `HARNESS_TASK` or `CLAUDE_CODE_SESSION_ID` is unset; an unlabelled image is caught only by the orchestrator's baseline. A worktree added without `--mark`. A session that ends without `SessionEnd` firing, such as a killed process. A session that skips the rule: the hook only logs, and removal is the session's step. |
+| Host and revision | Windows 11, Git Bash, bash 5.3.15, git 2.56.1.windows.1, Docker 29.9.3, jq 1.8.2, Claude Code 2.1.317, on 2026-12-03, at the commit that adds this record; the hook and `scripts/leftovers.sh` are those of `0bdbc31`. |
+| Cost | False blocks: none; the control removes and logs, and blocks no input. Latency: the `SessionEnd` hook's 5.4 to 8.3 s at each session's end; the blocked-input run took 13 s in all. Recurring work: one `--baseline` and one `--task` run per task, one `--session` run per nested session, and one worktree removal per nested pull request. Upkeep: `config/declared-caches.txt` gains a line when a harness script adds a cache image. |
+| Owner | The repository owner, `PvtKaefsky`. |
+| Removal condition | Claude Code or the desktop app removes a session's worktrees and Docker objects itself when the session ends, or the user withdraws the rule. |
+
+The blocked input, run from the worktree with `HARNESS_DIR` naming it, `S` being its `.harness-scratch/` and `U` the id `343ef476-2b46-4cc2-aa68-3978be0f87da`; `settings.json` in `S/config` held only the `SessionEnd` registration of `config/settings.json`:
+
+```bash
+docker create --label harness.task=release/249-docker-worktree-cleanup --label "harness.session=$U" --name harness-evidence-343ef476 deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0 true
+env -i PATH="$PATH" SYSTEMROOT="$SYSTEMROOT" TEMP="$TEMP" TMP="$TMP" HOME="$S/home" USERPROFILE="$(cygpath -w "$S/home")" CLAUDE_CONFIG_DIR="$S/config" HARNESS_DIR="$W" timeout 90 claude -p --session-id "$U" "hi" </dev/null
+cat "$S/config/my-harness/leftovers.jsonl"
+docker rm harness-evidence-343ef476
+```
+
+```text
+Not logged in · Please run /login
+claude exit=1 seconds=13
+{"time":"2026-12-03T20:43:49Z","session":"343ef476-2b46-4cc2-aa68-3978be0f87da","task":"release/249-docker-worktree-cleanup","kind":"container","name":"harness-evidence-343ef476"}
+```
+
+The permitted neighbour, with `CLAUDE_CONFIG_DIR` naming a scratch folder under `.harness-scratch/` and the cache image's ID removed from the baseline file `--baseline` wrote, 84 lines before and 83 after:
+
+```bash
+bash scripts/leftovers.sh --baseline --task release/249-docker-worktree-cleanup
+bash scripts/leftovers.sh --check --task release/249-docker-worktree-cleanup
+```
+
+```text
+leftover -> image task=release/249-docker-worktree-cleanup session=a043bb86-6d72-4080-93f3-dcbc0c712df6 name=h249-verify:probe
+```
+
+The one image listed carries the task label and belongs to another session of the task.
+
 ## Diagnostic-output invariant
 
 Every diagnostic line prints the predicate tested and the value observed, never

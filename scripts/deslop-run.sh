@@ -159,7 +159,7 @@ COPY='mkdir /tmp/src && tar -C /tmp/src -xif - && (cd /tmp/src && find . -path "
   tar -C /tmp/src --exclude=.git --exclude=node_modules --anchored --no-wildcards -X /tmp/skip -cf - . | tar -C /work -xf - ||
   { echo "copy of the tree -> failed" >&2; exit 2; }
 exec deslop-please "$@"'
-stream | dkenv docker run -i --rm --name "$NAME" --pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges \
+stream | dkenv docker run -i --rm --name "$NAME" ${HARNESS_LABELS[@]+"${HARNESS_LABELS[@]}"} --pids-limit 4096 --cap-drop ALL --security-opt no-new-privileges \
   ${MOUNTS[@]+"${MOUNTS[@]}"} "$TAG" bash -o pipefail -c "$COPY" deslop-run ${ARGS[@]+"${ARGS[@]}"}
 codes=("${PIPESTATUS[@]}")
 code=${codes[1]}

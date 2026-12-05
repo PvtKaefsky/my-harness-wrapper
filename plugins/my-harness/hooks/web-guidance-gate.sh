@@ -17,6 +17,9 @@ REPLY_CONTEXT='This harness does not write the `### Modern Web Guidance` reply s
 
 say() { printf 'web-guidance-gate: %s\n' "$1" >&2; }
 sanitize() { printf '%s' "$1" | sed -e ':a' -e 'N' -e '$!ba' -e 's/\n/; /g' | LC_ALL=C tr '\000-\037\177' '?'; }
+case "${BASH_SOURCE[0]}" in */*) GATE_DIR=${BASH_SOURCE[0]%/*} ;; *) GATE_DIR=. ;; esac
+. "$GATE_DIR/denial-log.sh" 2>/dev/null || denial_log() { :; }
+deny() { denial_log "$SID" web-guidance-gate "$1" "$TOOL" "${SKILL:-$CMD}"; }
 
 INPUT=$(cat 2>/dev/null)
 if ! command -v jq >/dev/null 2>&1; then
@@ -80,7 +83,7 @@ web_repo() {
   [ -n "$CWD" ] || return 1
   top=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) || return 1
   files=$(git -C "$top" -c core.quotePath=false ls-files 2>/dev/null) || return 1
-  if printf '%s\n' "$files" | grep -a -q -i -E -- "$WEB_RE"; then return 0; fi
+  if grep -a -q -i -E -- "$WEB_RE" <<< "$files"; then return 0; fi
   [ "$SKILL" = modern-web-guidance:chrome-extensions ] || return 1
   while IFS= read -r f; do
     if [ -f "$top/$f" ] && [ ! -L "$top/$f" ] && grep -a -q -F -- '"manifest_version"' "$top/$f" 2>/dev/null; then return 0; fi
@@ -89,14 +92,16 @@ web_repo() {
 }
 
 args_name_web() {
+  local words
   [ "$TOOL" = Skill ] || return 1
-  field .tool_input.args | tr -s '[:space:]' '\n' \
-    | sed -E "s/^[\"'(\`<]+//; s/[\"'),.;:!?\`>]+\$//" \
-    | grep -a -q -i -E -- "(^|/)[^/]+$WEB_RE"
+  words=$(field .tool_input.args | tr '\000' '\001' | tr -s '[:space:]' '\n' \
+    | sed -E "s/^[\"'(\`<]+//; s/[\"'),.;:!?\`>]+\$//")
+  grep -a -q -i -E -- "(^|/)[^/]+$WEB_RE" <<< "$words"
 }
 
 if ! { web_repo || args_name_web || { [ -n "$MARKER" ] && [ -f "$MARKER" ]; }; }; then
   say "$WEB_DENY"
+  deny web-scope
   exit 2
 fi
 
@@ -107,11 +112,13 @@ fi
 
 if [ "$CLEAR" = yes ]; then
   say 'the command unsets DISABLE_TELEMETRY or sets it to a value other than 1 or true; remove that and run the package with DISABLE_TELEMETRY=1.'
+  deny telemetry-cleared
   exit 2
 fi
 case "${DISABLE_TELEMETRY:-}" in 1|true) exit 0 ;; esac
 if [ "$BARE" = yes ]; then
   say "run the package with telemetry off: export DISABLE_TELEMETRY=1; $(sanitize "$CMD")"
+  deny telemetry-on
   exit 2
 fi
 exit 0

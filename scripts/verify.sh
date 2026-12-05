@@ -164,8 +164,13 @@ canon_path() {
   printf '%s' "$m" | LC_ALL=C tr 'A-Z' 'a-z'
 }
 hook_run() {
-  if [ -n "$HOOK_HARNESS_DIR" ]; then HARNESS_DIR=$HOOK_HARNESS_DIR bash -c "$1"
-  else env -u HARNESS_DIR bash -c "$1"; fi
+  local scratch rc
+  scratch=$(mktemp -d 2>/dev/null) || return 125
+  if [ -n "$HOOK_HARNESS_DIR" ]; then CLAUDE_CONFIG_DIR=$scratch HARNESS_DIR=$HOOK_HARNESS_DIR bash -c "$1"
+  else CLAUDE_CONFIG_DIR=$scratch env -u HARNESS_DIR bash -c "$1"; fi
+  rc=$?
+  rm -rf "$scratch"
+  return "$rc"
 }
 guard_clean_check() {
   local input=$1 in_rc=$2 cmd=$3 cmd_rc=$4 event=$5 what=$6 err rc show ok=no
@@ -308,6 +313,102 @@ plugin_version_check() {
   fi
 }
 
+DIAGRAMS_PROBE='import os, sys
+out = os.dup(1)
+null = os.open(os.devnull, os.O_WRONLY)
+os.dup2(null, 1)
+os.dup2(null, 2)
+
+def say(text):
+    os.write(out, (" ".join(text.split()) + "\n").encode("ascii", "backslashreplace"))
+
+say("python %d.%d.%d" % tuple(sys.version_info[:3]))
+try:
+    import PIL
+    say("pillow " + PIL.__version__)
+    import importlib.util
+    for name in sys.argv[1:]:
+        say("module " + name + (" yes" if importlib.util.find_spec(name) else " no"))
+except BaseException:
+    pass
+'
+diagrams_show() {
+  local shown
+  shown=$(sanitize "$(cap "$1")")
+  printf '%s' "${shown//FAIL/fail}"
+}
+diagrams_run() {
+  (cd / && env -u PYLAUNCHER_ALLOW_INSTALL -u PYLAUNCHER_ALWAYS_INSTALL PYTHON_MANAGER_AUTOMATIC_INSTALL=false \
+    timeout -k 0.5 4 "$@" -B -c "$DIAGRAMS_PROBE" resvg_py cairosvg </dev/null)
+}
+diagrams_has() {
+  local name
+  for name; do
+    if [[ $name == /* ]]; then [ -e "$name" ] && return; else type -P "$name" >/dev/null && return; fi
+  done
+  return 1
+}
+diagrams_report() {
+  local cand out version name module answer rest i=0 modules="" python=absent pillow=absent renderer=""
+  local nopy="lookups not run, no Python 3.10 or later with Pillow was found for a module lookup"
+  local -a cmd=() found=() programs=() outs=()
+  if ! type -P timeout >/dev/null; then
+    python="not looked for, timeout is not on PATH"
+    pillow="not looked for"
+    nopy="lookups not run, timeout is not on PATH, so no Python was looked for a module lookup"
+  else
+    exec 3< <(diagrams_run python3 2>/dev/null) 4< <(diagrams_run python 2>/dev/null) 5< <(diagrams_run py -3 2>/dev/null)
+    IFS= read -r -d '' 'outs[0]' <&3
+    IFS= read -r -d '' 'outs[1]' <&4
+    IFS= read -r -d '' 'outs[2]' <&5
+    exec 3<&- 4<&- 5<&-
+    for cand in python3 python "py -3"; do
+      out=${outs[i]//$'\r'/}
+      i=$((i + 1))
+      [[ $'\n'$out =~ $'\n'python\ (([0-9]{1,4})\.([0-9]{1,4})\.[0-9]{1,4}) ]] || continue
+      version=${BASH_REMATCH[1]}
+      if [ "${BASH_REMATCH[2]}" -lt 3 ] || { [ "${BASH_REMATCH[2]}" -eq 3 ] && [ "${BASH_REMATCH[3]}" -lt 10 ]; }; then
+        echo "diagrams kit, $cand -> Python $version, too old, the kit needs 3.10 or later"
+        continue
+      fi
+      answer=$(printf '%s\n' "$out" | sed -n 's/^pillow //p')
+      [ -n "$answer" ] || continue
+      read -r -a cmd <<< "$cand"
+      found=("${cmd[@]}")
+      python="$cand, $version"
+      pillow=$answer
+      modules=$out
+      break
+    done
+  fi
+  echo "diagrams kit, the first of python3, python and py -3 that reports 3.10 or later and imports Pillow -> $python"
+  echo "diagrams kit, Pillow -> $(diagrams_show "$pillow")"
+  rest=${KIT_RENDERER:-resvg,rsvg,inkscape,cairosvg,chrome},
+  while [ -z "$renderer" ] && [ -n "$rest" ]; do
+    read -r name <<< "${rest%%,*}"
+    rest=${rest#*,}
+    module=""
+    case $name in
+      resvg) programs=(resvg); module=resvg_py ;;
+      rsvg) programs=(rsvg-convert) ;;
+      inkscape) programs=(inkscape) ;;
+      cairosvg) programs=(); module=cairosvg ;;
+      chrome) programs=(google-chrome google-chrome-stable chromium chromium-browser chrome
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome") ;;
+      *) renderer="lookups not run, error: unknown renderer $name"; break ;;
+    esac
+    if diagrams_has ${programs[@]+"${programs[@]}"}; then renderer=$name
+    elif [ -z "$module" ]; then continue
+    elif [ "${#found[@]}" -eq 0 ]; then renderer=$nopy
+    else
+      answer=$(printf '%s\n' "$modules" | sed -n "s/^module $module //p")
+      if [ "$answer" = yes ]; then renderer=$name
+      elif [ "$answer" != no ]; then renderer="lookups not run, error: $cand gave no answer for module $module"; fi
+    fi
+  done
+  echo "diagrams kit, the first renderer in the kit's order that is found (a renderer being found does not show that it draws) -> $(diagrams_show "${renderer:-absent}")"
+}
+
 run id
 echo "HOME -> ${HOME:-}"
 run ls -ld ~/.claude /root/.claude /home/user/.claude
@@ -356,6 +457,7 @@ elif [ -z "$PLUGIN_IDS" ]; then CLI_PLUGINS=no
 else CLI_PLUGINS=yes; fi
 echo "CLI_PLUGINS -> $CLI_PLUGINS"
 echo "plugin ids -> $(sanitize "${PLUGIN_IDS:-none}")"
+diagrams_report
 
 LIVE_SETTINGS_STATE=$(jq -r 'if type == "object" then (if has("enabledPlugins") then "key present" else "key absent" end) else "top level is " + type end' "$LIVE_DIR/settings.json" 2>/dev/null)
 if [ ! -f "$LIVE_DIR/settings.json" ]; then LIVE_SETTINGS_STATE="file absent"
@@ -611,7 +713,7 @@ else
   GUARD_ERR=$(printf '%s' "$GUARD_INPUT" | hook_run "$GUARD_CMD" 2>&1 >/dev/null); GUARD_RC=$?
   if [ "$GUARD_RC" -ne 2 ]; then
     GUARD_SHOW="exit=$GUARD_RC"
-  elif printf '%s\n' "$GUARD_ERR" | grep -a -q -F -- "$GUARD_MARK"; then
+  elif grep -a -q -F -- "$GUARD_MARK" <<<"$GUARD_ERR"; then
     GUARD_SHOW="exit=2 carrying $GUARD_MARK"
     GUARD_OK=yes
   else
@@ -639,7 +741,7 @@ else
   POST_ERR=$(printf '%s' "$POST_INPUT" | hook_run "$POST_CMD" 2>&1 >/dev/null); POST_RC=$?
   if [ "$POST_RC" -ne 2 ]; then
     POST_SHOW="exit=$POST_RC"
-  elif printf '%s\n' "$POST_ERR" | grep -a -q -F -- "$POST_MARK"; then
+  elif grep -a -q -F -- "$POST_MARK" <<<"$POST_ERR"; then
     POST_SHOW="exit=2 carrying $POST_MARK"
     POST_OK=yes
   else
@@ -1074,11 +1176,11 @@ ht_case() {
   else
     printf '%s\n' "$msg" > "$HT_ROOT/message"
     err=$(ht_git commit -q --allow-empty -F "$HT_ROOT/message" 2>&1 >/dev/null); rc=$?
-    shown=$(printf '%s\n' "$err" | grep -a -m1 -F -- "$mark") \
-      || shown=$(printf '%s\n' "$err" | grep -a -m1 -F -- 'harness ') || shown=$err
+    shown=$(grep -a -m1 -F -- "$mark" <<<"$err") \
+      || shown=$(grep -a -m1 -F -- 'harness ' <<<"$err") || shown=$err
     show="exit=$rc [$(sanitize "$(cap "$shown")")]"
     if [ "$want" = refused ]; then
-      [ "$rc" -eq 0 ] || ! printf '%s\n' "$err" | grep -a -q -F -- "$mark" || ok=yes
+      [ "$rc" -eq 0 ] || ! grep -a -q -F -- "$mark" <<<"$err" || ok=yes
     else
       [ "$rc" -ne 0 ] || ok=yes
     fi
