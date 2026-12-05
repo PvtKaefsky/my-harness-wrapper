@@ -570,6 +570,7 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | --- | --- |
 | `scripts/plugin-inventory.sh <plugin dir>` prints every hook event, matcher and command, MCP server, command, agent and skill the plugin registers. | `scripts/test-plugin-inventory.sh` |
 | `docs/environment-changes.md` makes the script's output part of a new plugin row's evidence record. | `scripts/test-plugin-inventory.sh` |
+| The `description` in each `plugins/*/.claude-plugin/plugin.json` is at most 500 characters, the limit claude.ai's plugin upload enforces. | `scripts/test-plugin-inventory.sh` |
 
 ## Scratch work and cleanup
 
