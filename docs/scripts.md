@@ -4441,6 +4441,7 @@ its check reads `fail`.
 | --- | --- |
 | `test-<name>.sh`, one per `scripts/test-*.sh` in the tree | `bash scripts/test-<name>.sh`, run from the tree's root with standard input from `/dev/null`, exits 0 and its last line, carriage returns removed, is `fail -> 0`. |
 | `plugin-description-length` | The `description` in every `plugins/*/.claude-plugin/plugin.json` of the tree is at most 500 characters, counted by `jq`'s `length`; a manifest `jq` cannot read fails it. |
+| `adr-operator-naming` | No `*.md` under the tree's `docs/adr/` holds `пользовател` or the word `user`, each also with a capital first letter, outside backticks; a tree without `docs/adr/` passes it. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
 A test script absent from a tree produces no line, so a test the candidate adds

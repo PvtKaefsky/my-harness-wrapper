@@ -58,6 +58,14 @@ done
 record plugin-description-length "$status" "$(elapsed "$start")"
 
 start=$EPOCHREALTIME
+status=pass
+hits=$(cd "$TREE" && find docs/adr -name '*.md' -exec awk '{ l = $0; gsub(/`[^`]*`/, "", l) }
+  l ~ /(П|п)ользовател|(^|[^A-Za-z0-9_])[Uu]ser([^A-Za-z0-9_]|$)/ { print FILENAME ":" FNR ": " $0 }' {} + 2>/dev/null)
+echo "operator nouns outside backticks in docs/adr -> ${hits:-none}"
+[ -z "$hits" ] || status=fail
+record adr-operator-naming "$status" "$(elapsed "$start")"
+
+start=$EPOCHREALTIME
 status=fail
 sha=$(git -C "$TREE" rev-parse --verify HEAD 2>&1); code=$?
 echo "git -C $TREE rev-parse --verify HEAD -> exit=$code value=$sha"
