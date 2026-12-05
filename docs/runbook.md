@@ -982,9 +982,10 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    in its description. Where the runner exited 2, it stays a draft stating
    "A/B not run".
 10. The orchestrator asks you in its conversation to approve the combined ADR.
-    Each change you request goes through a nested session and the review gate
-    and updates the ADR. Then the probe, where one ran, runs again, and the
-    orchestrator asks again.
+    The message carries the combined ADR's full text, and each later ask
+    carries it again. Each change you request goes through a nested session
+    and the review gate and updates the ADR. Then the probe, where one ran,
+    runs again, and the orchestrator asks again.
 11. On your approval, one nested session makes a commit that sets `Принято` in
     the combined ADR's `Статус` line and in the `Статус` cell of its index row,
     and changes nothing else. That commit gets no ADR, no ponytail pass and no

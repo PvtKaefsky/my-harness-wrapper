@@ -13,9 +13,10 @@ records why its change was made. Every pull request a session opens carries a
 Russian decision record (ADR) under `docs/adr/` and links it on its body's
 first line. A mechanical pull request links its parent's ADR there and carries
 none. You approve a standalone or combined ADR in the session's conversation,
-and the orchestrator approves each child's by merging its pull request. A
-standalone or combined ADR opens with `Постановка задачи`, the task as it was
-set. `Альтернативы` gives each option's `Итог` and its `Основание`. The
+from its full text in the message that asks, and the orchestrator approves
+each child's by merging its pull request. A standalone or combined ADR opens
+with `Постановка задачи`, the task as it was set. `Альтернативы` gives each
+option's `Итог` and its `Основание`. The
 optional `Изменения в ходе работы` and `Итоги` record changes after the task
 began and the results the work established. An ADR records decisions with
 their evidence and sources, and no account of how a session worked. A

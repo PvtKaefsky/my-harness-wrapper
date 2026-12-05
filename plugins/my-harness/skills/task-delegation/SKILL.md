@@ -700,6 +700,9 @@ report states "A/B not run".
 
 After the probe, or after verification where no probe runs, the orchestrator
 asks the user in its conversation to approve the standalone or combined ADR.
+The message that asks for that approval, and each later ask, carries the
+ADR's full text as it reads at the head the approval is asked about; a child's
+ADR is not copied into the conversation.
 
 - Each change the user requests there goes through a nested session and the
   review gate and updates the ADR, which its brief owns. Then the probe, where
@@ -830,7 +833,8 @@ question the ADR raises, and the answer enters `Решение` as a decision.
 After the probe, or after verification where no probe runs, the session does
 step 10 of the orchestrated path itself. It asks the user to approve the ADR,
 makes each change they request as it makes any other change on this path, runs
-the probe again where one ran, and asks again. On approval, it makes the
+the probe again where one ran, and asks again. Each ask carries the ADR's full
+text, as step 10 states. On approval, it makes the
 status-only commit and runs `scripts/adr-check.sh --approved` on the new head.
 It reports the pull request ready to merge only after that commit and a pass.
 
