@@ -49,6 +49,15 @@ for path in "$TREE"/scripts/test-*.sh; do
 done
 
 start=$EPOCHREALTIME
+status=pass
+for manifest in "$TREE"/plugins/*/.claude-plugin/plugin.json; do
+  len=$(jq -r '.description | length' "$manifest" 2>/dev/null)
+  echo "jq .description length ${manifest#"$TREE/"} -> ${len:-unreadable}"
+  [[ "$len" =~ ^[0-9]+$ ]] && [ "$len" -le 500 ] || status=fail
+done
+record plugin-description-length "$status" "$(elapsed "$start")"
+
+start=$EPOCHREALTIME
 status=fail
 sha=$(git -C "$TREE" rev-parse --verify HEAD 2>&1); code=$?
 echo "git -C $TREE rev-parse --verify HEAD -> exit=$code value=$sha"
