@@ -1,6 +1,6 @@
 # ADR-MHW-281: описание плагина не длиннее 500 символов
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-05
 - Pull request: [#281](https://github.com/PvtKaefsky/my-harness-wrapper/pull/281)
 - Задачи: [#280](https://github.com/PvtKaefsky/my-harness-wrapper/issues/280)
