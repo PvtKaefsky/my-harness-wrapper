@@ -145,7 +145,7 @@ in such an ADR carries its own ADR, even where it would be mechanical.
 On the orchestrated path, `my-harness:task-delegation` sets the steps. On the
 subagent path, the session takes these:
 
-1. After the probe, or after verification where no probe runs, ask the user to approve the ADR.
+1. After the probe, or after verification where no probe runs, ask the user to approve the ADR. With that message, and with each later ask, give the user in the conversation a copy of the ADR as a Markdown file: the ADR's own `.md` file as it reads at the head the approval is asked about, unchanged; where the session has no tool that sends a file to the user, the message carries the ADR's full text instead and says so.
 2. Make each change the user requests through the review gate, and update the ADR. Then run the probe again, where one ran, and ask again.
 3. On approval, make a commit that sets `Принято` in the ADR's `Статус` line and in the `Статус` cell of its index row, and changes nothing else. It carries no ADR of its own, no ponytail pass and no new probe, and may follow the version bump.
 4. On the new head, run the check with `--approved`. Report the pull request ready to merge only after that commit and a pass.

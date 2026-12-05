@@ -91,6 +91,9 @@ INDEX_ROW='he pull request that adds a standalone or combined ADR adds its index
 CHILD_ROW='child'"'"'s pull request adds none'
 USER_APPROVES='in the session'"'"'s conversation, with requested changes or without'
 AFTER_PROBE='fter the probe, or after verification where no probe runs'
+ASK_FILE='a copy of the ADR as a Markdown file: the ADR'"'"'s own `.md` file as it reads at the head the approval is asked about, unchanged'
+NO_FILE_TOOL='where the session has no tool that sends a file to the user, the message carries the ADR'"'"'s full text instead and says so'
+NO_CHILD_SENT='a child'"'"'s ADR is not sent'
 NO_FURTHER='carries no ADR of its own, no ponytail pass and no new probe, and may follow the version bump'
 READY_TO_MERGE='ready to merge only after that commit and a pass'
 SECTIONS=('Постановка задачи' Контекст Ограничения Решение Последствия Альтернативы 'Изменения в ходе работы' Итоги Проверка 'Риски и непроверенное' Развёртывание Совместимость Исследование 'Дочерние решения' 'Связанные решения')
@@ -134,6 +137,7 @@ check 'payload: who approves a standalone or combined ADR' states DOCS 'he user 
 check 'payload: who approves a child' states DOCS 'he orchestrator approves a child'"'"'s ADR by verifying and merging the child'"'"'s pull request'
 check 'payload: the combined-ADR part sets each child to Принято' states DOCS 'combined ADR' 'sets the `Статус` of every merged child'"'"'s ADR to `Принято`'
 check 'payload: when the approval is asked for' states DOCS "$AFTER_PROBE" 'the orchestrator, or the session on the subagent path, asks the user'
+check 'payload: the approval ask comes with the ADR file' states DOCS "$ASK_FILE" "$NO_FILE_TOOL" "$NO_CHILD_SENT"
 check 'payload: a change the user requests' states DOCS 'ach change the user requests there goes through a nested session and the review gate and updates the ADR' 'then the probe, where one ran, runs again' 'asked for again'
 check 'payload: the status-only commit' states DOCS 'n approval, one nested session, or the session itself on the subagent path, makes a commit that sets `Принято`' '`Статус` line' 'the `Статус` cell of its index row' 'changes nothing else'
 check 'payload: what the status-only commit skips' states DOCS "That commit $NO_FURTHER"
@@ -250,6 +254,7 @@ check 'skill: the status Принято' states STATUSES '| `Принято` | A
 check 'skill: who approves a standalone or combined ADR' states APPROVAL '| Standalone or combined | The user' "$USER_APPROVES"
 check 'skill: who approves a child, and who sets its status' states APPROVAL '| A child'"'"'s | The orchestrator, by verifying and merging the child'"'"'s pull request | The combined-ADR part' 'every merged child'"'"'s ADR'
 check 'skill: when the approval is asked for' states APPROVAL "$AFTER_PROBE" 'ask the user to approve the ADR'
+check 'skill: the approval ask comes with the ADR file' states APPROVAL "$ASK_FILE" "$NO_FILE_TOOL"
 check 'skill: a change the user requests' states APPROVAL 'ach change the user requests' 'the review gate' 'update the ADR'
 check 'skill: the probe and the question again' states APPROVAL 'probe again' 'where one ran' 'ask again'
 check 'skill: the status-only commit' states APPROVAL 'n approval' 'a commit that sets `Принято`' '`Статус` line' '`Статус` cell of its index row' 'changes nothing else'
@@ -329,6 +334,7 @@ check 'delegation: an index conflict keeps every row' states TD_VERIFY 'a confli
 check 'delegation: an index-only return is outside the bound' states TD_VERIFY 'A return whose only cause is a conflict in' 'does not count toward the bound on returns per failed verification'
 check 'delegation: the check before the combined pull request leaves draft' states TD_COMBINED 'leaves draft' '`scripts/adr-check.sh`' 'exits 0'
 check 'delegation: when the approval is asked for' states TD_APPROVAL "$AFTER_PROBE" 'the orchestrator asks the user in its conversation to approve the standalone or combined ADR'
+check 'delegation: the approval ask comes with the ADR file' states TD_APPROVAL "$ASK_FILE" "$NO_FILE_TOOL" "$NO_CHILD_SENT"
 check 'delegation: a change the user requests' states TD_APPROVAL 'ach change the user requests there goes through a nested session and the review gate and updates the ADR'
 check 'delegation: the probe and the question again' states TD_APPROVAL 'hen the probe, where one ran, runs again, and the orchestrator asks again'
 check 'delegation: who makes the status-only commit' states TD_APPROVAL 'n approval, one nested session makes' 'commit'
