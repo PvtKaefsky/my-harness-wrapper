@@ -14,10 +14,10 @@ claude.ai не принимает пакет плагина `my-harness` вер�
 
 | Факт | Источник |
 | --- | --- |
-| claude.ai отвечает на загрузку пакета, собранного на `f54d244`: `Plugin validation failed: Plugin description must be at most 500 characters.` | загрузка пользователем, [#280](https://github.com/PvtKaefsky/my-harness-wrapper/issues/280) |
+| claude.ai отвечает на загрузку пакета, собранного на `f54d244`: `Plugin validation failed: Plugin description must be at most 500 characters.` | загрузка, выполненная `PvtKaefsky`, [#280](https://github.com/PvtKaefsky/my-harness-wrapper/issues/280) |
 | Длина описания: 505 на `f54d244` и `1880417`, 453 на `6220455`, 452 на `a90a253`, 400 на `d5b348c` | `jq -r '.description \| length' plugins/my-harness/.claude-plugin/plugin.json` на каждом коммите |
-| `claude plugin validate` пропускает пакет с профилем по умолчанию и с `--profile directory`; во втором случае единственный отказ касается отсутствующего `LICENSE` | запуск пользователем, [#280](https://github.com/PvtKaefsky/my-harness-wrapper/issues/280) |
-| claude.ai принял пакет 0.9.0, в котором тоже нет `LICENSE` | загрузка пользователем, [#280](https://github.com/PvtKaefsky/my-harness-wrapper/issues/280) |
+| `claude plugin validate` пропускает пакет с профилем по умолчанию и с `--profile directory`; во втором случае единственный отказ касается отсутствующего `LICENSE` | запуск, выполненный `PvtKaefsky`, [#280](https://github.com/PvtKaefsky/my-harness-wrapper/issues/280) |
+| claude.ai принял пакет 0.9.0, в котором тоже нет `LICENSE` | загрузка, выполненная `PvtKaefsky`, [#280](https://github.com/PvtKaefsky/my-harness-wrapper/issues/280) |
 
 Из этих фактов следует, что `claude plugin validate` не проверяет длину описания, а отсутствие `LICENSE` не помешало загрузке 0.9.0 в claude.ai.
 
@@ -44,11 +44,11 @@ claude.ai не принимает пакет плагина `my-harness` вер�
 
 | Вариант | Итог | Основание |
 | --- | --- | --- |
-| Охват проверки: каждый плагин в `plugins/` | принят | решение пользователя |
-| Охват проверки: только `my-harness` | отклонён | решение пользователя проверять каждый плагин |
+| Охват проверки: каждый плагин в `plugins/` | принят | решение `PvtKaefsky` |
+| Охват проверки: только `my-harness` | отклонён | решение `PvtKaefsky` проверять каждый плагин |
 | Место проверки: `scripts/test-plugin-inventory.sh` | принят | скрипт проверяет инвентаризацию плагинов (`scripts/plugin-inventory.sh`) и её правило в `docs/environment-changes.md` (`scripts/test-plugin-inventory.sh`) |
 | Место проверки: `scripts/test-deslop-rules.sh` | отклонён | скрипт проверяет правила прохода deslop и плагин `plugins/deslop-please` (`scripts/test-deslop-rules.sh`) |
-| Запись об ограничении: раздел «Packaging plugins for claude.ai» в `docs/runbook.md` | принят | решение пользователя |
+| Запись об ограничении: раздел «Packaging plugins for claude.ai» в `docs/runbook.md` | принят | решение `PvtKaefsky` |
 
 ## Изменения в ходе работы
 
