@@ -71,7 +71,7 @@ Pull request, открытые до слияния изменения, не ме
 - `scripts/adr-check.sh --approved` сообщает об ошибке, если у отдельного или сводного ADR либо у любого его дочернего ADR статус не `Принято`.
 - `scripts/adr-check.sh` знает разделы `Постановка задачи`, `Изменения в ходе работы` и `Итоги`, требует `Постановка задачи` в отдельном или сводном ADR, отклоняет её в дочернем и отклоняет строку `Альтернативы` с другим значением `Итог`.
 - Pull request, которые меняют решения этого изменения до слияния [#203](https://github.com/PvtKaefsky/my-harness-wrapper/pull/203), обновляют ADR с этими решениями и не добавляют новых ADR.
-- Эти pull request не меняют номера версий.
+- Эти pull request не меняют номера версий, кроме одного, который содержит только повышение версий, идёт последним и поднимает `BOOTSTRAP_VERSION` и версию `my-harness` выше версий `main`.
 - Ветка `platform/codex` не меняется.
 
 ## Последствия
@@ -100,6 +100,7 @@ Pull request, открытые до слияния изменения, не ме
 | Шаблоны: правила в `config/CLAUDE.md`, шаблон в `my-harness:repository-setup` | отклонён | `config/CLAUDE.md` загружается в каждую сессию, а `my-harness:repository-setup` не вызывается для каждого pull request. |
 | Ссылка на ADR: строка `ADR:` в конце описания рядом со `Spec:` | отклонён | Первая строка видна сразу, и скрипт проверяет её в одном фиксированном месте. |
 | Проверка ADR: оркестратор проверяет ADR чтением | отклонён | Скрипт одинаково проверяет ADR в сессии и у оркестратора. |
+| Версии: pull request этого изменения не меняют номера версий | отклонён | Заменено последним pull request, который поднимает версии выше версий `main`: [#257](https://github.com/PvtKaefsky/my-harness-wrapper/pull/257), [#241](https://github.com/PvtKaefsky/my-harness-wrapper/pull/241) и [#195](https://github.com/PvtKaefsky/my-harness-wrapper/pull/195) слиты в `main` раньше [#203](https://github.com/PvtKaefsky/my-harness-wrapper/pull/203), а по разделу [Deploying a change](../../runbook.md#deploying-a-change) номер версии не используется повторно для другого содержимого. |
 
 ## Изменения в ходе работы
 
@@ -116,6 +117,7 @@ Pull request, открытые до слияния изменения, не ме
 | 2026-12-02, правка при одобрении: два необязательных раздела ([#236](https://github.com/PvtKaefsky/my-harness-wrapper/pull/236)) | Каталог получил разделы `Изменения в ходе работы` и `Итоги`. |
 | 2026-12-02, правка при одобрении: правила письма ([#236](https://github.com/PvtKaefsky/my-harness-wrapper/pull/236)) | ADR упорядочен по темам, понятен сам по себе и отделяет факты с источниками от выводов. |
 | 2026-12-02, правка при одобрении: три проверки скрипта ([#236](https://github.com/PvtKaefsky/my-harness-wrapper/pull/236)) | `scripts/adr-check.sh` проверяет новые разделы каталога, `Постановка задачи` и значения `Итог`. |
+| 2026-12-05, синхронизация с `main`: [#257](https://github.com/PvtKaefsky/my-harness-wrapper/pull/257), [#241](https://github.com/PvtKaefsky/my-harness-wrapper/pull/241) и [#195](https://github.com/PvtKaefsky/my-harness-wrapper/pull/195) слиты в `main` раньше [#203](https://github.com/PvtKaefsky/my-harness-wrapper/pull/203) | #203 принимает их слиянием `main` в свою ветку, а его версии поднимаются выше версий `main`: `BOOTSTRAP_VERSION` выше 0.1.76, `my-harness` выше 0.10.0. |
 
 ## Риски и непроверенное
 
