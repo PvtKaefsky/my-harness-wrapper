@@ -1,6 +1,6 @@
 # ADR-MHW-285: логин человека, который запускает harness, в принятых ADR
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-05
 - Pull request: [#285](https://github.com/PvtKaefsky/my-harness-wrapper/pull/285)
 - Задачи: #282

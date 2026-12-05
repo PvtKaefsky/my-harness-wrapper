@@ -1,6 +1,6 @@
 # ADR-MHW-284: требования к имени оператора в ADR
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-05
 - Pull request: [#284](https://github.com/PvtKaefsky/my-harness-wrapper/pull/284)
 - Задачи: #282
