@@ -62,13 +62,13 @@ claude.ai не принимает пакет плагина `my-harness` вер�
 | --- | --- | --- |
 | Описание `my-harness` занимает 497 символов | вывод `497` | `jq -r '.description \| length' plugins/my-harness/.claude-plugin/plugin.json` |
 | Проверка проходит на новом описании и не проходит на описании из `f54d244` | `fail -> 0`; с описанием из `f54d244` строка `plugins/my-harness/.claude-plugin/plugin.json description is at most 500 characters -> FAIL` после строки с длиной `505` | `bash scripts/test-plugin-inventory.sh` |
+| A/B probe показывает изменение: проверка `plugin-description-length` не проходит на базе `main` (`f54d244`) и проходит на кандидате `76a6f86`, регрессий нет | `check plugin-description-length baseline -> fail, candidate -> pass, shown`; `verdict -> no regression, regressions=0 shown=1 failing=0`; остальные 26 проверок `ok`; код выхода 0 | `bash scripts/ab-probe.sh <repo> origin/main 76a6f86fa9fa4a69b6f6d19c1b95e91f66c50e56` |
 
 ## Риски и непроверенное
 
 - Не установлено, применяют ли этот предел сессии Claude Code.
 - `jq` считает длину в кодовых точках Unicode; как считает claude.ai, не проверено. Текущие описания состоят из символов ASCII, и для них оба способа дают одно число.
 - Загрузка пакета 0.11.1 в claude.ai не проверялась.
-- Результат A/B probe с проверкой `plugin-description-length` против `main` не подтверждён.
 
 ## Развёртывание
 
