@@ -1,6 +1,6 @@
 # ADR-MHW-203: записи решений для каждого pull request
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-01
 - Pull request: [#203](https://github.com/PvtKaefsky/my-harness-wrapper/pull/203)
 - Задачи: #199
