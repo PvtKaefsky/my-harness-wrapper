@@ -1062,8 +1062,8 @@ itself; it exits 0 only where every check passes. Run
 `scripts/test-decision-record-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Language, Documentation, Harness, Git workflow or A/B
 probes section, to the `decision-records` skill or its templates, to the
-`task-delegation` skill or to the test script itself; each exits 0 only where
-every case or check passes. Run `scripts/test-labels.sh`
+`task-delegation` skill, to an ADR under `docs/adr/` or to the test script
+itself; each exits 0 only where every case or check passes. Run `scripts/test-labels.sh`
 before committing a change to `scripts/labels.sh`, to `.github/labels.json` or
 to the test script itself; it exits 0 only where every case passes. Run
 `scripts/test-repository-templates.sh` before committing a change to
