@@ -91,6 +91,17 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "h=${HARNESS_DIR:-/opt/my-harness-wrapper}; if [ -f \"$h/scripts/leftovers-hook.sh\" ]; then bash \"$h/scripts/leftovers-hook.sh\"; fi",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

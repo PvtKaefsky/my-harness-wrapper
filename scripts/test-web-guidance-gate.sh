@@ -28,6 +28,11 @@ fi
 WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?, not run"; exit 1; }
 trap 'rm -rf -- "$WORK"' EXIT
 export GIT_CEILING_DIRECTORIES="$WORK"
+export CLAUDE_CONFIG_DIR="$WORK/config"
+LOG="$CLAUDE_CONFIG_DIR/my-harness/denials.jsonl"
+BLOCKED="$WORK/blocked"
+: > "$BLOCKED"
+log_lines() { if [ -f "$LOG" ]; then wc -l < "$LOG"; else echo 0; fi; }
 DATA="$WORK/data"
 MARKS="$DATA/web-guidance-sessions"
 mkdir -p "$DATA" "$WORK/web/sub" "$WORK/py" "$WORK/ext" "$WORK/nogit" "$WORK/j2/templates" "$WORK/js" "$WORK/noext"
@@ -41,6 +46,14 @@ printf '{"name": "x"}\n' > "$WORK/noext/manifest.json"
 for r in web py ext j2 js noext; do
   git -C "$WORK/$r" init -q && git -C "$WORK/$r" -c core.autocrlf=false add -A
 done
+git init -q "$WORK/big"
+BLOB=$(git -C "$WORK/big" hash-object -w --stdin < /dev/null)
+FILL=$(printf '%060d' 0)
+{
+  printf '100644 %s\ta.html\n' "$BLOB"
+  for ((i = 0; i < 2600; i++)); do printf '100644 %s\tp/%04d%s.py\n' "$BLOB" "$i" "$FILL"; done
+} | git -C "$WORK/big" update-index --index-info
+BIG=$(git -C "$WORK/big" ls-files)
 
 NPX='npx -y modern-web-guidance@latest search "x"'
 
@@ -58,14 +71,20 @@ run_hook() {
 }
 
 run_case() {
-  local label=$1 want=$2 input=$3 mark=${4:-} runner=${5:-run_gate} err got show verdict
-  err=$(printf '%s' "$input" | "$runner" 2>&1 >/dev/null); got=$?
+  local label=$1 want=$2 input=$3 mark=${4:-} runner=${5:-run_gate} err got show verdict before logged bare bare_got
+  before=$(log_lines)
+  err=$(printf '%s' "$input" | "$runner" 2>&1); got=$?
+  logged=$(( $(log_lines) - before ))
+  bare=$(printf '%s' "$input" | CLAUDE_CONFIG_DIR="$BLOCKED" "$runner" 2>&1); bare_got=$?
   show="exit=$got"
   verdict=pass
-  if [ "$got" -ne "$want" ]; then
+  if [ "$logged" -ne $(( got == 2 ? 1 : 0 )) ] || [ "$bare_got" -ne "$got" ] || [ "$bare" != "$err" ]; then
+    show="$show, exit=$bare_got and $( [ "$bare" = "$err" ] && echo the same || echo other ) output with an unwritable log"
+    verdict=FAIL
+  elif [ "$got" -ne "$want" ]; then
     verdict=FAIL
   elif [ -n "$mark" ]; then
-    if printf '%s\n' "$err" | grep -a -q -F -- "$mark"; then
+    if grep -a -q -F -- "$mark" <<< "$err"; then
       show="exit=$got carrying the marker"
     else
       show="exit=$got without the marker"
@@ -73,7 +92,7 @@ run_case() {
     fi
   fi
   if [ "$verdict" = FAIL ]; then fails=$((fails + 1)); fi
-  echo "$label -> expected exit=$want, actual $show, $verdict"
+  echo "$label -> expected exit=$want, actual $show, $logged log lines, $verdict"
 }
 
 check() {
@@ -90,6 +109,7 @@ run_case 'skill in a repository with only .py files' 2 "$(skill_in modern-web-gu
 check 'skill denied, no marker written' test ! -e "$MARKS/s2"
 run_case 'skill in the .py repository, args naming app/templates/index.html' 0 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/py" s2 'dialog in app/templates/index.html')"
 check 'args naming a web file, marker written' test -f "$MARKS/s2"
+run_case 'skill in the .py repository, args a.html followed by a NUL' 2 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/py" s3 a.html | jq -c '.tool_input.args += "\u0000"')" "$WEB_MARK"
 run_case 'skill in the .py repository, args naming main.py' 2 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/py" s3 'main.py')" "$WEB_MARK"
 run_case 'npx in the .py repository, same session_id as the marker' 0 "$(bash_in "$NPX" "$WORK/py" s2)"
 run_case 'npx in the .py repository, another session_id' 2 "$(bash_in "$NPX" "$WORK/py" s3)" "$WEB_MARK"
@@ -130,6 +150,8 @@ run_case 'grep for npx modern-web-guidance in the .py repository' 0 "$(bash_in '
 run_case 'skill in a repository tracking index.html.j2' 0 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/j2" s10)"
 run_case 'skill in a repository tracking only .js and .ts files' 2 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/js" s11)" "$WEB_MARK"
 run_case 'chrome-extensions with a manifest.json lacking manifest_version' 2 "$(skill_in modern-web-guidance:chrome-extensions "$WORK/noext" s12)" "$WEB_MARK"
+check 'repository listing a.html first, listing over 64 KiB' test "${BIG%%$'\n'*}" = a.html -a "${#BIG}" -gt 65536
+run_case 'skill in that repository, args naming no web file' 0 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/big" s13 'main.py')"
 
 run_case 'skill in the .py repository with args naming a web file, CLAUDE_PLUGIN_DATA unset' 0 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/py" s4 'templates/index.html')" '' run_nodata
 check 'CLAUDE_PLUGIN_DATA unset, no marker written' test -z "$(find "$WORK" -name s4 -print)"

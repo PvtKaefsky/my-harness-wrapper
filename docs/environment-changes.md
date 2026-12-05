@@ -74,3 +74,14 @@ A source that is not listed has not been shown safe by the lookup, and the
 result alone does not decide whether the row is added. Where the source is
 listed, the file cannot be read, or its structure is not the one the lookup
 expects, the session stops and asks before adding or changing the row.
+
+## Recording a plugin's inventory
+
+Before a row is added to `config/plugins.tsv`, the session runs
+`scripts/plugin-inventory.sh <plugin dir>` on the plugin's files, read from the
+source at a commit SHA the session resolves on the forge. The script's output,
+in full, is part of the row's record in `docs/environment.md`, beside the
+plugin source check's result, in the commit that adds the row. The record
+names the SHA the files were read at. Where the files cannot be read at that
+SHA, or the script exits non-zero, the session stops and asks before adding
+the row.

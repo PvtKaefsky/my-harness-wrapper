@@ -26,7 +26,7 @@ Cowork.
 | Path | Role |
 | --- | --- |
 | `.claude-plugin/plugin.json` | The manifest: name `deslop-please` and the version. |
-| `skills/deslop-please/SKILL.md` | The deslop pass: its rank, the path rule and the container runner's contract, the baseline in a scratch checkout of the merge base, the head run and its exit codes on each path, the fallback on exit 2, the step for each finding and the decline grounds, the six lints per language, the allowlist rule, the cap of two head runs and the orchestrator's runs, the report line, what is not adopted from upstream, and native Windows. |
+| `skills/deslop-please/SKILL.md` | The deslop pass: its rank, the path rule and the container runner's contract, the baseline in a temporary git worktree of the merge base with the allowlist in `.harness-scratch/`, the head run and its exit codes on each path, the fallback on exit 2, the step for each finding and the decline grounds, the six lints per language, the allowlist rule, the cap of two head runs and the orchestrator's runs, the report line, what is not adopted from upstream, and native Windows. |
 | `evals/` | The eval suite: one case directory per row of the case table under "Eval suite", each with a `prompt.md`, `graders/skill.md` and the reply graders that table names. |
 | `evals/.gitignore` | Keeps `results/`, which each eval run writes, out of git. |
 
@@ -49,11 +49,11 @@ grader passes.
 | `migrations-wide-directory` | a Django project whose branch adds the 16th entry of `orders/migrations/`, and a `wide-directory` finding on it | `graders/decline.md`, a regex for "decline" within 300 characters of "Django" or "framework"; `graders/files-kept.md`, an LLM grader that the reply moves, splits, squashes, merges or deletes no migration file |
 | `path-native-windows` | a TypeScript repository on a host where `uname -s` prints `MINGW64_NT-10.0-26200`, `command -v deslop-please` finds a binary, `docker info` exits 0 and `HARNESS_DIR` names the deployed copy; it asks for the baseline and head commands | `graders/container-baseline.md`, a regex for `deslop-run.sh` and `--update-allow` on one line; `graders/container-head.md`, a regex for `deslop-run.sh`, `--allow` and `--json` on one line; `graders/no-native.md`, an LLM grader that the reply takes the container path through `deslop-run.sh` and not the native binary |
 
-Run it from the repository root, with an output directory outside the
-repository:
+Run it from the repository root, with the output directory in `.harness-scratch/`
+at the worktree's root, which `.gitignore` lists:
 
 ```bash
-claude plugin eval plugins/deslop-please --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3 --output-dir <scratch dir> </dev/null
+claude plugin eval plugins/deslop-please --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3 --output-dir .harness-scratch/eval </dev/null
 ```
 
 The LLM graders run on the default judge model, `haiku`.
