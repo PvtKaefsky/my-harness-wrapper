@@ -916,7 +916,9 @@ creates it again.
 A major change, one the orchestrator splits into two or more pull requests,
 lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
 
-1. The orchestrator creates the combined branch from `main` and pushes it.
+1. Before the first brief, the orchestrator creates the combined branch from
+   `main` with one empty commit, pushes it, and opens the combined pull request
+   against `main` as a draft, with the closing footers.
    Where the repository tracks `.github/labels.json`, it runs
    `bash <harness>/scripts/labels.sh sync` from the project checkout once,
    before the first brief, `<harness>` being the deployed harness copy.
@@ -924,26 +926,44 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    and opens its pull request against the combined branch with `Refs:` lines
    and no closing keyword. It labels that pull request with
    `bash <harness>/scripts/labels.sh apply pr <n> --areas --add type/<type> --add size/<band>`,
-   adding `size/over-budget` when over its review budget. No nested pull request bumps
-   `export BOOTSTRAP_VERSION=` in `env/setup.sh`, except the one in step 4.
+   adding `size/over-budget` when over its review budget. For a pull request
+   with its own decision record (ADR), the session pushes its first commit,
+   opens the pull request as a draft, commits the ADR under the pull request's
+   number, then sets the body's first line, `ADR: <URL>`. That ADR goes into
+   `nested/` in the combined ADR's folder, which the brief names. From its
+   first commit its status is `На рассмотрении`, and its `Родительское решение`
+   links the combined ADR. It gets no index row. The first line of a
+   mechanical pull request's body links its parent's ADR. Before a pull
+   request leaves draft or is reported ready, the session asks you each open
+   question in its conversation and records each answer in the ADR's
+   `Решение`. By then, `scripts/adr-check.sh` also exits 0 on the pull
+   request, where the `my-harness:decision-records` skill gives it a run. No
+   nested pull request bumps `export BOOTSTRAP_VERSION=` in `env/setup.sh`,
+   except the one in step 5.
    Where the `deslop-please` tool finds a Rust, Python, TypeScript or
    JavaScript project, the nested session runs the deslop pass on its branch
    before opening its pull request. The spec's requirement lines are one
    nested session, which merges first. Documentation more than one part
    changes is one documentation nested session, which starts after those parts
-   have merged and merges before the bump of step 4; documentation one part
+   have merged and merges before the bump of step 5; documentation one part
    changes stays in that part.
 3. The orchestrator verifies each nested pull request under the
-   `my-harness:task-delegation` skill, runs `ponytail:ponytail-review` on its
-   diff, has its nested session fix every finding, and merges it into the
-   combined branch at the head commit it verified, once it merges without
-   conflict. A conflict resolution goes to a nested session.
-4. Once every other nested pull request is merged, one nested session opens a
+   `my-harness:task-delegation` skill, which includes its run of
+   `scripts/adr-check.sh`, runs `ponytail:ponytail-review` on its diff, has its
+   nested session fix every finding, and merges it into the combined branch at
+   the head commit it verified, once it merges without conflict. The
+   verification and the merge approve the child's ADR. A conflict resolution
+   goes to a nested session.
+4. Once every nested pull request but the version bump is merged, the
+   documentation one included, one nested session writes the combined ADR
+   under the combined pull request's number, with its index row. It also sets
+   the status of every merged child's ADR to `Принято`. Its pull request
+   carries the combined ADR in place of its own, and the orchestrator merges
+   it. The first line of the combined pull request's body links that ADR.
+5. Once every other nested pull request is merged, one nested session opens a
    pull request against the combined branch holding only the
    `BOOTSTRAP_VERSION` bump, and the orchestrator merges it. No later commit
    changes the version line.
-5. The orchestrator opens the combined pull request against `main` as a draft,
-   with the closing footers.
 6. Where the `deslop-please` tool finds a Rust, Python, TypeScript or
    JavaScript project, the orchestrator runs the deslop pass on the combined
    branch's head, under the `my-harness:task-delegation` skill's "Deslop
@@ -957,15 +977,30 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
 8. The orchestrator runs the A/B probe on the combined branch's resulting head.
    A blocked verdict goes to a nested session as a fix, and the probe runs
    again after that fix merges.
-9. Once the verdict is not blocked, the combined pull request leaves draft with
-   the A/B verdict in its description. Where the runner exited 2, it stays a
-   draft stating "A/B not run".
-10. You merge the combined pull request, then deploy it under "Deploying a
+9. Once the verdict is not blocked and `scripts/adr-check.sh` exits 0 on the
+   probed commit, the combined pull request leaves draft with the A/B verdict
+   in its description. Where the runner exited 2, it stays a draft stating
+   "A/B not run".
+10. The orchestrator asks you in its conversation to approve the combined ADR.
+    With the message it gives you a copy of the combined ADR as a Markdown
+    file, and gives it again with each later ask. Each change you request
+    goes through a nested session and the review gate and updates the ADR.
+    Then the probe, where one ran, runs again, and the orchestrator asks
+    again.
+11. On your approval, one nested session makes a commit that sets `Принято` in
+    the combined ADR's `Статус` line and in the `Статус` cell of its index row,
+    and changes nothing else. That commit gets no ADR, no ponytail pass and no
+    new probe.
+12. On the new head, the orchestrator runs `scripts/adr-check.sh --approved`
+    with the combined pull request's body and number. Once it exits 0, the
+    orchestrator reports the pull request ready to merge.
+13. You merge the combined pull request, then deploy it under "Deploying a
     change" from step 3.
 
-On the combined branch the order is the version bump, then the deslop pass's
-two runs and their fixes, then the ponytail pass and its fixes, then the probe
-on the resulting head.
+On the combined branch the order is the combined ADR, then the version bump,
+then the deslop pass's two runs and their fixes, then the ponytail pass and its
+fixes, then the probe on the resulting head, then the combined ADR's approval
+and the commit that sets `Принято`.
 
 A ponytail pass runs after the review gate's reviewers have approved the
 branch's commits, and its output is data. A pass that does not approve gets a
@@ -979,10 +1014,17 @@ section holds the full rule.
 
 A change that does not split goes to one nested session, whose pull request
 targets the base branch, `main` or the branch the task names, and carries its
-own `BOOTSTRAP_VERSION` bump. Where the `deslop-please` tool finds a Rust,
-Python, TypeScript or JavaScript project, the orchestrator runs the deslop pass
-again at verification, on that pull request's head. That run is not one of the
-branch's two head runs, and a new finding in it fails the verification.
+own `BOOTSTRAP_VERSION` bump and, unless it is mechanical, its own standalone
+ADR in its own folder, with its index row, in the order step 2 gives. A pull
+request of a mechanical kind with no parent that has or will have an ADR, such
+as a version bump opened on its own, is not mechanical. Where the
+`deslop-please` tool finds a Rust, Python, TypeScript or JavaScript project,
+the orchestrator runs the deslop pass again at verification, on that pull
+request's head. That run is not one of the branch's two head runs, and a new
+finding in it fails the verification. After the probe, or after verification
+where no probe runs, steps 10 to 12 apply to the standalone ADR and its pull
+request. On the subagent path, the session does the work those steps give the
+orchestrator and the nested session.
 
 ## Before every commit
 
@@ -1008,7 +1050,14 @@ section or to the test script itself; it exits 0 only where every check passes.
 Run `scripts/test-team-practice-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Language, Claims, Documentation, Writing code, Harness,
 Git workflow, Pull request comments or Issues section or to the test script
-itself; it exits 0 only where every check passes. Run `scripts/test-labels.sh`
+itself; it exits 0 only where every check passes. Run
+`scripts/test-adr-check.sh` before committing a change to
+`scripts/adr-check.sh` or to the test script itself, and
+`scripts/test-decision-record-rules.sh` before committing a change to
+`config/CLAUDE.md`'s Language, Documentation, Harness, Git workflow or A/B
+probes section, to the `decision-records` skill or its templates, to the
+`task-delegation` skill or to the test script itself; each exits 0 only where
+every case or check passes. Run `scripts/test-labels.sh`
 before committing a change to `scripts/labels.sh`, to `.github/labels.json` or
 to the test script itself; it exits 0 only where every case passes. Run
 `scripts/test-repository-templates.sh` before committing a change to

@@ -1,7 +1,7 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its twenty-three
+an application. It has no build, no package manifest and no CI. Its twenty-five
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-team-practice-rules.sh`,
@@ -13,8 +13,9 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-diagrams-rules.sh`, `scripts/test-verify-diagrams.sh`,
 `scripts/test-cleanup-rules.sh`, `scripts/test-leftovers.sh`,
 `scripts/test-leftovers-hook.sh`, `scripts/test-governance-guard.sh`,
-`scripts/test-denial-log.sh` and `scripts/test-plugin-inventory.sh`, are run
-by hand and by the A/B probe.
+`scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh`,
+`scripts/test-adr-check.sh` and `scripts/test-decision-record-rules.sh`, are
+run by hand and by the A/B probe.
 
 The repository holds one payload, `config/`, and the scripts that deliver it
 into a session's Claude config directory. It also holds two plugins, which
@@ -113,7 +114,7 @@ every session.
 | `config/deslop-please.pins` | The `deslop-please` tool's repository and commit, its indexers' npm versions, and the container's base image, which `scripts/deslop-install.sh` and `scripts/deslop-run.sh` read. |
 | `config/deslop-please.Dockerfile` | The image `scripts/deslop-run.sh` builds, `deslop-please:<pinned commit>`, holding the pinned tool and indexers. |
 | `.claude-plugin/marketplace.json` | The plugin marketplace `my-harness-wrapper`. It lists the two plugins under `plugins/`. `claude plugin marketplace add` reads it. |
-| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup` and `research-workflow` skills, the project templates under `skills/repository-setup/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, the governance guard `hooks/governance-guard.sh`, the denial log helper `hooks/denial-log.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
+| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup`, `research-workflow` and `decision-records` skills, the project templates under `skills/repository-setup/templates/`, the decision record templates under `skills/decision-records/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, the governance guard `hooks/governance-guard.sh`, the denial log helper `hooks/denial-log.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
 | `plugins/deslop-please/` | The `deslop-please` plugin: the `deslop-please` skill, which runs the deslop pass with the third-party linter `deslop-please`, and an eval suite under `evals/`. It has no hook. `plugins/deslop-please/README.md` describes it. |
 | `env/setup.sh` | The init script pasted into the environment dialog. It clones this repository and is the only version source. |
 | `scripts/bootstrap.sh` | The delivery step. Run by the init script, and by hand only in a disposable session, since it mutates the live config directory. |
@@ -142,6 +143,9 @@ every session.
 | `scripts/test-team-practice-rules.sh` | Checks the Language, Claims, Documentation, Writing code, Harness, Git workflow, Pull request comments and Issues sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, for the team practice and label rules issue #146 adds, one line per check. Run by hand only. |
 | `scripts/labels.sh` | Syncs a repository's `.github/labels.json` to the forge with `sync`, and applies its labels to one pull request or issue with `apply`, refusing a label a workflow triggers on or tests. Run by sessions from the deployed copy, and by hand. |
 | `scripts/test-labels.sh` | Runs the `scripts/labels.sh` of its own tree with a stub `gh`, one line per case. Run by hand only. |
+| `scripts/adr-check.sh` | Checks the decision records a pull request adds or changes, the layout of `docs/adr/`, the index and, where given, the first line of the pull request's body, and with `--approved` that the records are approved, one line per check. Run by sessions from the deployed copy, and by hand. |
+| `scripts/test-adr-check.sh` | Runs the `scripts/adr-check.sh` of its own tree on scratch repositories, one line per case. Run by hand only. |
+| `scripts/test-decision-record-rules.sh` | Checks a `config/CLAUDE.md`, its own tree's unless an argument names another, the `decision-records` skill with its templates and the `task-delegation` skill for the decision record rules issue #199 adds, one line per check. Run by hand only. |
 | `scripts/test-experiment-template.sh` | Runs the `repository-setup` skill's Python experiment template on a fixture project, one line per case. Needs Python with `hydra-core` and `python-dotenv`, and skips every case without them. Run by hand only. |
 | `scripts/test-repository-templates.sh` | Checks that every template the `repository-setup` skill or `docs/repository-layouts.md` names exists, and runs the template probe checks and architecture test on fixtures, one line per case. Run by hand only. |
 | `.github/labels.json` | This repository's label families, in the schema `scripts/labels.sh` reads. |
@@ -156,7 +160,7 @@ every session.
 | `probe/` | This repository's A/B probe: `Dockerfile`, `compose.yaml`, `checks.sh` and `fake-claude.sh`, which `scripts/ab-probe.sh` runs on two commits. Its checks are one per `scripts/test-*.sh` and an install check, which runs `env/setup.sh` and `scripts/verify.sh` with a fake `claude` CLI. `docs/scripts.md` describes it. |
 | `.gitattributes` | The line-ending rule. Git checks out every file it detects as text with LF line endings, on every platform. |
 | `README.md` | This file. |
-| `docs/` | Documentation. |
+| `docs/` | Documentation, with the decision records under `docs/adr/`. |
 
 ## The config/plugins.tsv format
 
@@ -237,6 +241,30 @@ bash <harness>/scripts/labels.sh sync
 
 It creates each listed label the repository lacks and updates each that
 differs, and touches no other label.
+
+### Check a pull request's decision record
+
+Every pull request a session opens carries a decision record (ADR), a Russian
+file under `docs/adr/` that states why the change was made. Each standalone or
+combined ADR has its own folder, and a combined one keeps its children's ADRs
+in `nested/`. The first line of the pull request's body links its ADR. A
+mechanical pull request, such as a fix for a review finding, carries none and
+links its parent's ADR. Where no parent has or will have an ADR, it carries its
+own. You approve a standalone or combined ADR in the session's conversation
+before its pull request is reported ready to merge. A repository with its own
+ADR convention keeps it. The `my-harness:decision-records` skill holds the
+rules and the templates.
+
+With the body saved to a file outside the repository:
+
+```
+bash scripts/adr-check.sh . origin/main HEAD <pr body file> <pr number>
+```
+
+With `--approved` before the `.`, it also fails unless that number's standalone
+or combined ADR and every child's are `Принято`. Exit 0 means every check
+passed, 1 that one failed, and 2 that a check could not run. `docs/scripts.md`
+carries its limits.
 
 ### Make an environment change
 
