@@ -1,7 +1,7 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its twenty
+an application. It has no build, no package manifest and no CI. Its twenty-three
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-team-practice-rules.sh`,
@@ -11,8 +11,9 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-repository-templates.sh`, `scripts/test-deslop-install.sh`,
 `scripts/test-deslop-rules.sh`, `scripts/test-deslop-run.sh`,
 `scripts/test-diagrams-rules.sh`, `scripts/test-verify-diagrams.sh`,
-`scripts/test-cleanup-rules.sh`, `scripts/test-leftovers.sh` and
-`scripts/test-leftovers-hook.sh`, are run
+`scripts/test-cleanup-rules.sh`, `scripts/test-leftovers.sh`,
+`scripts/test-leftovers-hook.sh`, `scripts/test-governance-guard.sh`,
+`scripts/test-denial-log.sh` and `scripts/test-plugin-inventory.sh`, are run
 by hand and by the A/B probe.
 
 The repository holds one payload, `config/`, and the scripts that deliver it
@@ -112,7 +113,7 @@ every session.
 | `config/deslop-please.pins` | The `deslop-please` tool's repository and commit, its indexers' npm versions, and the container's base image, which `scripts/deslop-install.sh` and `scripts/deslop-run.sh` read. |
 | `config/deslop-please.Dockerfile` | The image `scripts/deslop-run.sh` builds, `deslop-please:<pinned commit>`, holding the pinned tool and indexers. |
 | `.claude-plugin/marketplace.json` | The plugin marketplace `my-harness-wrapper`. It lists the two plugins under `plugins/`. `claude plugin marketplace add` reads it. |
-| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup` and `research-workflow` skills, the project templates under `skills/repository-setup/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, a `PreToolUse` hook running the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
+| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup` and `research-workflow` skills, the project templates under `skills/repository-setup/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, the governance guard `hooks/governance-guard.sh`, the denial log helper `hooks/denial-log.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
 | `plugins/deslop-please/` | The `deslop-please` plugin: the `deslop-please` skill, which runs the deslop pass with the third-party linter `deslop-please`, and an eval suite under `evals/`. It has no hook. `plugins/deslop-please/README.md` describes it. |
 | `env/setup.sh` | The init script pasted into the environment dialog. It clones this repository and is the only version source. |
 | `scripts/bootstrap.sh` | The delivery step. Run by the init script, and by hand only in a disposable session, since it mutates the live config directory. |
@@ -146,6 +147,8 @@ every session.
 | `.github/labels.json` | This repository's label families, in the schema `scripts/labels.sh` reads. |
 | `scripts/test-install-settings.sh` | Runs the settings merge programs of its own tree's `scripts/install-local.sh` and `scripts/bootstrap.sh`, and the `settings_carries` function of its `scripts/verify.sh`, on sample live files. It checks that existing allow and deny entries survive, that each delivered entry is added once, that a second run changes nothing, that a shape that is not an array fails, that `verify.sh` passes a live list with extra entries and fails one missing a delivered entry, and that it passes the `env` both merges write and fails one with another value, one line per check. Three optional arguments name other copies of the three scripts. Run by hand only. |
 | `scripts/test-hook-forwarding.sh` | Runs the `git-hooks/` of its own tree in scratch repositories through six `core.hooksPath` cases, six commit-message cases and the hidden-character cases C1 to C11 and F1 to F22, one line per case. Run by hand only. |
+| `scripts/plugin-inventory.sh` | Prints each hook, MCP server, command, agent and skill a plugin directory registers. Run by hand before a row is added to `config/plugins.tsv`. |
+| `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh` | Check the governance guard, the denial log and the plugin inventory, one line per check. No model call. |
 | `git-hooks/` | The git hooks `core.hooksPath` names: globally in the cloud, and locally only for the git commands Claude Code sessions start. One file per hook name git looks up. `commit-msg` rejects a message carrying a Claude Code attribution line or a block-class hidden character, and `pre-commit` rejects a staged change that adds one; every hook then runs the hook of that name git would run without the harness. `git-hooks/lib/attribution.ere` is the pattern both it and the attribution guard read. |
 | `scripts/check-hook-matchers.sh` | Compares the tool names the attribution guard's hook matchers name with a file of a session's tool names. Run by hand only. |
 | `scripts/ab-probe.sh` | The A/B probe runner. Runs a project's `probe/checks.sh` in Docker on a baseline and a candidate commit of a repository, using the candidate's `probe/` for both, prints one line per check and a verdict, and exits 1 on a regression and 2 where the probe could not run. Run by hand. |

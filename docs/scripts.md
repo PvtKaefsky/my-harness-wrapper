@@ -2466,6 +2466,19 @@ These gaps are accepted, not handled.
 Exit 2 on `PostToolUse` does not undo the create. It puts the stderr text in
 front of the session after the call has run.
 
+### The denial log rules
+
+Each exit 2 writes one line through `denial_log`, with `hook`
+`attribution-guard` and one of these rules:
+
+| `rule` | Denial | `matched` |
+| --- | --- | --- |
+| `unchecked` | The pattern or the hidden-character files cannot be used, or `grep` failed. | The harness file's path. |
+| `undecoded` | An `--input` file over 1 MiB, or one `jq` cannot parse. | The `--input` path. |
+| `attribution` | An attribution line. | `command`, `tool_input` or the body file's path. |
+| `resend` | A create response that was unchecked or carries an attribution line. | `tool_response`. |
+| `hidden-char` | A block-class hidden character. | `command`, `tool_input` or the body file's path. |
+
 ### The verify.sh assertion
 
 Both assertions run the live command with the `HARNESS_DIR` a hook process
@@ -2511,6 +2524,11 @@ function `guard_clean_check` runs both. Where the command or the sample input
 is missing, it prints the same state the footer assertion prints, and fails
 too.
 
+`hook_run` runs each of these commands with `CLAUDE_CONFIG_DIR` set to a
+`mktemp -d` directory it removes afterwards, so a denied probe writes no line to
+the live denial log. Where that directory cannot be made, it returns 125 and the
+assertion fails.
+
 ## scripts/test-attribution-guard.sh
 
 Runs `scripts/attribution-guard.sh` from its own directory against a fixed set
@@ -2533,7 +2551,7 @@ working directory while the cases run and is removed on exit.
 | `command -v jq -> <path>/none` | Whether `jq` is on `PATH`. The cases are built with it. |
 | `test -f <settings> -> yes/no` | Whether the tree's `config/settings.json` is at the path the script reads. |
 | `PreToolUse matcher naming attribution-guard.sh in <settings> -> <matcher>/none` | The matcher of the first `PreToolUse` entry in the tree's `config/settings.json` whose command names the guard. `none` stops the run. |
-| `<case> -> expected exit=N, actual ..., pass/FAIL` | One line per case. |
+| `<case> -> expected exit=N, actual ..., N log lines, pass/FAIL` | One line per case. Each case runs a second time with an unwritable denial log, and passes only where the exit and the output are the same. A denied case writes one line, except where the guard runs from a copy without the helper. |
 | `fail -> N` | The number of failed cases. `not run` where the guard or `jq` is absent, or where no `PreToolUse` entry names the guard. |
 
 A case expecting exit 2 passes only where the guard's stderr also carries its
@@ -2992,17 +3010,182 @@ An absent `jq` exits 0 with
 session without `jq` runs the package unchecked; there, telemetry stays off
 only where `DISABLE_TELEMETRY` reaches the package's environment.
 
+### The gate's denial log rules
+
+Each exit 2 writes one line through `denial_log`, with `hook`
+`web-guidance-gate` and `matched` holding the skill, or the command where there
+is none.
+
+| `rule` | Denial |
+| --- | --- |
+| `web-scope` | The call fails the web check. |
+| `telemetry-cleared` | The command unsets `DISABLE_TELEMETRY` or sets it to another value. |
+| `telemetry-on` | A package run without `DISABLE_TELEMETRY=1`. |
+
+## plugins/my-harness/hooks/governance-guard.sh
+
+A `PreToolUse` hook of the `my-harness` plugin, with a 10-second timeout.
+`docs/requirements.md`, "Governance guard", holds its requirements, and
+`docs/environment.md`, "Native governance controls", holds each rule's evidence
+record, with its bypasses and false blocks. Bash reads the hook input from
+stdin, and a cheap check in bash clears most calls before `jq` runs. Every
+other call goes to one `jq` program, which decides, and bash prints the result.
+
+| Event | Matcher in `hooks.json` |
+| --- | --- |
+| `PreToolUse` | `Bash\|Read\|Grep\|Glob\|Edit\|Write\|MultiEdit\|NotebookEdit\|WebFetch` |
+
+| Decision | Exit | Output |
+| --- | --- | --- |
+| Deny (B1 to B4) | 2 | One line on stderr, and one denial-log line. |
+| Ask (B4 on settings files, `permission_mode` not `bypassPermissions`) | 0 | A `permissionDecision` `"ask"` with its reason on stdout. No denial-log line. |
+| Allowed | 0 | None. |
+| `jq` absent | 0 | None where the cheap check clears the call. Otherwise one stderr line stating that the call was not checked. |
+| Input that is empty, malformed or not an object | 0 | One stderr line stating that the call was not checked. |
+
+### The cheap check
+
+A call the cheap check clears exits 0 with no output and starts no process
+beyond the hook's own `bash`. The check clears an input that meets every row.
+
+| Condition | Detail |
+| --- | --- |
+| Form | One compact JSON object: no whitespace between tokens, numbers as plain integers, and nesting the check reduces in at most nine steps. |
+| Characters | Printable ASCII only, with one trailing newline allowed. The only escapes are `\\`, read as `/`, and `\"`, `\n`, `\r` and `\t`, read as a space. |
+| Length | At most 16,000 characters. |
+| Trigger texts | None of those below, in any case, anywhere in the input, `cwd` and `Write` or `Edit` content included. |
+
+The trigger texts are `env`, `id_rsa`, `id_ed25519`, `.pem`, `.key`,
+`.netrc`, `credentials`, `.npmrc`, `.pypirc`, `secrets.json`, `hosts.yml`,
+`.docker`, `.kube`, `.ssh`, `.aws`, `.azure`, `.config/gcloud`,
+`169.254.169.254`, `100.100.100.200`, `metadata.google.internal`, `curl`,
+`wget`, `.git/hooks`, `.bashrc`, `profile`, `.zshrc`, `.claude/settings` and
+`.mcp.json`.
+
+Every other input runs the full rules, including any other escape such as `\/`
+or `\u0041`, non-ASCII text, whitespace between JSON tokens, a decimal number,
+and malformed or empty input. Non-ASCII text runs them because `jq`'s
+case-insensitive match folds U+017F to `s`. Bash drops raw NUL bytes when it
+reads the input, so the rules see the input without them.
+
+### B1 environment dumps
+
+A variable name is secret-like where it holds, in any case, `TOKEN`, `SECRET`,
+`PASS`, `KEY`, `CREDENTIAL`, `AUTH`, `COOKIE`, `SESSION`, `PRIVATE` or `CERT`.
+`GITHUB_PAT`, `HF_PAT` and `DATABASE_URL` are not secret-like.
+
+A `printenv` call is allowed only where its whole text parses: the options `-0`
+or `--null`, names that are not secret-like, each bare or in one pair of quotes,
+and redirections to plain targets. It ends at the end of the command, a
+newline, `;`, `|`, `)`, an `&` other than `&>`, or the quote or backtick that
+opened it. Every other `printenv` call is denied, among them one with no name,
+`$NAME`, a name split by quotes such as `GH_TO"KEN"`, `PATH $(...)`, a trailing
+`# comment`, a here-string, `xargs ... printenv`, and any command over 4,000
+characters. A bare `env` is denied. Both denials use the rule `B1-env-dump`.
+
+### B1 reads of a file equal to its example
+
+A read B1 would deny is compared before it is denied. The file is compared with
+`<name>.example`, `<name>.sample` and `<name>.template` in the same directory, in
+that order, and the read is allowed where one holds the same bytes. CRLF is read
+as LF and nothing else is normalised, so a final newline counts. A file holding
+a NUL byte is never equal.
+
+| Tool | Paths compared |
+| --- | --- |
+| `Read`, `Grep` | `file_path` and `path`. |
+| `Glob` | `path`, and `pattern` where `path` is absent. |
+| `Bash` | A path that is one whole shell word, bare or in one pair of quotes, of word characters and `./:@+,-`, in a command with no unmatched quote. |
+
+A `glob` value is never compared, nor a path that starts with `~` or holds `*`,
+`?`, `[` or `{`. A `Bash` command compares no path inside a larger quoted
+string, as in `bash -c "cat .env"`, and none where it holds `git grep` or is
+over 4,000 characters. It compares no relative path where it holds `cd`,
+`pushd`, `popd`, `chdir`, `execdir`, `okdir`, `sudo`, `doas` or
+`set-location`.
+
+A relative path is joined to the hook input's `cwd`. The result must start with
+`/` and a character other than `/`, or with a drive letter, so a UNC path is
+never opened. A path holding a control or bidi character is not compared. A
+`Bash` command with 17 or more credential paths has all of them denied. One
+hook run reads at most 131,072 bytes over all files. The files are compared as
+they are when the hook runs.
+
+Where every compared file is equal, a second `jq` run applies the other rules,
+so `cat .env > .git/hooks/x` is still denied under B4. Otherwise the deny line
+names the first path that is not equal, which need not be the first path in the
+command.
+
+### Denial-log rules and command parsing
+
+| `rule` in the denial log | `matched` |
+| --- | --- |
+| `B1-credential-read` | The path in the command or the tool input. |
+| `B1-env-dump` | The `printenv` or `env` word of the command. |
+| `B2-metadata-endpoint` | The matched text around the address. |
+| `B3-download-exec` | The first and last words of the match, as in `curl ... sh`. |
+| `B4-protected-write` | The target path. |
+| `B4-settings-write` | The settings file path, in `bypassPermissions` mode. |
+
+The guard replaces control characters, U+2028, U+2029, U+202A to U+202E and
+U+2066 to U+2069 with `?` in its output and in the logged fields. It cuts
+`matched` to 200 characters.
+
+A `Bash` command is split at `;`, `&`, `|`, parentheses, backticks, `$(` and
+newlines, and quotes become spaces. A read or write command counts only in
+command position. Each row below also counts as one.
+
+| Construct | Detail |
+| --- | --- |
+| After assignments, options, numbers and shell keywords | The keywords are `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!` and `{`. |
+| After `sudo`, `doas`, `timeout`, `xargs`, `exec`, `command`, `nohup`, `time`, `nice`, `stdbuf` or `env` | Operands of the `sudo`, `doas` and `timeout` options the guard names are skipped. |
+| After `git grep` | The words after it are read as `grep` operands. |
+| After a shell's `-c` | `sh`, `bash`, `zsh`, `dash` and `ksh`. |
+| After `find`'s `-exec`, `-execdir`, `-ok` or `-okdir` | None. |
+
+A `>` or `>>` redirection target counts as a write in any position. The pattern
+or script operand of `grep`, `sed` and `awk` is not read as a path. The last
+operand of `cp` is not read as a source.
+
+## plugins/my-harness/hooks/denial-log.sh
+
+Defines the function `denial_log` and runs nothing when sourced. The governance
+guard, the web gate and the attribution guard source it and call
+`denial_log SESSION HOOK RULE TOOL MATCHED` on each denial. Where the file
+cannot be sourced, each hook defines an empty `denial_log`, so its decision
+stands.
+
+It appends one JSON line to
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl`.
+
+| Field | Value |
+| --- | --- |
+| `time` | UTC, as `2026-11-30T09:20:51Z`. |
+| `session` | The hook input's `session_id`. |
+| `hook`, `rule` | The hook's name and the rule the hook's section above lists. |
+| `tool` | The hook input's tool name. |
+| `matched` | What matched, cut to 200 characters. The other text fields are cut to 100. |
+
+Control characters, U+2028 and U+2029 become `?`. The log has no rotation.
+`jq` runs with `MSYS2_ARG_CONV_EXCL='*'`, so Git Bash on Windows passes a
+field such as `/home/u/.netrc` to a native `jq.exe` unchanged.
+`umask 077` gives a new directory mode 0700 and a new file mode 0600, where the
+file system keeps modes. The function always returns 0 and prints nothing. It
+writes no line where `jq` is absent or fails, where both variables are unset, or
+where the directory cannot be written.
+
 ## scripts/test-install-settings.sh
 
 Reads the `MERGE=` line of `scripts/install-local.sh` and of
 `scripts/bootstrap.sh`, the installer's `first_line` function and the lines of
 its settings step that read and log the two permission lists, and the
-`settings_carries` function of `scripts/verify.sh`, in its own tree. Its first, second and third optional
+`settings_carries` and `hook_run` functions of `scripts/verify.sh`, in its own
+tree. Its first, second and third optional
 arguments name another copy of each, in that order. It runs them with
 `config/settings.json` of its own tree as the delivered file, in a `mktemp -d`
 directory removed on exit. It prints one line per check, is run by hand only,
 and exits 0 only where every check passes. It exits 1 with `fail -> not run`
-where a `MERGE=` line or the function is absent.
+where a `MERGE=` line or `settings_carries` is absent.
 
 The sample live file holds `permissions.allow` `["Bash(ls:*)"]` and
 `permissions.deny` `["Bash(rm:*)", "Read(**/.env)"]`, the second deny entry
@@ -3034,6 +3217,7 @@ being one the delivered file also holds.
 | verify passes the env the bootstrap merge writes | it prints `carries` for the `env` of bootstrap's result on the sample live file |
 | verify fails a live env with another nested model | it prints `does not carry` with the first result's `env.HARNESS_NESTED_MODEL` set to `x` |
 | verify keeps equality for an array under another key | it prints `does not carry` for a live `["a","b"]` against a delivered `["a"]` under the key `x` |
+| the denial log during `scripts/verify.sh`, two checks | the guard run directly on a footer writes one line, and through `hook_run` it denies and writes none |
 
 ## scripts/test-orchestrator-rules.sh
 
@@ -3196,7 +3380,7 @@ where its `tool_name` matches the entry's matcher as a whole string, with
 | --- | --- |
 | `test -f <gate> -> yes/no`, `command -v jq`, `command -v git` | The prerequisites. Any one absent stops the run. |
 | `PreToolUse matcher naming web-guidance-gate.sh in <hooks.json> -> <matcher>/none` | The matcher of the plugin's entry. `none` stops the run. |
-| `<case> -> expected exit=N, actual ..., pass/FAIL` | One line per case. A case with a marker passes only where the gate's stderr also carries it. |
+| `<case> -> expected exit=N, actual ..., N log lines, pass/FAIL` | One line per case. A case with a marker passes only where the gate's stderr also carries it. Each case runs a second time with an unwritable denial log, and passes only where the exit and the output are the same and a denial wrote one line. |
 | `<check> -> pass/FAIL` | A file-system check after a case. |
 | `fail -> N` | The number of failed cases and checks. `not run` where a prerequisite is absent. |
 
@@ -3637,6 +3821,43 @@ The architecture-test cases need a `python3` or `python` that imports `ast` and
 files by name pattern: a path under `test/`, `tests/` or `__tests__/`, or a file
 named `test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, `*Test.*` or `*Tests.*`.
 
+## scripts/plugin-inventory.sh
+
+```
+bash scripts/plugin-inventory.sh <plugin dir>
+```
+
+Prints what a plugin registers, from its files alone. It needs bash, coreutils,
+`find` and `jq`, and runs nothing the plugin carries. `docs/environment-changes.md`, "Recording a plugin's
+inventory", says when a session runs it.
+
+| Line | What it reports |
+| --- | --- |
+| `plugin dir -> <dir>`, `manifest -> <path>/none`, `name -> <name>/none`, `version -> <version>/none` | The plugin and its manifest. |
+| `hooks source -> <source>`, `mcp source -> <source>` | A file or inline manifest key the entries below it come from. |
+| `hook <event> matcher=[<matcher>] -> <json>`, with `matcher=none` where there is none | One hook, as compact JSON. |
+| `mcp server <name> -> <json>` | One MCP server, as compact JSON. |
+| `command <name> -> <path>`, `agent <name> -> <path>`, `skill <name> -> <path>` | One file of that kind. |
+| `<kind> -> none` | The plugin registers none of that kind. |
+
+Within each source, events and servers are sorted. Files are sorted within each
+kind. Control characters print as `?`. It exits 0 where
+the inventory is complete. It exits 1 with one line where the argument,
+directory or `jq` is missing, JSON cannot be read, a manifest value has an
+unsupported type, or a manifest path does not exist or leaves the plugin
+directory.
+
+## The governance test scripts
+
+Each prints one line per check and ends with `fail -> N`. Each exits 0 only
+where `N` is 0, is run by hand and by the A/B probe, and calls no model.
+
+| Script | What it checks |
+| --- | --- |
+| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
+| `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
+| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, and the inventory rule in `docs/environment-changes.md`. |
+
 ## config/settings.json
 
 Both installers merge this file over the live `settings.json`, as their
@@ -3667,6 +3888,11 @@ off auto-updates, feature flags and Remote Control, by the Claude Code docs,
 | `PvtKaefsky/my-harness-wrapper` | `my-harness@my-harness-wrapper` | This repository's own plugin, `plugins/my-harness/`, listed by `.claude-plugin/marketplace.json`. |
 | `GoogleChrome/modern-web-guidance` | `modern-web-guidance@googlechrome` | Modern Web Guidance, the skills `modern-web-guidance` and `chrome-extensions` and no hooks. Its skill runs `npx -y modern-web-guidance@latest search` and `retrieve`, which need Node 22 or later. The `my-harness` gate, `plugins/my-harness/hooks/web-guidance-gate.sh`, limits both. |
 | `meklon/meklon_skills` | `diagrams@meklon-skills` | Diagrams, the skill `diagrams:illustration` and no hooks. Its Python kit needs Python 3.10 or later and Pillow, and a renderer for a PNG. The installers install none of them. The row follows upstream's default branch. `docs/environment.md`, "Diagrams", records the plugin and the source forms tried for the row. |
+
+A row's `marketplace_source` pins at most a branch or a tag.
+`claude plugin marketplace add owner/repo@ref` runs `git clone --branch <ref>`,
+and a commit as `<ref>` is not accepted. That was observed on 2026-11-29 on
+Windows 11 Pro 10.0.26200.
 
 `config/CLAUDE.md` ranks ponytail and humanizer below itself and the
 `my-harness` skills, and Modern Web Guidance and Diagrams below all of those

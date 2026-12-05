@@ -28,6 +28,11 @@ fi
 WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?, not run"; exit 1; }
 trap 'rm -rf -- "$WORK"' EXIT
 export GIT_CEILING_DIRECTORIES="$WORK"
+export CLAUDE_CONFIG_DIR="$WORK/config"
+LOG="$CLAUDE_CONFIG_DIR/my-harness/denials.jsonl"
+BLOCKED="$WORK/blocked"
+: > "$BLOCKED"
+log_lines() { if [ -f "$LOG" ]; then wc -l < "$LOG"; else echo 0; fi; }
 DATA="$WORK/data"
 MARKS="$DATA/web-guidance-sessions"
 mkdir -p "$DATA" "$WORK/web/sub" "$WORK/py" "$WORK/ext" "$WORK/nogit" "$WORK/j2/templates" "$WORK/js" "$WORK/noext"
@@ -66,11 +71,17 @@ run_hook() {
 }
 
 run_case() {
-  local label=$1 want=$2 input=$3 mark=${4:-} runner=${5:-run_gate} err got show verdict
-  err=$(printf '%s' "$input" | "$runner" 2>&1 >/dev/null); got=$?
+  local label=$1 want=$2 input=$3 mark=${4:-} runner=${5:-run_gate} err got show verdict before logged bare bare_got
+  before=$(log_lines)
+  err=$(printf '%s' "$input" | "$runner" 2>&1); got=$?
+  logged=$(( $(log_lines) - before ))
+  bare=$(printf '%s' "$input" | CLAUDE_CONFIG_DIR="$BLOCKED" "$runner" 2>&1); bare_got=$?
   show="exit=$got"
   verdict=pass
-  if [ "$got" -ne "$want" ]; then
+  if [ "$logged" -ne $(( got == 2 ? 1 : 0 )) ] || [ "$bare_got" -ne "$got" ] || [ "$bare" != "$err" ]; then
+    show="$show, exit=$bare_got and $( [ "$bare" = "$err" ] && echo the same || echo other ) output with an unwritable log"
+    verdict=FAIL
+  elif [ "$got" -ne "$want" ]; then
     verdict=FAIL
   elif [ -n "$mark" ]; then
     if grep -a -q -F -- "$mark" <<< "$err"; then
@@ -81,7 +92,7 @@ run_case() {
     fi
   fi
   if [ "$verdict" = FAIL ]; then fails=$((fails + 1)); fi
-  echo "$label -> expected exit=$want, actual $show, $verdict"
+  echo "$label -> expected exit=$want, actual $show, $logged log lines, $verdict"
 }
 
 check() {

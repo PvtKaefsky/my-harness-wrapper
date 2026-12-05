@@ -3,8 +3,9 @@
 A Claude Code plugin. It ships the task-delegation procedure, under which an
 orchestrator session delegates every part of a coding task to nested sessions,
 and a session without a nested-session tool delegates each subtask to a routed
-subagent. It also ships six other skills, and a gate that limits the
-Modern Web Guidance plugin to web front-end work. The marketplace
+subagent. It also ships six other skills, a gate that limits the
+Modern Web Guidance plugin to web front-end work, a governance guard on tool
+calls, and a log of denials. The marketplace
 `my-harness-wrapper`, at the repository root, lists it.
 
 ## Contents
@@ -25,7 +26,9 @@ Modern Web Guidance plugin to web front-end work. The marketplace
 | `skills/research-workflow/references/records.md` | The `research/` layout, IDs and statuses, runs, provenance and documentation events. |
 | `agents/executor.md` | The agent for a coding subtask no specialist matches, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for an analysis subtask no specialist matches, in an analysis-only session such as Cowork. |
-| `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh` with a 10-second timeout. |
+| `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh`, and one `PreToolUse` hook running `hooks/governance-guard.sh`. Each of these three has a 10-second timeout. |
+| `hooks/governance-guard.sh` | The governance guard, rules B1 to B4: denies reads of a credential file unless it equals its sibling example, environment dumps, secret-like `printenv` names, metadata endpoints, downloads piped to a shell and writes to git hooks and shell profiles; asks before a project's Claude Code or MCP settings change, and denies it in `bypassPermissions` mode. |
+| `hooks/denial-log.sh` | B5: the function both hook scripts here and the harness's attribution guard call to record a denial. |
 | `hooks/web-guidance-gate.sh` | The gate: denies a `modern-web-guidance:` skill call or a run of the `modern-web-guidance` package outside web front-end work, and a package run with telemetry on; after a `modern-web-guidance:` skill call, adds context stating that the skill's reply section is not written. |
 | `evals/` | The eval suite: one case directory per row of the case table under "Eval suite", each with a `prompt.md`, `graders/skill.md` and the reply graders that table names. |
 | `evals/.gitignore` | Keeps `results/`, which each eval run writes, out of git. |
@@ -55,6 +58,17 @@ the same command; after a `modern-web-guidance:` skill call it prints one
 `additionalContext` object and exits 0. `docs/scripts.md`, under
 `plugins/my-harness/hooks/web-guidance-gate.sh`, carries its rules, and
 `scripts/test-web-guidance-gate.sh` tests it.
+
+The governance guard's command is
+`bash "${CLAUDE_PLUGIN_ROOT}/hooks/governance-guard.sh"`. It needs `bash` and
+`jq`, and runs in every session that loads this plugin. It exits 2 with one
+stderr line to deny a call, and prints one JSON object to ask. A check in `bash`
+clears most calls the rules cannot match, and starts no process. For the rest,
+where `jq` is absent or it cannot read the input, it exits 0 and one stderr line
+says that the call was not checked. Each denial by a hook here appends one line
+to `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl`.
+`docs/scripts.md` carries both scripts' rules, and
+`scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` test them.
 
 ## Eval suite
 

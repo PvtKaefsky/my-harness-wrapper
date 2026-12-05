@@ -98,7 +98,7 @@ are untested.
 | Git Bash on Windows, bash elsewhere | The installer and every hook command run in it. Claude Code on Windows runs hook commands in Git Bash. |
 | Node | ECC's hook commands are `node -e` commands. |
 | `git` | `command -v git` resolves and `git --version` exits 0 in the shell the installer runs in; otherwise the installer refuses before any write. The clone URL is reachable; otherwise the installer counts a failure and stops before writing `CLAUDE.md`. |
-| `jq` | `command -v jq` resolves and `jq -n 1` prints `1` in the shell the installer runs in; otherwise the installer refuses before any write. Without it in the hook environment the attribution guard exits 0 without scanning. On Windows, `winget install jqlang.jq`, then restart the terminal and the app. |
+| `jq` | `command -v jq` resolves and `jq -n 1` prints `1` in the shell the installer runs in; otherwise the installer refuses before any write. Without it in the hook environment the attribution guard exits 0 without scanning, the governance guard lets through unchecked every call its cheap check does not clear, and the denial log gets no line. On Windows, `winget install jqlang.jq`, then restart the terminal and the app. |
 | `npm` | `command -v npm` resolves in the shell the installer runs in, for the plugin dependency step. It is checked only where a plugin has an unresolved dependency; then an absent `npm` counts one failure and the run goes on. Node's installer ships it. |
 
 A refusal writes only the config directory, where it was absent, and the
@@ -298,7 +298,8 @@ any message.
    `permissions`, remove only the `allow` and `deny` entries
    `config/settings.json` lists.
 5. Remove `my-harness-wrapper`, `.my-harness-wrapper.manifest.json`,
-   `.my-harness-wrapper.install.log` and `session-check.log` there.
+   `.my-harness-wrapper.install.log` and `session-check.log` there. Remove
+   `my-harness/` as well, unless you want to keep the denial log in it.
 6. Uninstall the harness's own plugin and remove its marketplace. The payload
    removed in step 4 is what names its skill:
 
@@ -877,6 +878,39 @@ rule, of the `~/` form, for a stand-in settings file:
 | `cp <file> <stand-in>`, `echo x > <stand-in>` | refused, with the Bash message |
 | `sh -c "cat .env"`, `/usr/bin/cat .env`, `grep -r PROBE_VALUE .` | the file's text |
 
+## Governance guard and denial log
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| A refused call with `governance-guard: B1 ...` to `B4 ...` | The guard denied the call. The line names the rule, what matched and the next step. | Do the step the line names yourself, if it is needed. `docs/environment.md`, "Native governance controls", lists the known false blocks. |
+| An approval prompt with `governance-guard: B4 settings write, ...` | A session is about to write a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json`. | Read the change, then approve or refuse it. |
+| The same line as a tool error in a headless session | Claude Code denied the `"ask"`. | Make the change yourself, if it is needed. |
+| A tool error with `governance-guard: B4 settings write, ...` in a `bypassPermissions` session | The guard denies a write to a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json` in `bypassPermissions` mode. | Make the settings change yourself, or run the step in a session that asks. |
+| `governance-guard: jq is not on PATH, ...` or `could not read the hook input, ...` | That call was not checked. | Install `jq`, or report the input. |
+
+What an `"ask"` does in a nested desktop session is not established.
+
+The denial log holds one line per denial by the governance guard, the web gate
+and the attribution guard. It holds no line for an `"ask"`. The `rule` values
+are in `docs/scripts.md`, in each hook's section.
+
+Show the last ten denials:
+
+```
+tail -n 10 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl"
+```
+
+Count the denials by hook and rule:
+
+```
+jq -r '[.hook, .rule] | join(" ")' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/denials.jsonl" | sort | uniq -c
+```
+
+An absent file does not show that nothing was denied: the log also gets no line
+where `jq` is absent or the directory cannot be written. The log has no
+rotation. Delete the file when you no longer need it, and the next denial
+creates it again.
+
 ## Merging a combined branch
 
 A major change, one the orchestrator splits into two or more pull requests,
@@ -985,8 +1019,21 @@ or to the test script itself, in the probe image where the host lacks Python
 with `hydra-core` and `python-dotenv`; each exits 0 only where every case it
 runs passes.
 Run `scripts/test-install-settings.sh` before committing a change to the settings
-merge of `scripts/install-local.sh` or to the test script itself; it exits 0
-only where every check passes. Run `scripts/test-session-check.sh` before
+merge of `scripts/install-local.sh` or `scripts/bootstrap.sh`, to
+`hook_run` in `scripts/verify.sh`, or to the test script
+itself; it exits 0 only where every check passes.
+
+Before committing a change to
+a file in the first column, or to the test script itself, run the test script in
+the second. Each exits 0 only where every check passes.
+
+| Change | Test script |
+| --- | --- |
+| `plugins/my-harness/hooks/governance-guard.sh` or `hooks.json` beside it, or `permissions.deny` in `config/settings.json` | `scripts/test-governance-guard.sh` |
+| `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
+| `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
+
+Run `scripts/test-session-check.sh` before
 committing a change to `scripts/session-check.sh`, to
 `git-hooks/lib/hidden-chars.sh` or `git-hooks/lib/hidden-chars.tsv`, or to the
 test script itself; it exits 0 only where every case passes. Run

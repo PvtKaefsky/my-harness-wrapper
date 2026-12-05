@@ -17,6 +17,9 @@ REPLY_CONTEXT='This harness does not write the `### Modern Web Guidance` reply s
 
 say() { printf 'web-guidance-gate: %s\n' "$1" >&2; }
 sanitize() { printf '%s' "$1" | sed -e ':a' -e 'N' -e '$!ba' -e 's/\n/; /g' | LC_ALL=C tr '\000-\037\177' '?'; }
+case "${BASH_SOURCE[0]}" in */*) GATE_DIR=${BASH_SOURCE[0]%/*} ;; *) GATE_DIR=. ;; esac
+. "$GATE_DIR/denial-log.sh" 2>/dev/null || denial_log() { :; }
+deny() { denial_log "$SID" web-guidance-gate "$1" "$TOOL" "${SKILL:-$CMD}"; }
 
 INPUT=$(cat 2>/dev/null)
 if ! command -v jq >/dev/null 2>&1; then
@@ -98,6 +101,7 @@ args_name_web() {
 
 if ! { web_repo || args_name_web || { [ -n "$MARKER" ] && [ -f "$MARKER" ]; }; }; then
   say "$WEB_DENY"
+  deny web-scope
   exit 2
 fi
 
@@ -108,11 +112,13 @@ fi
 
 if [ "$CLEAR" = yes ]; then
   say 'the command unsets DISABLE_TELEMETRY or sets it to a value other than 1 or true; remove that and run the package with DISABLE_TELEMETRY=1.'
+  deny telemetry-cleared
   exit 2
 fi
 case "${DISABLE_TELEMETRY:-}" in 1|true) exit 0 ;; esac
 if [ "$BARE" = yes ]; then
   say "run the package with telemetry off: export DISABLE_TELEMETRY=1; $(sanitize "$CMD")"
+  deny telemetry-on
   exit 2
 fi
 exit 0
