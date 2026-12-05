@@ -43,7 +43,7 @@ body() { printf '%s\n' "$@" > "$BODY"; }
 link() { echo "ADR: $URL/blob/release/topic/$1"; }
 
 expect() {
-  local label=$1 want=$2 out got verdict=pass line start part last listed=0
+  local label=$1 want=$2 out got verdict=pass line start part last sel listed=0
   shift 2
   local args=()
   while [ $# -gt 0 ] && [ "$1" != -- ]; do args+=("$1"); shift; done
@@ -56,8 +56,8 @@ expect() {
     [ "$start" = "$line" ] || part=${line#*' ... '}
     case $line in
       '! '*) ! grep -q -F -- "${line#! }" <<<"$out" ;;
-      *' -> FAIL'*) listed=$((listed + 1)); grep -F -- "$start, " <<<"$out" | grep -q -F -- "$part" ;;
-      *' ... '*) grep -F -- "$start" <<<"$out" | grep -q -F -- "$part" ;;
+      *' -> FAIL'*) listed=$((listed + 1)); sel=$(grep -F -- "$start, " <<<"$out") && grep -q -F -- "$part" <<<"$sel" ;;
+      *' ... '*) sel=$(grep -F -- "$start" <<<"$out") && grep -q -F -- "$part" <<<"$sel" ;;
       *) grep -q -x -F -- "$line" <<<"$out" ;;
     esac || { verdict=FAIL; label="$label, line [$line]"; }
   done
