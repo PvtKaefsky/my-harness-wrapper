@@ -4040,7 +4040,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 | --- | --- |
 | `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
-| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, and the inventory rule in `docs/environment-changes.md`. |
+| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, and a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`. |
 
 ## config/settings.json
 

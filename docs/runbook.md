@@ -453,6 +453,12 @@ claude.ai for Cowork sessions.
 `git archive` packs the committed tree, so an uncommitted edit is not in the
 package.
 
+claude.ai refuses a package whose `description` in
+`.claude-plugin/plugin.json` is longer than 500 characters, with
+`Plugin validation failed: Plugin description must be at most 500 characters.`
+`claude plugin validate` does not check that length;
+`scripts/test-plugin-inventory.sh` does, for every plugin under `plugins/`.
+
 ### Ponytail and humanizer
 
 Each package is made from a clone of its upstream repository at a named commit,

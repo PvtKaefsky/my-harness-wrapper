@@ -118,5 +118,12 @@ check "the rule records the SHA the files were read at" eval 'grep -q -F "names 
 check "the rule stops and asks where the script cannot read the plugin" eval \
   'grep -q -F "or the script exits non-zero, the session stops and asks before adding the row" <<< "$RULE"'
 
+for manifest in "$DIR"/../plugins/*/.claude-plugin/plugin.json; do
+  rel=${manifest#"$DIR/../"}
+  len=$(jq -r '.description | length' "$manifest" 2>/dev/null | tr -d '\r')
+  echo "jq .description length $rel -> ${len:-unreadable}"
+  check "$rel description is at most 500 characters" eval '[[ "$len" =~ ^[0-9]+$ ]] && [ "$len" -le 500 ]'
+done
+
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
