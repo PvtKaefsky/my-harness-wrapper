@@ -34,7 +34,12 @@ TD_COMBINED=$(section "$DELEGATION" '### 8. The combined pull request')
 TD_APPROVAL=$(section "$DELEGATION" '### 10. Approval of the ADR')
 TD_REPORT=$(section "$DELEGATION" '### Report')
 TD_SUBAGENT=$(section "$DELEGATION" '### 2. Give each subtask what it owns')
-for s in LANG_SEC DOCS HARNESS GIT SKILL ORDER CATALOGUE STATUSES APPROVAL TD_NESTED TD_RECORDS TD_DECOMPOSE TD_PREPARE TD_BRIEF TD_VERIFY TD_COMBINED TD_APPROVAL TD_REPORT TD_SUBAGENT; do
+LINK=$(section "$RECORDS/SKILL.md" '## The link line')
+TD_ACTIONS=$(section "$DELEGATION" '### Orchestrator actions')
+TD_MERGE=$(section "$DELEGATION" '### 7. Merge into the combined branch')
+TD_BOUNDS=$(section "$DELEGATION" '### Bounds')
+SPEC=$(sentences < "$ROOT/docs/requirements.md")
+for s in LANG_SEC DOCS HARNESS GIT SKILL ORDER CATALOGUE STATUSES APPROVAL TD_NESTED TD_RECORDS TD_DECOMPOSE TD_PREPARE TD_BRIEF TD_VERIFY TD_COMBINED TD_APPROVAL TD_REPORT TD_SUBAGENT LINK TD_ACTIONS TD_MERGE TD_BOUNDS SPEC; do
   [ -n "${!s}" ] || { echo "section $s -> absent"; echo "fail -> not run"; exit 1; }
 done
 
@@ -182,7 +187,15 @@ check 'payload: the other two statuses' states DOCS 'other statuses are `Зам�
 check 'payload: a merged ADR changes only in its status' states DOCS "$AFTER_MERGE, which a later ADR's pull request sets"
 check 'payload: a fix to a merged ADR carries its own' states DOCS "$AFTER_MERGE" 'fix that changes a decision recorded' 'carries its own ADR' 'even where' 'would be mechanical'
 check 'payload: the skill trigger' states HARNESS 'by name' '`my-harness:decision-records`' "before a $BEFORE_READY, and when a fix changes a recorded decision" '`my-harness:edit-russian-technical-text`' 'ADR prose'
-check 'payload: the first line and the mechanical link' states GIT 'first line is `ADR: <URL>`, the URL of' 'ADR'"'"'s path on the pull request'"'"'s base branch' 'the source of truth for why the change was made' 'a mechanical pull request links' 'parent'
+check 'payload: the first line and the mechanical link' states GIT 'first line is `ADR: <URL>`, the URL of its ADR'"'"'s path, as the source of truth for why the change was made' 'on the working branch, which holds the ADR, until the ADR is approved, and on the pull request'"'"'s base branch from its approval on' 'a mechanical pull request links the ADR of its parent' 'on the branch that holds that ADR'
+check 'payload: the skill sets the branches and the switch' states GIT '`my-harness:decision-records` sets each branch, when the line switches and who switches it'
+check 'payload: the first line names the head branch' states GIT 'then sets the description'"'"'s first line to the ADR'"'"'s path on its own head branch'
+check 'payload: the switch on approval' states DOCS 'After that commit and before the check below, the session that asked for the approval switches the description'"'"'s first line to the pull request'"'"'s base branch'
+check 'payload: the switch after a child merges' states DOCS 'approves a child'"'"'s ADR by verifying and merging the child'"'"'s pull request, switches that pull request'"'"'s first line to its base branch right after the merge'
+check 'payload: the orchestrator may switch the line' states HARNESS 'switching a pull request description'"'"'s first line to its base branch on its ADR'"'"'s approval'
+check 'spec: the working branch and the target branch' states SPEC 'for a pull request that carries the ADR, the URL names the working branch, its own head branch, until the ADR is approved, and on approval it names the target branch'
+check 'spec: a mechanical pull request'"'"'s branch' states SPEC 'mechanical pull request links its parent'"'"'s ADR on the working branch' 'its line does not switch on approval'
+check 'spec: who switches the line, and when' states SPEC 'the session that asks for its approval switches' 'after the commit that sets `Принято` and before the check with `--approved`' 'the orchestrator switches the child'"'"'s pull request'"'"'s line' 'right after it merges that pull request'
 check 'payload: the order of work' states GIT 'For a pull request with its own ADR, the session pushes its first commit, opens the pull request as a draft, commits the ADR under the pull request'"'"'s number, then sets the' 'first line'
 check 'payload: the check runs before ready' states GIT 'he session runs `scripts/adr-check.sh`' "$BEFORE_READY"
 check 'payload: where the check is not run' states GIT 'not run in a repository with its own ADR convention'
@@ -283,7 +296,7 @@ check 'skill: the four statuses and no other' holds_only 'На рассмотр�
 check 'skill: the first status' states STATUSES '| `На рассмотрении` |' 'from the ADR'"'"'s first commit'
 check 'skill: the status Принято' states STATUSES '| `Принято` | Approved'
 check 'skill: who approves a standalone or combined ADR' states APPROVAL '| Standalone or combined | The user' "$USER_APPROVES"
-check 'skill: who approves a child, and who sets its status' states APPROVAL '| A child'"'"'s | The orchestrator, by verifying and merging the child'"'"'s pull request | The combined-ADR part' 'every merged child'"'"'s ADR'
+check 'skill: who approves a child, and who sets its status' states APPROVAL '| A child'"'"'s | The orchestrator, by verifying and merging the child'"'"'s pull request, after which it switches that pull request'"'"'s link line | The combined-ADR part' 'every merged child'"'"'s ADR'
 check 'skill: when the approval is asked for' states APPROVAL "$AFTER_PROBE" 'ask the user to approve the ADR'
 check 'skill: the approval ask comes with the ADR file' states APPROVAL "$ASK_FILE" "$NO_FILE_TOOL"
 check 'skill: a change the user requests' states APPROVAL 'ach change the user requests' 'the review gate' 'update the ADR'
@@ -297,8 +310,15 @@ check 'skill: the status Отменено' states SKILL '| `Отменено ADR
 check 'skill: a merged ADR changes only in its status' states SKILL "$AFTER_MERGE"
 check 'skill: a later ADR sets the status' states SKILL ' later ADR'"'"'s pull request sets'
 check 'skill: the body links the ADR' states SKILL 'body links' 'ADR as the source of truth for why the change was made'
-check 'skill: the first line' states SKILL 'ts first line is `ADR: <URL>`, the URL of the ADR'"'"'s path on the pull request'"'"'s base branch'
-check 'skill: a mechanical pull request links its parent'"'"'s ADR' states SKILL ' mechanical pull request links its parent'"'"'s ADR there'
+check 'skill: the first line' states LINK 'ts first line is `ADR: <URL>`, the URL of the ADR'"'"'s path on a branch'
+check 'skill: the working branch until approval' states LINK 'Until its ADR is approved, a pull request that carries the ADR links it on the working branch, its own head branch'
+check 'skill: the target branch on approval' states LINK 'On approval, the line names the target branch, the pull request'"'"'s base'
+check 'skill: the link answers 404 until the merge' states LINK 'Between approval and the merge' 'answers 404 until the merge'
+check 'skill: when a standalone or combined line switches' states LINK 'for a standalone or combined ADR, after the commit that sets `Принято` and before the check with `--approved`, by the session that asks for the approval'
+check 'skill: when a child'"'"'s line switches' states LINK 'for a child'"'"'s ADR, right after the orchestrator merges the child'"'"'s pull request, by the orchestrator'
+check 'skill: a mechanical pull request links its parent'"'"'s ADR' states LINK ' mechanical pull request links its parent'"'"'s ADR on the working branch, the branch that holds that ADR when the line is set: its base branch where the ADR is there already, otherwise the head branch of the pull request that carries it'
+check 'skill: a mechanical line does not switch' states LINK 'Its line does not switch on approval'
+check 'skill: the approval step switches the line' in_order APPROVAL 'a commit that sets `Принято`' 'Switch the body'"'"'s first line to the target branch' 'run the check with `--approved`'
 check 'skill: the line for an ADR not yet written' states SKILL 'Where the parent will have an ADR that is not yet at' 'line links the path that ADR will have'
 check 'skill: the line where the parent is not open' states SKILL 'here the parent pull request is not open yet, the line is added once it opens'
 check 'skill: the combined-ADR part'"'"'s link' states SKILL 'combined' 'part'"'"'s' 'pull request carries' 'in place of' 'and its body links'
@@ -381,7 +401,16 @@ check 'delegation: the subagent path runs the check before ready' states TD_SUBA
 check 'delegation: the subagent path asks each question' states TD_SUBAGENT 'asks the user each question' 'the answer enters `Решение` as a decision'
 check 'delegation: when the subagent path asks for the approval' states TD_SUBAGENT "$AFTER_PROBE" 'the session'
 check 'delegation: the subagent path asks for the approval again' states TD_SUBAGENT 'asks the user to approve the ADR' 'change they request' 'the probe again where one ran, and asks again'
-check 'delegation: the subagent path makes the status-only commit and runs the approved check' states TD_SUBAGENT 'n approval, it makes' 'commit and runs `scripts/adr-check.sh --approved` on the new head'
+check 'delegation: the subagent path makes the status-only commit and runs the approved check' states TD_SUBAGENT 'n approval, it makes' 'status-only commit, switches the body'"'"'s first line to the target branch, and runs `scripts/adr-check.sh --approved` on the new head'
+check 'delegation: the orchestrator may switch the line' states TD_ACTIONS 'switching a pull request body'"'"'s first line to the target branch, under steps 7 and 10'
+check 'delegation: the switch after a child merges' in_order TD_MERGE 'Merging a nested pull request that carries a child'"'"'s ADR approves that ADR' 'Right after the merge, the orchestrator switches that pull request'"'"'s body'"'"'s first line to the target branch, the combined branch'
+check 'delegation: the switch on approval' in_order TD_APPROVAL 'one nested session makes the status-only commit' 'After that commit, the orchestrator switches the body'"'"'s first line of the pull request that carries the ADR to the target branch' 'the orchestrator runs `scripts/adr-check.sh --approved`'
+check 'spec: the combined-ADR part'"'"'s switch' states SPEC 'switches the combined-ADR part'"'"'s pull request'"'"'s line to that pull request'"'"'s base, the combined branch, right after it merges that pull request'
+check 'skill: the combined-ADR part'"'"'s switch' states LINK 'Right after the orchestrator merges that pull request into the combined branch, the orchestrator switches its line to its base, the combined branch'
+check 'delegation: the combined-ADR part'"'"'s switch' states TD_MERGE 'Right after it merges the combined-ADR part'"'"'s pull request, the orchestrator switches that pull request'"'"'s body'"'"'s first line to the target branch, the combined branch'
+check 'payload: the combined-ADR part'"'"'s switch' states DOCS 'Right after the orchestrator merges that nested session'"'"'s pull request, it switches that pull request'"'"'s first line to its base branch as well'
+check 'payload: the orchestrator may switch the combined-ADR part'"'"'s line' states HARNESS 'or after merging the pull request that writes the combined ADR'
+check 'delegation: the order after approval' states TD_BOUNDS 'then the status-only commit, then the switch of the body'"'"'s first line to the target branch, then `scripts/adr-check.sh --approved`'
 check 'delegation: the subagent path'"'"'s ready to merge' states TD_SUBAGENT "$READY_TO_MERGE"
 
 check 'repository: no ADR under docs/adr/ names the operator by a noun outside backticks' no_operator_noun
