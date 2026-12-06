@@ -121,6 +121,7 @@ answer enters `Решение` as a decision.
 - Tables compare, classify or report results, and prose states the logic of a decision.
 - An ADR has no empty field, no empty section, and nothing repeated across sections.
 - An ADR names the person who runs the harness by the login its `Ответственный` field holds, in backticks, as in `` `PvtKaefsky` ``, and never as `пользователь`, `user` or another noun for that person.
+- Outside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person.
 - A new ADR takes that login from `HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for, as "Header" states. An existing ADR takes the login in its own `Ответственный` field.
 - `Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name. A mention of that person in another role, such as who approves or who deploys, takes the login.
 - A quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark, is not a mention of the person.

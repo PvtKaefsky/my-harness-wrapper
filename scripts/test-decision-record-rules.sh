@@ -118,6 +118,7 @@ BY_TOPIC='organised by topic, not by the order of events'
 ON_ITS_OWN='reads on its own, without the conversation or the task prompt'
 NO_EMPTY='no empty field, no empty section, and nothing repeated across sections'
 BY_LOGIN='by the login its `Ответственный` field holds, in backticks, as in `` `PvtKaefsky` ``, and never as `пользователь`, `user` or another noun for that person'
+ROLE_LOGIN='utside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person'
 LOGIN_SOURCE='`HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for'
 EXISTING_LOGIN='n existing ADR takes the login in its own `Ответственный` field'
 NO_NAME='`Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name'
@@ -161,6 +162,7 @@ check 'payload: the approved check before ready to merge' states DOCS "$READY_TO
 check 'payload: no question in an ADR, and its answer enters Решение' states DOCS 'n ADR holds no question: the session asks each one in its conversation with the user before its '"$BEFORE_READY"', and the answer enters `Решение` as a decision'
 check 'payload: no maker is named in Решение' states DOCS '`Решение` lists an ADR'"'"'s decisions without naming who made each'
 check 'payload: the operator is named by the login' states DOCS "n ADR names the person who runs the harness $BY_LOGIN"
+check 'payload: a general mention of the role takes the login' states DOCS "$ROLE_LOGIN"
 check 'payload: where the login comes from' states DOCS "$LOGIN_SOURCE" "$EXISTING_LOGIN"
 check 'payload: worded without a name, and another role takes the login' states DOCS "$NO_NAME" "$OTHER_ROLE"
 check 'payload: a quoted word stays' states DOCS "$QUOTED"
@@ -268,6 +270,7 @@ check 'skill: tables and prose' states SKILL 'ables compare, classify or report 
 check 'skill: nothing empty or repeated' states SKILL "$NO_EMPTY"
 check 'skill: no decision mark' lacks "$RECORDS/SKILL.md" '\((пользователь|агент)\)|агент'
 check 'skill: the operator is named by the login' states SKILL "n ADR names the person who runs the harness $BY_LOGIN"
+check 'skill: a general mention of the role takes the login' states SKILL "$ROLE_LOGIN"
 check 'skill: where a new ADR'"'"'s login comes from' states SKILL "$LOGIN_SOURCE"
 check 'skill: an existing ADR'"'"'s login' states SKILL "$EXISTING_LOGIN"
 check 'skill: worded without a name' states SKILL "$NO_NAME"
