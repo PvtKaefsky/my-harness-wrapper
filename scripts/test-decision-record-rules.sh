@@ -123,7 +123,7 @@ LOGIN_SOURCE='`HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the
 EXISTING_LOGIN='n existing ADR takes the login in its own `Ответственный` field'
 NO_NAME='`Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name'
 OTHER_ROLE='mention of that person in another role, such as who approves or who deploys, takes the login'
-QUOTED='quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark, is not a mention of the person'
+QUOTED='quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person'
 ADR_TEMPLATE=$(cat "$RECORDS/templates/adr.md" 2>/dev/null)
 
 check 'payload: an ADR is Russian, and a repository keeps its own convention' states LANG_SEC 'headings and prose are Russian in every repository' 'its own ADR convention'

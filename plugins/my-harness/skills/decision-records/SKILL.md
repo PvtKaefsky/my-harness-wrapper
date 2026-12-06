@@ -124,7 +124,7 @@ answer enters `Решение` as a decision.
 - Outside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person.
 - A new ADR takes that login from `HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for, as "Header" states. An existing ADR takes the login in its own `Ответственный` field.
 - `Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name. A mention of that person in another role, such as who approves or who deploys, takes the login.
-- A quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark, is not a mention of the person.
+- A quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person.
 
 ## Statuses
 
