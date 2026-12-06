@@ -72,6 +72,16 @@ holds_fields() {
     [ "$(grep -c "^- $name: ." "$RECORDS/templates/adr.md" 2>/dev/null)" = 1 ] || return 1
   done
 }
+operator_nouns() {
+  [ -d "$1" ] || { echo "test -d $1 -> no"; return; }
+  find "$1" -name '*.md' -exec awk '{ l = $0; gsub(/`[^`]*`/, "", l) }
+    l ~ /(П|п)ользовател|(^|[^A-Za-z0-9_])[Uu]ser([^A-Za-z0-9_]|$)/ { print FILENAME ":" FNR ": " $0 }' {} +
+}
+no_operator_noun() {
+  local hits
+  hits=$(cd "$ROOT" && operator_nouns docs/adr)
+  [ -z "$hits" ] || { echo "$hits"; return 1; }
+}
 one_acronym_line() { [ "$(grep -c '^Акроним:' "$RECORDS/templates/README.md" 2>/dev/null)" = 1 ]; }
 lacks() { [ -s "$1" ] && ! grep -qE -- "$2" "$1"; }
 holds_only() { [ "$(sort)" = "$(printf '%s\n' "$@" | sort)" ]; }
@@ -107,6 +117,13 @@ CHANGED='here the scope, a constraint or a decision changed after the task began
 BY_TOPIC='organised by topic, not by the order of events'
 ON_ITS_OWN='reads on its own, without the conversation or the task prompt'
 NO_EMPTY='no empty field, no empty section, and nothing repeated across sections'
+BY_LOGIN='by the login its `Ответственный` field holds, in backticks, as in `` `PvtKaefsky` ``, and never as `пользователь`, `user` or another noun for that person'
+ROLE_LOGIN='utside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person'
+LOGIN_SOURCE='`HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for'
+EXISTING_LOGIN='n existing ADR takes the login in its own `Ответственный` field'
+NO_NAME='`Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name'
+OTHER_ROLE='mention of that person in another role, such as who approves or who deploys, takes the login'
+QUOTED='quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person'
 ADR_TEMPLATE=$(cat "$RECORDS/templates/adr.md" 2>/dev/null)
 
 check 'payload: an ADR is Russian, and a repository keeps its own convention' states LANG_SEC 'headings and prose are Russian in every repository' 'its own ADR convention'
@@ -144,6 +161,11 @@ check 'payload: what the status-only commit skips' states DOCS "That commit $NO_
 check 'payload: the approved check before ready to merge' states DOCS "$READY_TO_MERGE" '`scripts/adr-check.sh --approved`' 'on the new head' 'the pull request'"'"'s body and number'
 check 'payload: no question in an ADR, and its answer enters Решение' states DOCS 'n ADR holds no question: the session asks each one in its conversation with the user before its '"$BEFORE_READY"', and the answer enters `Решение` as a decision'
 check 'payload: no maker is named in Решение' states DOCS '`Решение` lists an ADR'"'"'s decisions without naming who made each'
+check 'payload: the operator is named by the login' states DOCS "n ADR names the person who runs the harness $BY_LOGIN"
+check 'payload: a general mention of the role takes the login' states DOCS "$ROLE_LOGIN"
+check 'payload: where the login comes from' states DOCS "$LOGIN_SOURCE" "$EXISTING_LOGIN"
+check 'payload: worded without a name, and another role takes the login' states DOCS "$NO_NAME" "$OTHER_ROLE"
+check 'payload: a quoted word stays' states DOCS "$QUOTED"
 check 'payload: what an ADR records' states DOCS "n ADR $RECORDS_ONLY"
 check 'payload: Постановка задачи is not in a child'"'"'s ADR' states DOCS 'standalone or combined ADR has `Постановка задачи`, and a child'"'"'s ADR does not'
 check 'payload: what Постановка задачи states' states DOCS "$TASK_SET" 'is not rewritten to match the outcome'
@@ -231,7 +253,7 @@ check 'skill: no question in an ADR' states CATALOGUE 'n ADR holds no question'
 check 'skill: a question is asked in the conversation, and its answer enters Решение' states CATALOGUE 'he session asks each one in its conversation with the user before its '"$BEFORE_READY" 'the answer enters `Решение` as a decision'
 check 'skill: no maker is named in Решение' states CATALOGUE '| `Решение` |' 'without naming who made it'
 check 'skill: the section Постановка задачи' states CATALOGUE '| `Постановка задачи` | In every standalone or combined ADR, and never in a child'"'"'s' "$TASK_SET" 'not rewritten to match the outcome'
-check 'skill: the section Изменения в ходе работы' states CATALOGUE '| `Изменения в ходе работы` |' "$CHANGED"
+check 'skill: the section Изменения в ходе работы' states CATALOGUE '| `Изменения в ходе работы` |' "$CHANGED" 'names no one'
 check 'skill: the section Итоги' states CATALOGUE '| `Итоги` | In a standalone or combined ADR, where the work established a result'
 check 'skill: what an ADR records' states SKILL "n ADR $RECORDS_ONLY"
 check 'skill: the columns and outcomes of Альтернативы' states SKILL '| `Альтернативы` | `Вариант`, `Итог`, `Основание` |' '`Итог` is `принят`, `отклонён` or `отложен`'
@@ -246,7 +268,16 @@ check 'skill: read on its own' states SKILL "$ON_ITS_OWN"
 check 'skill: facts with sources, apart from conclusions' states SKILL 'observed fact carries its source, as a link, a command or a run, and stays apart from the conclusions drawn from it'
 check 'skill: tables and prose' states SKILL 'ables compare, classify or report results, and prose states the logic of a decision'
 check 'skill: nothing empty or repeated' states SKILL "$NO_EMPTY"
-check 'skill: no decision mark' lacks "$RECORDS/SKILL.md" 'пользователь|агент'
+check 'skill: no decision mark' lacks "$RECORDS/SKILL.md" '\((пользователь|агент)\)|агент'
+check 'skill: the operator is named by the login' states SKILL "n ADR names the person who runs the harness $BY_LOGIN"
+check 'skill: a general mention of the role takes the login' states SKILL "$ROLE_LOGIN"
+check 'skill: where a new ADR'"'"'s login comes from' states SKILL "$LOGIN_SOURCE"
+check 'skill: an existing ADR'"'"'s login' states SKILL "$EXISTING_LOGIN"
+check 'skill: worded without a name' states SKILL "$NO_NAME"
+check 'skill: another role takes the login' states SKILL "$OTHER_ROLE"
+check 'skill: a quoted word stays' states SKILL "$QUOTED"
+check 'skill: Развёртывание names the login' states CATALOGUE '| `Развёртывание` |' 'by the `Ответственный` login'
+check 'skill: a requested change names no one' states APPROVAL 'ach change the user requests' '`Изменения в ходе работы`' 'names no one'
 check 'skill: no model name and no session link' states SKILL 'n ADR carries no model name and no session link'
 check 'skill: the four statuses and no other' holds_only 'На рассмотрении' Принято 'Заменено ADR-<ACR>-<n>' 'Отменено ADR-<ACR>-<n>' < <(first_cells STATUSES)
 check 'skill: the first status' states STATUSES '| `На рассмотрении` |' 'from the ADR'"'"'s first commit'
@@ -294,6 +325,8 @@ check 'template: the first status' holds_lines "$RECORDS/templates/adr.md" '- С
 check 'template: the parent link' grep -qE '^- Родительское решение: .*\]\(\.\./' "$RECORDS/templates/adr.md"
 check 'template: the child row' grep -qE '^\| \[ADR-[^]]+\]\(nested/[^)]+\) \| \[#[^]]+\]\([^)]+\) \|' "$RECORDS/templates/adr.md"
 check 'template: no decision mark' lacks "$RECORDS/templates/adr.md" '\(<?(пользователь|агент)'
+check 'template: Развёртывание names the login' in_order ADR_TEMPLATE '## Развёртывание' '`<логин ответственного>`' '## Совместимость'
+check 'template: no noun for the operator' lacks "$RECORDS/templates/adr.md" '(П|п)ользовател'
 check 'template: one acronym line' one_acronym_line
 check 'template: the index columns' grep -qE '^\| Решение \| Pull request \|.* Статус \|' "$RECORDS/templates/README.md"
 check 'template: no parent column' lacks "$RECORDS/templates/README.md" '[Рр]одител'
@@ -350,6 +383,8 @@ check 'delegation: when the subagent path asks for the approval' states TD_SUBAG
 check 'delegation: the subagent path asks for the approval again' states TD_SUBAGENT 'asks the user to approve the ADR' 'change they request' 'the probe again where one ran, and asks again'
 check 'delegation: the subagent path makes the status-only commit and runs the approved check' states TD_SUBAGENT 'n approval, it makes' 'commit and runs `scripts/adr-check.sh --approved` on the new head'
 check 'delegation: the subagent path'"'"'s ready to merge' states TD_SUBAGENT "$READY_TO_MERGE"
+
+check 'repository: no ADR under docs/adr/ names the operator by a noun outside backticks' no_operator_noun
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]

@@ -19,7 +19,8 @@ ADR opens with `Постановка задачи`, the task as it was set. `А�
 gives each option's `Итог` and its `Основание`. The
 optional `Изменения в ходе работы` and `Итоги` record changes after the task
 began and the results the work established. An ADR records decisions with
-their evidence and sources, and no account of how a session worked. A
+their evidence and sources, and no account of how a session worked. It names
+you by the login its `Ответственный` field holds, in backticks. A
 repository with its own ADR convention keeps it.
 
 ## Contents

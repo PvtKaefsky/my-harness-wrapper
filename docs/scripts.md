@@ -3775,10 +3775,11 @@ exits 1 with `fail -> not run` where a section it reads is absent.
 
 | Source | What the checks cover |
 | --- | --- |
-| `config/CLAUDE.md`, Language, Documentation, Harness and Git workflow | the ADR's language; which pull requests carry one; its folder, name, index, statuses and approval; questions; the skill's trigger; the body's first line; the order of work; the check's runs; when the combined pull request opens |
+| `config/CLAUDE.md`, Language, Documentation, Harness and Git workflow | the ADR's language; which pull requests carry one; its folder, name, index, statuses and approval; questions; naming the person who runs the harness by the login; the skill's trigger; the body's first line; the order of work; the check's runs; when the combined pull request opens |
 | `plugins/my-harness/skills/decision-records/SKILL.md` | the same rules, apart from when the combined pull request opens; the acronym, the header fields, the section catalogue, the exit codes, and research records and sources |
-| The skill's `templates/` | the catalogue's sections and no other, the six header fields, the first status, the parent link, the child row, no mark of who made a decision, one `Акроним:` line, and the index's columns and row |
+| The skill's `templates/` | the catalogue's sections and no other, the six header fields, the first status, the parent link, the child row, no mark of who made a decision, the login in the `Развёртывание` step and no noun for that person, one `Акроним:` line, and the index's columns and row |
 | `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, questions, ADR ownership, the combined-ADR part, the empty commit and the early draft, the brief, verification, index conflicts, the combined pull request, the approval, the report column and the subagent path |
+| Every `*.md` under its own tree's `docs/adr/` | no `пользовател` and no word `user`, each also with a capital first letter, outside backticks; each such line is printed as `<path>:<line>: <text>`, and a tree without `docs/adr/` fails the check |
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 
@@ -4440,6 +4441,7 @@ its check reads `fail`.
 | --- | --- |
 | `test-<name>.sh`, one per `scripts/test-*.sh` in the tree | `bash scripts/test-<name>.sh`, run from the tree's root with standard input from `/dev/null`, exits 0 and its last line, carriage returns removed, is `fail -> 0`. |
 | `plugin-description-length` | The `description` in every `plugins/*/.claude-plugin/plugin.json` of the tree is at most 500 characters, counted by `jq`'s `length`; a manifest `jq` cannot read fails it. |
+| `adr-operator-naming` | No `*.md` under the tree's `docs/adr/` holds `пользовател` or the word `user`, each also with a capital first letter, outside backticks; a tree without `docs/adr/` passes it. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
 A test script absent from a tree produces no line, so a test the candidate adds

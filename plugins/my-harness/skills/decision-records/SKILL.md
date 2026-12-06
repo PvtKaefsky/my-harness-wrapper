@@ -90,11 +90,11 @@ The catalogue holds these sections and no other, in this order.
 | `Решение` | Always: each decision, without naming who made it |
 | `Последствия` | Always: what changes as a result |
 | `Альтернативы` | Where more than one shape was considered, including each prompt default with its alternative |
-| `Изменения в ходе работы` | Where the scope, a constraint or a decision changed after the task began, changes the user requested at approval included |
+| `Изменения в ходе работы` | Where the scope, a constraint or a decision changed after the task began, changes the user requested at approval included; it names no one |
 | `Итоги` | In a standalone or combined ADR, where the work established a result |
 | `Проверка` | For a measured claim: the metric, its baseline and new values, and the conditions of the run, as the Claims rule requires |
 | `Риски и непроверенное` | For what was not checked |
-| `Развёртывание` | For the steps the user must take |
+| `Развёртывание` | For the steps the user must take, each naming the user by the `Ответственный` login |
 | `Совместимость` | For a `BREAKING CHANGE` |
 | `Исследование` | For the `HYP-<n>` and links to its records |
 | `Дочерние решения` | In the combined ADR only: one table row per child, with `[ADR-<ACR>-<n>](nested/<child>.md)` in the first cell and `[#<n>](<pull request URL>)` in the second, each with the child's number |
@@ -120,6 +120,11 @@ answer enters `Решение` as a decision.
 - Each observed fact carries its source, as a link, a command or a run, and stays apart from the conclusions drawn from it.
 - Tables compare, classify or report results, and prose states the logic of a decision.
 - An ADR has no empty field, no empty section, and nothing repeated across sections.
+- An ADR names the person who runs the harness by the login its `Ответственный` field holds, in backticks, as in `` `PvtKaefsky` ``, and never as `пользователь`, `user` or another noun for that person.
+- Outside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person.
+- A new ADR takes that login from `HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for, as "Header" states. An existing ADR takes the login in its own `Ответственный` field.
+- `Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name. A mention of that person in another role, such as who approves or who deploys, takes the login.
+- A quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person.
 
 ## Statuses
 
@@ -146,7 +151,7 @@ On the orchestrated path, `my-harness:task-delegation` sets the steps. On the
 subagent path, the session takes these:
 
 1. After the probe, or after verification where no probe runs, ask the user to approve the ADR. With that message, and with each later ask, give the user in the conversation a copy of the ADR as a Markdown file: the ADR's own `.md` file as it reads at the head the approval is asked about, unchanged; where the session has no tool that sends a file to the user, the message carries the ADR's full text instead and says so.
-2. Make each change the user requests through the review gate, and update the ADR. Then run the probe again, where one ran, and ask again.
+2. Make each change the user requests through the review gate, and update the ADR; where `Изменения в ходе работы` records the change, it names no one. Then run the probe again, where one ran, and ask again.
 3. On approval, make a commit that sets `Принято` in the ADR's `Статус` line and in the `Статус` cell of its index row, and changes nothing else. It carries no ADR of its own, no ponytail pass and no new probe, and may follow the version bump.
 4. On the new head, run the check with `--approved`. Report the pull request ready to merge only after that commit and a pass.
 
