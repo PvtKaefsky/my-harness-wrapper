@@ -20,7 +20,7 @@
 - Где логин неизвестен, предложение тоже перестроено без имени: в ADR-MHW-207 без `HARNESS_ASSIGNEE` сессия запрашивает логин в диалоге.
 - В разделах `Решение` логин стоит только там, где `PvtKaefsky` одобряет ADR, отвечает на вопросы или просит изменений, и ни одно упоминание не служит отметкой о том, кто принял решение.
 - Название отклонённой пометки в обратных кавычках в строке `Альтернативы` ADR-MHW-203 и ADR-MHW-201 сохранено как цитата.
-- В ADR-MHW-207 и ADR-MHW-216 упоминания того же слова как слова, которое искал тест, заменены описанием «существительное для `PvtKaefsky`».
+- В ADR-MHW-207 и ADR-MHW-216 строки, которые называют слова, искомые тестом, сохраняют эти слова в обратных кавычках так, как их держат шаблоны поиска теста; отклонённый вариант в ADR-MHW-207 сохраняет их основы.
 
 ## Последствия
 
@@ -29,9 +29,9 @@
 | [ADR-MHW-203](../../ADR-MHW-203-decision-records/ADR-MHW-203-decision-records.md) | 10 | Строка от 2026-12-05 ([#278](https://github.com/PvtKaefsky/my-harness-wrapper/pull/278)) в `Изменения в ходе работы`: «сессия передаёт копию ADR в виде Markdown-файла» без указания, кому |
 | [ADR-MHW-201](../../ADR-MHW-203-decision-records/nested/ADR-MHW-201-decision-record-requirements.md) | 8 | нет |
 | [ADR-MHW-206](../../ADR-MHW-203-decision-records/nested/ADR-MHW-206-decision-record-rules.md) | 8 | нет |
-| [ADR-MHW-207](../../ADR-MHW-203-decision-records/nested/ADR-MHW-207-decision-records-skill.md) | 3 | Предложение о пустой `HARNESS_ASSIGNEE` в `Решение`: «сессия запрашивает логин в диалоге» без указания, у кого |
+| [ADR-MHW-207](../../ADR-MHW-203-decision-records/nested/ADR-MHW-207-decision-records-skill.md) | 1 | Предложение о пустой `HARNESS_ASSIGNEE` в `Решение`: «сессия запрашивает логин в диалоге» без указания, у кого |
 | [ADR-MHW-208](../../ADR-MHW-203-decision-records/nested/ADR-MHW-208-delegation-decision-records.md) | 9 | нет |
-| [ADR-MHW-216](../../ADR-MHW-203-decision-records/nested/ADR-MHW-216-decision-record-rules-test.md) | 2 | нет |
+| [ADR-MHW-216](../../ADR-MHW-203-decision-records/nested/ADR-MHW-216-decision-record-rules-test.md) | 1 | нет |
 | [ADR-MHW-218](../../ADR-MHW-203-decision-records/nested/ADR-MHW-218-decision-record-docs.md) | 1 | нет |
 | [ADR-MHW-281](../../ADR-MHW-281-plugin-description-limit/ADR-MHW-281-plugin-description-limit.md) | 6 | нет |
 
@@ -41,7 +41,14 @@
 | --- | --- | --- |
 | Глагол прошедшего времени с логином в роли подлежащего, например «одобрил `PvtKaefsky`» | отклонён | Род глагола приписывал бы `PvtKaefsky` пол, а поле `Ответственный` хранит только логин. |
 | Логин и в строке `Изменения в ходе работы` | отклонён | Этот раздел никого не называет по [ADR-MHW-203](../../ADR-MHW-203-decision-records/ADR-MHW-203-decision-records.md). |
-| Оставить слово цитатой в ADR-MHW-207 и ADR-MHW-216 | отклонён | Решение по [#282](https://github.com/PvtKaefsky/my-harness-wrapper/issues/282): цитатой остаётся только название пометки в ADR-MHW-203 и ADR-MHW-201. |
+| Сохранить искомые тестом слова в ADR-MHW-207 и ADR-MHW-216 в обратных кавычках | принят | Описание вместо слов не передаёт точно, что ищет тест ([#283](https://github.com/PvtKaefsky/my-harness-wrapper/pull/283)). |
+| Заменить искомые тестом слова в ADR-MHW-207 и ADR-MHW-216 описанием «существительное для `PvtKaefsky`» | отклонён | Заменено сохранением искомых слов в обратных кавычках ([#283](https://github.com/PvtKaefsky/my-harness-wrapper/pull/283)). |
+
+## Изменения в ходе работы
+
+| Изменение | Что оно поменяло в решении |
+| --- | --- |
+| Слова, которые ищет проверка или оценщик, остаются в ADR цитатой в обратных кавычках | три строки ADR-MHW-207 и ADR-MHW-216 вернули искомые слова; в ADR-MHW-207 и ADR-MHW-216 заменено по одному упоминанию |
 
 ## Риски и непроверенное
 
