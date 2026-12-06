@@ -619,6 +619,9 @@ the review gate's reviewers have approved every commit on the branch.
   Right after the merge, the orchestrator switches that pull request's body's
   first line to the target branch, the combined branch, as
   `my-harness:decision-records` "The link line" states.
+- Right after it merges the combined-ADR part's pull request, the
+  orchestrator switches that pull request's body's first line to the target
+  branch, the combined branch, the same way.
 - Where the repository has a version to bump, the bump is the last change to
   the version line. Once every other nested pull request the decomposition
   sets is merged, one nested session makes the bump, in its own pull request

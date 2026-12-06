@@ -968,7 +968,8 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    under the combined pull request's number, with its index row. It also sets
    the status of every merged child's ADR to `Принято`. Its pull request
    carries the combined ADR in place of its own, and the orchestrator merges
-   it. The first line of the combined pull request's body links that ADR.
+   it, then switches its first line to the ADR's path on the combined branch.
+   The first line of the combined pull request's body links that ADR.
 5. Once every other nested pull request is merged, one nested session opens a
    pull request against the combined branch holding only the
    `BOOTSTRAP_VERSION` bump, and the orchestrator merges it. No later commit

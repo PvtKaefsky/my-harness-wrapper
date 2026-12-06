@@ -162,7 +162,7 @@ subagent path, the session takes these:
 - Until its ADR is approved, a pull request that carries the ADR links it on the working branch, its own head branch, which holds the ADR then, so the link does not answer 404. On approval, the line names the target branch, the pull request's base, since an approved ADR's pull request is the one that merges. Between approval and the merge, the target branch does not hold the ADR yet, so the link answers 404 until the merge.
 - The line switches to the target branch in "Approval": for a standalone or combined ADR, after the commit that sets `Принято` and before the check with `--approved`, by the session that asks for the approval; for a child's ADR, right after the orchestrator merges the child's pull request, by the orchestrator.
 - A mechanical pull request links its parent's ADR on the working branch, the branch that holds that ADR when the line is set: its base branch where the ADR is there already, otherwise the head branch of the pull request that carries it. Its line does not switch on approval. Where the parent will have an ADR that is not yet at the mechanical pull request's head, the line links the path that ADR will have. Where the parent pull request is not open yet, the line is added once it opens.
-- The combined-ADR part's pull request carries the combined ADR in place of its own, and its body links the combined ADR.
+- The combined-ADR part's pull request carries the combined ADR in place of its own, and its body links the combined ADR on its own head branch. Right after the orchestrator merges that pull request into the combined branch, the orchestrator switches its line to its base, the combined branch, as it does for a child's pull request.
 
 ## The check
 

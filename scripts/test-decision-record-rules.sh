@@ -405,6 +405,11 @@ check 'delegation: the subagent path makes the status-only commit and runs the a
 check 'delegation: the orchestrator may switch the line' states TD_ACTIONS 'switching a pull request body'"'"'s first line to the target branch, under steps 7 and 10'
 check 'delegation: the switch after a child merges' in_order TD_MERGE 'Merging a nested pull request that carries a child'"'"'s ADR approves that ADR' 'Right after the merge, the orchestrator switches that pull request'"'"'s body'"'"'s first line to the target branch, the combined branch'
 check 'delegation: the switch on approval' in_order TD_APPROVAL 'one nested session makes the status-only commit' 'After that commit, the orchestrator switches the body'"'"'s first line of the pull request that carries the ADR to the target branch' 'the orchestrator runs `scripts/adr-check.sh --approved`'
+check 'spec: the combined-ADR part'"'"'s switch' states SPEC 'switches the combined-ADR part'"'"'s pull request'"'"'s line to that pull request'"'"'s base, the combined branch, right after it merges that pull request'
+check 'skill: the combined-ADR part'"'"'s switch' states LINK 'Right after the orchestrator merges that pull request into the combined branch, the orchestrator switches its line to its base, the combined branch'
+check 'delegation: the combined-ADR part'"'"'s switch' states TD_MERGE 'Right after it merges the combined-ADR part'"'"'s pull request, the orchestrator switches that pull request'"'"'s body'"'"'s first line to the target branch, the combined branch'
+check 'payload: the combined-ADR part'"'"'s switch' states DOCS 'Right after the orchestrator merges that nested session'"'"'s pull request, it switches that pull request'"'"'s first line to its base branch as well'
+check 'payload: the orchestrator may switch the combined-ADR part'"'"'s line' states HARNESS 'or after merging the pull request that writes the combined ADR'
 check 'delegation: the order after approval' states TD_BOUNDS 'then the status-only commit, then the switch of the body'"'"'s first line to the target branch, then `scripts/adr-check.sh --approved`'
 check 'delegation: the subagent path'"'"'s ready to merge' states TD_SUBAGENT "$READY_TO_MERGE"
 
