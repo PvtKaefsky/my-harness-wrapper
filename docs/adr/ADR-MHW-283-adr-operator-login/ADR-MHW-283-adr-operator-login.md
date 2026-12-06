@@ -1,6 +1,6 @@
 # ADR-MHW-283: логин `PvtKaefsky` вместо существительного в ADR
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-06
 - Pull request: [#283](https://github.com/PvtKaefsky/my-harness-wrapper/pull/283)
 - Задачи: #282
