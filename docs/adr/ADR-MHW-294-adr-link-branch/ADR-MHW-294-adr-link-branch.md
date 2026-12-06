@@ -1,6 +1,6 @@
 # ADR-MHW-294: ссылка на ADR ведёт на рабочую ветку до одобрения
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-06
 - Pull request: [#294](https://github.com/PvtKaefsky/my-harness-wrapper/pull/294)
 - Задачи: #293
