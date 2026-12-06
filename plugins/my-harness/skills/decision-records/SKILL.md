@@ -145,7 +145,7 @@ in such an ADR carries its own ADR, even where it would be mechanical.
 | ADR | Approved by | `Принято` is set by |
 | --- | --- | --- |
 | Standalone or combined | The user, in the session's conversation, with requested changes or without | One nested session, or the session itself on the subagent path |
-| A child's | The orchestrator, by verifying and merging the child's pull request | The combined-ADR part, in every merged child's ADR |
+| A child's | The orchestrator, by verifying and merging the child's pull request, after which it switches that pull request's link line | The combined-ADR part, in every merged child's ADR |
 
 On the orchestrated path, `my-harness:task-delegation` sets the steps. On the
 subagent path, the session takes these:
@@ -153,12 +153,15 @@ subagent path, the session takes these:
 1. After the probe, or after verification where no probe runs, ask the user to approve the ADR. With that message, and with each later ask, give the user in the conversation a copy of the ADR as a Markdown file: the ADR's own `.md` file as it reads at the head the approval is asked about, unchanged; where the session has no tool that sends a file to the user, the message carries the ADR's full text instead and says so.
 2. Make each change the user requests through the review gate, and update the ADR; where `Изменения в ходе работы` records the change, it names no one. Then run the probe again, where one ran, and ask again.
 3. On approval, make a commit that sets `Принято` in the ADR's `Статус` line and in the `Статус` cell of its index row, and changes nothing else. It carries no ADR of its own, no ponytail pass and no new probe, and may follow the version bump.
-4. On the new head, run the check with `--approved`. Report the pull request ready to merge only after that commit and a pass.
+4. Switch the body's first line to the target branch, the pull request's base, as "The link line" states.
+5. On the new head, run the check with `--approved`. Report the pull request ready to merge only after that commit and a pass.
 
 ## The link line
 
-- The body links the ADR as the source of truth for why the change was made. Its first line is `ADR: <URL>`, the URL of the ADR's path on the pull request's base branch.
-- A mechanical pull request links its parent's ADR there. Where the parent will have an ADR that is not yet at the mechanical pull request's head, the line links the path that ADR will have. Where the parent pull request is not open yet, the line is added once it opens.
+- The body links the ADR as the source of truth for why the change was made. Its first line is `ADR: <URL>`, the URL of the ADR's path on a branch.
+- Until its ADR is approved, a pull request that carries the ADR links it on the working branch, its own head branch, which holds the ADR then, so the link does not answer 404. On approval, the line names the target branch, the pull request's base, since an approved ADR's pull request is the one that merges. Between approval and the merge, the target branch does not hold the ADR yet, so the link answers 404 until the merge.
+- The line switches to the target branch in "Approval": for a standalone or combined ADR, after the commit that sets `Принято` and before the check with `--approved`, by the session that asks for the approval; for a child's ADR, right after the orchestrator merges the child's pull request, by the orchestrator.
+- A mechanical pull request links its parent's ADR on the working branch, the branch that holds that ADR when the line is set: its base branch where the ADR is there already, otherwise the head branch of the pull request that carries it. Its line does not switch on approval. Where the parent will have an ADR that is not yet at the mechanical pull request's head, the line links the path that ADR will have. Where the parent pull request is not open yet, the line is added once it opens.
 - The combined-ADR part's pull request carries the combined ADR in place of its own, and its body links the combined ADR.
 
 ## The check

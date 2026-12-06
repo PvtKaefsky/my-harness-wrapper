@@ -107,6 +107,8 @@ from single && echo x > code.txt && save
 cr=$'\r'
 body "$(link "$S")$cr" ''
 expect 'a mechanical body with CRLF lines linking its parent' 0 "$R" single case "$BODY" 2 -- 'pull request body -> pass' "! $S name"
+body "ADR: $URL/blob/release/282-adr-operator-login/$S" '' 'Text.'
+expect 'a body linking its ADR on a working branch with a / in its name' 0 "$R" main single "$BODY" 2 -- 'pull request body -> pass'
 expect 'a base that moved after the merge base' 0 "$R" ahead single -- "$S status -> pass" "! $F status"
 from main && git rm -q "$F" && sed -i '/ADR-TST-1/d' "$I" && save
 expect 'a deleted ADR' 0 "$R" main case -- "! $A/ADR-TST-1"

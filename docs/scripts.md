@@ -3749,7 +3749,7 @@ test or git is absent.
 
 | Cases | What they cover |
 | --- | --- |
-| Passing | a standalone folder, children before their combined ADR, a combined folder with `nested/`, changed or not, a mechanical body with CRLF lines, a base that moved, a deleted ADR with its index row, a working tree without the files, and the statuses `На рассмотрении`, `Заменено` and `Отменено` |
+| Passing | a standalone folder, children before their combined ADR, a combined folder with `nested/`, changed or not, a mechanical body with CRLF lines, a body linking its ADR on a working branch with a `/` in its name, a base that moved, a deleted ADR with its index row, a working tree without the files, and the statuses `На рассмотрении`, `Заменено` and `Отменено` |
 | Sections | each required section of a standalone ADR missing or only in a code block; one only in an HTML comment, or with a NUL or a carriage return in its heading; a combined ADR without `Постановка задачи`; a child's ADR with it, indented or not; every optional section; a heading outside the catalogue, indented or not |
 | `Альтернативы` | passing rows with extra spaces, an escaped `\|` and a second table, beside a table with another `Итог` in another section; a failing `Итог` of another form, spelled with `е` for `ё`, empty or absent, one an escaped `\|` moves to the third cell, and a row indented four spaces |
 | Paths and layout | an ADR and an index that are symbolic links; a wrong acronym, no words, and another number; an ADR directly under `docs/adr/`, one whose name differs from its folder's, and a child outside `nested/`; unchanged files out of place in `docs/adr/`, in a folder and in `nested/`, a `README.md` in each of the last two among them; a submodule; an empty folder |
@@ -3775,10 +3775,11 @@ exits 1 with `fail -> not run` where a section it reads is absent.
 
 | Source | What the checks cover |
 | --- | --- |
-| `config/CLAUDE.md`, Language, Documentation, Harness and Git workflow | the ADR's language; which pull requests carry one; its folder, name, index, statuses and approval; questions; naming the person who runs the harness by the login; the skill's trigger; the body's first line; the order of work; the check's runs; when the combined pull request opens |
+| `config/CLAUDE.md`, Language, Documentation, Harness and Git workflow | the ADR's language; which pull requests carry one; its folder, name, index, statuses and approval; questions; naming the person who runs the harness by the login; the skill's trigger; the body's first line, its branch before and after approval, and who switches it; the orchestrator's switch; the order of work; the check's runs; when the combined pull request opens |
 | `plugins/my-harness/skills/decision-records/SKILL.md` | the same rules, apart from when the combined pull request opens; the acronym, the header fields, the section catalogue, the exit codes, and research records and sources |
 | The skill's `templates/` | the catalogue's sections and no other, the six header fields, the first status, the parent link, the child row, no mark of who made a decision, the login in the `Развёртывание` step and no noun for that person, one `Акроним:` line, and the index's columns and row |
-| `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, questions, ADR ownership, the combined-ADR part, the empty commit and the early draft, the brief, verification, index conflicts, the combined pull request, the approval, the report column and the subagent path |
+| `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, questions, ADR ownership, the combined-ADR part, the empty commit and the early draft, the brief, verification, index conflicts, the combined pull request, the orchestrator's switch of the body's first line after a child's merge and after approval, the approval, the report column and the subagent path |
+| `docs/requirements.md` | the rows that state the branch the body's first line names, and who switches it and when |
 | Every `*.md` under its own tree's `docs/adr/` | no `пользовател` and no word `user`, each also with a capital first letter, outside backticks; each such line is printed as `<path>:<line>: <text>`, and a tree without `docs/adr/` fails the check |
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.

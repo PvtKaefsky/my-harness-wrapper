@@ -935,7 +935,8 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    adding `size/over-budget` when over its review budget. For a pull request
    with its own decision record (ADR), the session pushes its first commit,
    opens the pull request as a draft, commits the ADR under the pull request's
-   number, then sets the body's first line, `ADR: <URL>`. That ADR goes into
+   number, then sets the body's first line, `ADR: <URL>`, to the ADR's path
+   on its own head branch. That ADR goes into
    `nested/` in the combined ADR's folder, which the brief names. From its
    first commit its status is `На рассмотрении`, and its `Родительское решение`
    links the combined ADR. It gets no index row. The first line of a
@@ -958,7 +959,9 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    `scripts/adr-check.sh`, runs `ponytail:ponytail-review` on its diff, has its
    nested session fix every finding, and merges it into the combined branch at
    the head commit it verified, once it merges without conflict. The
-   verification and the merge approve the child's ADR. A conflict resolution
+   verification and the merge approve the child's ADR. Right after the merge,
+   the orchestrator switches that pull request's first line to the ADR's path
+   on the combined branch. A conflict resolution
    goes to a nested session.
 4. Once every nested pull request but the version bump is merged, the
    documentation one included, one nested session writes the combined ADR
@@ -997,7 +1000,9 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
     the combined ADR's `Статус` line and in the `Статус` cell of its index row,
     and changes nothing else. That commit gets no ADR, no ponytail pass and no
     new probe.
-12. On the new head, the orchestrator runs `scripts/adr-check.sh --approved`
+12. The orchestrator switches the combined pull request's first line to the
+    combined ADR's path on `main`. On the new head, it runs
+    `scripts/adr-check.sh --approved`
     with the combined pull request's body and number. Once it exits 0, the
     orchestrator reports the pull request ready to merge.
 13. You merge the combined pull request, then deploy it under "Deploying a

@@ -118,6 +118,8 @@ The orchestrator's actions are limited to:
 - syncing labels and setting signal labels, under "Labels";
 - merging verified, conflict-free nested pull requests into the combined
   branch;
+- switching a pull request body's first line to the target branch, under
+  steps 7 and 10;
 - opening the combined pull request as a draft before the first brief, and
   keeping its description current;
 - answering comments on the combined pull request that ask for no change;
@@ -613,6 +615,10 @@ the review gate's reviewers have approved every commit on the branch.
   `gh pr merge <n> --merge --match-head-commit <verified head>`. Where the
   head has moved since verification, it verifies the pull request again. It
   verifies the next one against the updated combined branch.
+- Merging a nested pull request that carries a child's ADR approves that ADR.
+  Right after the merge, the orchestrator switches that pull request's body's
+  first line to the target branch, the combined branch, as
+  `my-harness:decision-records` "The link line" states.
 - Where the repository has a version to bump, the bump is the last change to
   the version line. Once every other nested pull request the decomposition
   sets is merged, one nested session makes the bump, in its own pull request
@@ -719,6 +725,9 @@ child's ADR is not sent.
   verified head. For a change that does not split, the branch's nested session
   adds it to its pull request, and the orchestrator verifies the new head under
   step 5.
+- After that commit, the orchestrator switches the body's first line of the
+  pull request that carries the ADR to the target branch, that pull request's
+  base, as `my-harness:decision-records` "The link line" states.
 - On the new head, the orchestrator runs `scripts/adr-check.sh --approved` with
   the pull request's body and number, where "Decision records" has a run for
   it. It reports the pull request ready to merge only after the status-only
@@ -735,7 +744,7 @@ child's ADR is not sent.
 | Ponytail passes per branch | two |
 | Deslop head runs per branch | two, the orchestrator's verification run of a change that does not split not counted |
 | Order on the combined branch | the combined-ADR part, then the version bump, then the deslop pass's two runs and their fixes, then the ponytail pass and its fixes, then the A/B probe |
-| Order after the A/B probe, or after verification where none runs | the user's approval of the standalone or combined ADR, then the status-only commit, then `scripts/adr-check.sh --approved`, then the report that the pull request is ready to merge |
+| Order after the A/B probe, or after verification where none runs | the user's approval of the standalone or combined ADR, then the status-only commit, then the switch of the body's first line to the target branch, then `scripts/adr-check.sh --approved`, then the report that the pull request is ready to merge |
 | Levels | one: a nested session starts no session and no executor |
 
 Where the task cannot be finished inside a bound, stop and ask the user.
@@ -838,7 +847,8 @@ step 10 of the orchestrated path itself. It asks the user to approve the ADR,
 makes each change they request as it makes any other change on this path, runs
 the probe again where one ran, and asks again. Each ask comes with a copy of
 the ADR as a Markdown file, as step 10 states. On approval, it makes the
-status-only commit and runs `scripts/adr-check.sh --approved` on the new head.
+status-only commit, switches the body's first line to the target branch, and
+runs `scripts/adr-check.sh --approved` on the new head.
 It reports the pull request ready to merge only after that commit and a pass.
 
 ### 3. Route each subtask
