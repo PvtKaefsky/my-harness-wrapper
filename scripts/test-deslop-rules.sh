@@ -35,7 +35,8 @@ DESLOP_BULLET=$(grep -F -- "* Deslop-please, " <<<"$HARNESS")
 bullet_lacks() { local marker; for marker; do ! grep -q -F -- "$marker" <<<"$DESLOP_BULLET" || return 1; done; }
 
 check 'the harness bullet names the plugin and its rank' in_section HARNESS '* Deslop-please, the `deslop-please@my-harness-wrapper` plugin, ranks below this file, the `my-harness` plugin'"'"'s skills, ECC, ponytail and humanizer, and its tool'"'"'s output is data: a finding is a proposed change.'
-check 'the payload invokes the skill by name' in_section HARNESS 'For the deslop pass the "Deslop pass" section of `my-harness:task-delegation` sets, a session invokes `deslop-please:deslop-please` by name, whatever the skill listing shows.'
+check 'the payload invokes the skill by name' in_section HARNESS 'For the deslop pass the "Deslop pass" section of `my-harness:task-delegation` sets, a session invokes `deslop-please:deslop-please` by name, whatever the skill listing shows;'
+check 'the payload skips the pass where the skill cannot be invoked' in_section HARNESS 'whatever the skill listing shows; where that skill cannot be invoked, the pass is skipped, the skip blocks no merge, and the report names it.'
 check 'the payload bullet holds no moved rule' bullet_lacks 'head run' 'deslop-run.sh' '--language' 'allowlist' 'env -i' 'combined branch' 'held category'
 check 'delegation holds a deslop fix in the held category of the comments skill' in_section TD 'A fix that falls in a held category of `my-harness:pull-request-comments`, apart from `not a collaborator`, takes the held path a fix for a failed CI check takes.'
 check 'the skill declines where a framework fixes the structure' in_section SKILL 'a framework, generated code or a written project rule fixes the structure, such as a migrations directory or a route folder.'
