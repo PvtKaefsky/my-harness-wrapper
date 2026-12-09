@@ -62,7 +62,7 @@ done
 check 'delegation has the section' in_section TD '### Scratch work and cleanup Scratch work is verification runs, test runs, reproductions, probe results and notes,'
 check 'delegation places scratch work in a container' in_section TD '| Any, where Docker is available | a Docker container |'
 check 'delegation places a host check in a worktree' in_section TD '| A check that must run on the host, such as a native Windows test or a headless `claude -p` run | a temporary git worktree of the ref under test, removed at the check'"'"'s end |'
-check 'delegation places no-Docker work in a worktree' in_section TD '| Any, where Docker is not available | a temporary git worktree; the report states that Docker was not available |'
+check 'delegation places no-Docker work in a worktree' in_section TD '| Any, where Docker is not available | a temporary git worktree of the ref under test, removed at the check'"'"'s end; the report states that Docker was not available |'
 check 'delegation forbids the scratchpad' in_section TD 'No session creates a folder outside a worktree or writes to Claude Code'"'"'s per-session scratchpad folder.'
 check 'delegation excepts the declared cache from the labels' in_section TD 'A declared cache image, listed in `config/declared-caches.txt` of the deployed harness copy, carries neither, and removal keeps the most recently created image of each declared cache.'
 check 'delegation records the baseline' in_section TD '| The task'"'"'s start, before the first brief | the orchestrator | `leftovers.sh --baseline --task <task label>`, which records the image IDs present |'

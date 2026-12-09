@@ -34,6 +34,7 @@ check 'scratch files stay uncommitted' in_section TD 'Scratch files are never co
 check 'the nested first line' in_section HARNESS 'A session the nested-session tool started, whose first message'"'"'s first line is `nested-session -> base: <base branch>`'
 check 'the nested model is named by variable' in_section HARNESS '`HARNESS_NESTED_MODEL` and `HARNESS_NESTED_EFFORT`'
 check 'an unset nested model stops and asks' in_section HARNESS 'where either is unset or empty, the orchestrator starts no nested session and stops and asks the user.'
+check 'a nested session follows the skill sections its instructions or brief name' in_section TD 'A nested session does its brief directly and does not follow any other section of this skill, except the sections its instructions or its brief name.'
 check 'a nested session neither decomposes nor delegates' in_section HARNESS 'it does not decompose it and starts no subagent except the review gate'"'"'s reviewers'
 check 'a nested session keeps to its files and merges nothing' in_section HARNESS 'It edits only the files its brief owns, changes no version number unless its brief makes it the version-bump session, and merges nothing.'
 check 'the fallback without a nested-session tool' in_section HARNESS 'Where a main session lists no nested-session tool, as in a cloud session or the terminal CLI, it is its own orchestrator and executor'

@@ -43,6 +43,7 @@
 - Описание плагина `my-harness` называет десять навыков и укладывается в 500 символов.
 - Оговорка о хуке Stop начинается словами «In a cloud session».
 - Оценщики `not-returned` и `merge` случая `delegation-over-budget-part` исправляются в этом же изменении, чтобы каждый случай оценки `task-delegation` мог получить 1.0 ([#301](https://github.com/PvtKaefsky/my-harness-wrapper/issues/301), [#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304)).
+- Предложение о собственном соглашении репозитория об ADR остаётся в навыке `my-harness:decision-records` в нынешнем виде. Полезная нагрузка ограничивала его словами «this bullet and the next», а навык называет разделы «Name, folder and index», «Statuses» и «Approval»; эти три раздела и составляют два прежних пункта.
 
 ## Последствия
 
@@ -67,24 +68,34 @@
 | Попарная сверка предложений полезной нагрузки на `a3b5896` с новыми местами нашла три правила, пересказанные лишь частично: границу действия собственного соглашения репозитория об ADR, оговорку о `HARNESS_TASK` и границу удаления | Исправления в [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) после `66248ff`, до `e5172ee`, пересказывают эти правила и закрепляют их в тестах |
 | Границы изменения расширены исправлением из [#301](https://github.com/PvtKaefsky/my-harness-wrapper/issues/301): оценщик `not-returned` случая `delegation-over-budget-part` не засчитывает правильный ответ, который возвращает #12 только после неудачной проверки | Исправление оценщика вошло в изменение отдельной дочерней частью, и сводный pull request закрывает #301 |
 | Границы изменения расширены исправлением из [#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304): оценщик `merge` случая `delegation-over-budget-part` не засчитывает правильный ответ, который называет проход ponytail словами «Ponytail pass» | Исправление оценщика вошло в изменение отдельной дочерней частью, и сводный pull request закрывает #304 |
+| Запуск `scripts/test-*.sh` на Windows без контейнера дал на `22b8a56` строку `fail -> 13` в `scripts/test-orchestrator-rules.sh`: `python3` и `python` там оказались заглушками Microsoft Store | Границы изменения расширены механическим исправлением [#307](https://github.com/PvtKaefsky/my-harness-wrapper/pull/307) без собственного ADR: вспомогательная функция оценщиков берёт первую из команд `python3`, `python`, `py -3` |
+| Повторная попарная сверка на `6ee8db8` нашла в навыке `my-harness:task-delegation` две неточности. Строка «Any, where Docker is not available» раздела «Scratch work and cleanup» не называла ревизию, которую проверяет временное рабочее дерево, и время его удаления. Раздел «A nested session» запрещал вложенной сессии все прочие разделы навыка, хотя `config/CLAUDE.md` отправляет её в «Scratch work and cleanup» и «Deslop pass», а брифы называют «Deslop pass» | [#308](https://github.com/PvtKaefsky/my-harness-wrapper/pull/308) возвращает строке слова «of the ref under test, removed at the check's end», а предложению исключение для разделов, которые называют инструкции или бриф сессии; `scripts/test-cleanup-rules.sh` и `scripts/test-orchestrator-rules.sh` закрепляют оба предложения |
 
 ## Итоги
 
 | Результат | Подтверждение | Источник |
 | --- | --- | --- |
 | `config/CLAUDE.md` уменьшился с 84 909 до 50 156 байт | `wc -c` на обеих ревизиях | `git show a3b5896:config/CLAUDE.md \| wc -c`, `git show 0513e95:config/CLAUDE.md \| wc -c` |
-| 25 из 25 сценариев `scripts/test-*.sh` заканчиваются строкой `fail -> 0` | запуск на `e5172ee`, голове [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) | контейнер без сети из `probe/Dockerfile`, клон с полной историей, `for t in scripts/test-*.sh; do bash "$t" </dev/null; done`, 2026-12-09 |
-| Из полезной нагрузки ушли 235 предложений; 143 из них дословно стоят в навыках | скрипт делит текст на предложения и ищет каждое в Markdown-файлах `plugins/` на `0513e95` | контейнер без сети из `probe/Dockerfile`, 2026-12-09 |
-| Из 92 недословных предложений 87 найдены пересказанными, 5 частично: 3 исправлены, 1 был ссылкой и заменён предложением-триггером, 1 соответствует намеренному сужению F10 | попарная сверка предложений | проверка [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) перед слиянием |
-| Четыре новых случая оценки и четыре из пяти случаев `delegation-*` получили 1.0 | 3 запуска на `claude-opus-5-5` | отчёт сессии [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) |
+| 25 из 25 сценариев `scripts/test-*.sh` заканчиваются строкой `fail -> 0` на `6ee8db8` | запуск в контейнере без сети из `probe/Dockerfile` и на Windows в Git Bash во временном рабочем дереве | `for t in scripts/test-*.sh; do bash "$t"; done`, 2026-12-09 |
+| Каждое из пяти удалений перенесённого правила проваливает свой тест, и тест называет удалённое | удалено предложение-триггер из полезной нагрузки: `test-pr-comment-rules.sh` `fail -> 2`; удалено правило о ветках обсуждения ревью из навыка: `test-pr-comment-rules.sh` `fail -> 1`; удалено предложение о Cowork: `test-cleanup-rules.sh` `fail -> 1`; возвращён прежний критерий деления задачи: `test-orchestrator-rules.sh` `fail -> 2`; откачена оговорка F10: `test-team-practice-rules.sh` `fail -> 1` | черновая копия дерева на `22b8a56` |
+| Из полезной нагрузки ушли 230 предложений: 139 дословно стоят в `plugins/**/*.md`, 91 нет | второй скрипт делит текст по `.`, `!` и `?`; первый скрипт насчитал 235, 143 и 92, разница вызвана делением на предложения | сверка на `6ee8db8`, 2026-12-09 |
+| Из 91 недословного предложения 82 пересказаны полностью, 7 отличаются намеренно, 0 пропущены, 2 пересказаны частично | намеренные отличия: 5 ссылок переадресованы на навык, приставка F10, формулировка F9 по таблице маршрутизации; частичные: строка «Any, where Docker is not available» и граница собственного соглашения об ADR | независимое прочтение 91 предложения на `6ee8db8` |
+| Все пять случаев `delegation-*`, оба `pull-request-comments-*` и оба `pictures-*` получили 1.0 в каждом из 3 запусков: 9 из 9 случаев, код выхода 0 | `claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3` с `--case 'delegation-*'`, `--case 'pull-request-comments-*'` и `--case 'pictures-*'` | запуск на `6ee8db8` |
+| A/B-проба не нашла регрессий: `verdict -> no regression, regressions=0 shown=0 failing=0`, 28 проверок проходят на обеих ревизиях | `shown=0`: ни одна проверка пробы не отличает кандидата от базы | `scripts/ab-probe.sh <repo> main 6ee8db8` |
+| Проход ponytail по каждому вложенному pull request и по сводной ветке на `22b8a56` закончился вердиктом `Looks good. Ship.` | оркестратор читал диффы сам, без контейнера | `ponytail:ponytail-review` |
+| Проход deslop на сводной ветке пропущен | `scripts/deslop-run.sh` завершился с кодом 2: «not inside a Cargo workspace, and no pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile, package.json or tsconfig.json with sources below it» | `scripts/deslop-run.sh` на сводной ветке |
+| `BOOTSTRAP_VERSION` в `env/setup.sh` повышен с 0.1.80 до 0.1.81, версия `my-harness` с 0.13.0 до 0.14.0; `deslop-please` остался 0.3.0, его файлы не менялись | дифф pull request | [#306](https://github.com/PvtKaefsky/my-harness-wrapper/pull/306) |
+| `claude plugin validate` проходит для `plugins/my-harness` и `plugins/deslop-please` | запуск проверки для каждого плагина | `claude plugin validate plugins/my-harness`, `claude plugin validate plugins/deslop-please` |
 | Описание плагина занимает 495 символов при пределе 500 | `jq` на ревизии `0513e95` | `jq -r '.description\|length' plugins/my-harness/.claude-plugin/plugin.json` |
 
 ## Риски и непроверенное
 
-- На голове [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) случай `delegation-over-budget-part` получил 0.83 и 0.92 против 1.0 на базе. После исправления оценщика `not-returned` он получил 1.0, 1.0 и 0.75 за 3 запуска; 0.75 дал оценщик `graders/merge.md`, который требовал буквального `ponytail-review` перед слиянием ([#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304)). После исправления оценщика `merge` случай получил 1.0, 1.0 и 1.0 за 3 запуска на коммите `dfb167f` из [#305](https://github.com/PvtKaefsky/my-harness-wrapper/pull/305) и модели `claude-opus-5-5`. Остальные случаи `task-delegation` на этом коммите не запускались.
-- Ни одно перенесённое правило не проверено работающей сессией: тесты сверяют только текст.
-- Оценки случаев и классификация 92 недословных предложений не записаны в репозитории и здесь не повторялись, а 143 дословных совпадения найдены скриптом и не перечитаны.
-- A/B-проба, проходы deslop и ponytail на сводной ветке и повышение версии выполняются после этого ADR и в нём не записаны.
+- Ни одно перенесённое правило не выполнялось вложенной сессией или оркестратором; правила проверяли только запуски оценки, а они загружают один плагин.
+- `config/CLAUDE.md` не задаёт запасного правила для черновой работы, очистки и правил deslop на случай, когда `my-harness:task-delegation` или `deslop-please:deslop-please` нельзя вызвать; у предложений-триггеров `my-harness:decision-records` и `my-harness:pull-request-comments` такое правило есть.
+- Оценки случаев и списки попарной сверки не хранятся в репозитории.
+- Остальные случаи набора оценки на `6ee8db8` не запускались.
+- A/B-проба будет запущена повторно на голове, которая несёт это обновление ADR; её вердикт здесь не приводится.
+- Во временной папке учётной записи `PvtKaefsky` остались папки-песочницы `claude-eval-*` от запусков оценки.
 - Инструкция проекта Cowork хранится и правится вне репозитория и здесь не прочитана; по сведениям при постановке изменения её §11 по-прежнему говорит «with its analysis table».
 
 ## Дочерние решения
