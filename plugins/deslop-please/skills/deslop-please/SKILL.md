@@ -198,14 +198,10 @@ pass reads, writes and creates no tracked allowlist.
 A branch gets at most two head runs. After the second, each finding is fixed or
 declined with no third run, and the report marks the branch as made at the cap.
 
-- For a change that does not split, the orchestrator's run at verification is
-  not one of the branch's two head runs. A finding it reports is a failed
-  verification: the pull request goes back to its nested session once, under
-  step 5 of `my-harness:task-delegation`.
-- On a combined branch, the orchestrator's first run is the branch's first
-  head run. Once the fixes it sends have merged into the combined branch, the
-  orchestrator runs the pass again, as the second head run, and the cap then
-  applies.
+- On a combined branch, and on the one branch of a change that does not
+  split, both head runs are the deslop session's, under the "Deslop pass"
+  section of `my-harness:task-delegation`: its second run follows its fixes,
+  and the cap then applies. The orchestrator runs no head run.
 
 ## Report
 

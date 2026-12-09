@@ -57,6 +57,8 @@ It may not:
 - merge its pull request, or push to the base branch;
 - register an issue: it reports a defect it finds and does not fix;
 - change a version number, unless its brief makes it the version-bump session;
+- run the deslop pass, unless its brief makes it the deslop session under
+  "Deslop pass";
 - edit a file its brief does not own;
 - remove a Docker object or a worktree that carries no label or marker of its
   own session.
@@ -112,7 +114,7 @@ The orchestrator's actions are limited to:
 - starting and briefing nested sessions;
 - verifying their pull requests;
 - running `ponytail:ponytail-review` on a branch's diff against its base;
-- running the deslop pass, under "Deslop pass";
+- starting and briefing the deslop session, under "Deslop pass";
 - running `scripts/adr-check.sh`, under "Decision records";
 - running A/B probes;
 - syncing labels and setting signal labels, under "Labels";
@@ -299,14 +301,49 @@ branch, its exit-2 fallback and its report line are that skill's.
 
 | Branch | Who runs the pass, and when |
 | --- | --- |
-| A nested session's branch | the nested session, before it opens its pull request |
-| The one pull request of a change that does not split | the orchestrator again, at verification, on the pull request's head, under step 5; this run is not one of the branch's two head runs |
-| The combined branch | the orchestrator: first on its head after the version bump has merged and before the ponytail pass, then a second time once the fixes from the first run have merged |
-| A nested pull request of a major change | no orchestrator run |
+On this path the pass runs only in the deslop session: an additional nested
+session of its own, on a combined branch or on the one branch of a change that
+does not split. No other nested session runs the deslop pass: neither a part
+session of a major change nor the one nested session of a change that does
+not split. The orchestrator runs no deslop pass: it starts and briefs the
+deslop session.
 
+| Branch under test | The deslop session starts |
+| --- | --- |
+| The combined branch | after the version bump has merged and before the combined branch's ponytail pass |
+| The one pull request of a change that does not split | after the orchestrator has verified that pull request under step 5 and before its ponytail pass |
+| A nested pull request of a major change | never |
+
+- A deslop session starts only where the branch under test's diff against its
+  base changes a Rust, Python, TypeScript or JavaScript file; otherwise none
+  starts.
+- It cuts its branch from the head of the branch under test, and its pull
+  request targets that branch. On a combined branch the orchestrator verifies
+  and merges it under steps 5 and 7, as any nested pull request. For a change
+  that does not split, the orchestrator merges it into the one pull request's
+  head branch, then verifies the one pull request again on its new head under
+  step 5.
+- Beside what step 3 puts in every brief, its brief carries the pull request
+  under test: its number, title, body, base and head; the issues it resolves
+  and its ADR or parent ADR; each nested pull request merged into it, with its
+  goal; the files it changes against its base; and the task's constraints and
+  what the session must not touch.
+- It owns the files the branch under test changes against its base. Where a
+  fix needs another file, it names the file and waits, and the orchestrator
+  extends the brief.
+- It fixes every new finding at the head through the review gate, declines a
+  finding only on the decline grounds of `deslop-please:deslop-please`, and
+  counts baseline findings without fixing them. That skill's cap of two head
+  runs holds inside the session: its second run follows its fixes.
+- Its pull request is mechanical, as a deslop fix: it links its parent's ADR,
+  changes no version number and gets no ponytail pass of its own; the
+  ponytail pass that follows on the branch under test reads it.
+- The orchestrator verifies that pull request under step 5, and reads both
+  runs' report lines from the session's report.
 - The path, the native binary or the container, is chosen under that skill's
-  "Path".
-- The orchestrator runs the pass under "Scratch work and cleanup": in a
+  "Path". The forms below are the deslop session's, and a session on the
+  subagent path runs its pass in the same forms.
+- The deslop session runs the pass under "Scratch work and cleanup": in a
   container, or on the native path in a temporary git worktree of the head,
   with its scratch directory in `.harness-scratch/`. On
   the native path it runs the binary
@@ -321,11 +358,6 @@ branch, its exit-2 fallback and its report line are that skill's.
 - A fix that falls in a held category of `my-harness:pull-request-comments`,
   apart from `not a collaborator`, takes the held path a fix for a
   failed CI check takes.
-- The orchestrator sends the findings of its run to a nested session as a fix,
-  as step 6 sends a ponytail finding: on the combined branch, to a nested
-  session that owns the files the findings name, whose pull request changes no
-  version number and gets no ponytail pass of its own; for a change that does
-  not split, to the branch's nested session.
 - A skipped pass, or a language left out, never blocks a merge; the report
   names it.
 
@@ -493,7 +525,7 @@ The brief then states, in this order:
    - the labels applied, and each label refused with its reason;
    - the ADR's path, or the parent ADR for a mechanical pull request, and the
      body's first line as stored;
-   - the deslop pass's report line, where the brief states the pass;
+   - for the deslop session, the deslop pass's report line for each run;
    - the output of `leftovers.sh --session <its session id>`;
    - a review guide, one row per significant change: file and function, the
      requirement or task line it serves, what it does in one line, the
@@ -510,11 +542,9 @@ acronym and the session's ADR duty, or, for a mechanical pull request, the
 parent ADR to link: its URL, the URL it will have, or that its parent is not
 open yet. For a child, it also gives the combined ADR's folder and file name,
 and states that the child's ADR carries `Родительское решение` from its first
-commit, linking the combined ADR as `../ADR-<ACR>-<n>-<words>.md`. In a
-repository where the
-`deslop-please` tool finds a Rust, Python, TypeScript or JavaScript project,
-item 5 also states that the nested session runs the deslop pass, under
-"Deslop pass", and reports its report line. For research work it also
+commit, linking the combined ADR as `../ADR-<ACR>-<n>-<words>.md`. For the
+deslop session, item 5 also carries what "Deslop pass" adds to its brief, and
+states that it runs the pass and reports both runs' report lines. For research work it also
 states the stage, the hypothesis and experiment IDs, the mode of each action,
 the approvals it needs, and that a trigger of the "Escalation" section of
 `my-harness:research-workflow` stops the session, which reports the five parts
@@ -556,10 +586,6 @@ A nested pull request is verified where all of these hold:
   passes no other variable;
 - `scripts/adr-check.sh`, run on its head under "Decision records", exits 0,
   where that section has a run for it;
-- for the one pull request of a change that does not split, the orchestrator
-  has run the deslop pass on its head, under "Deslop pass", and the run reports
-  no new finding; a new finding fails the verification, and that run is not
-  one of the branch's two head runs;
 - the forge reports it mergeable, with no conflict.
 
 The orchestrator records the head commit it verified. A nested session's
@@ -582,9 +608,10 @@ the review gate's reviewers have approved every commit on the branch.
 
 | Branch | The pass runs |
 | --- | --- |
-| A nested pull request of a major change | after it is verified, before the orchestrator merges it into the combined branch |
-| The combined branch | after the version bump has merged and the deslop pass's two runs and their fixes are done, before the A/B probe and before the combined pull request leaves draft |
-| The one pull request of a change that does not split | after it is verified, the orchestrator's deslop run included, before its probe and before the orchestrator reports it ready |
+| A nested pull request of a major change, except the deslop session's | after it is verified, before the orchestrator merges it into the combined branch |
+| The deslop session's pull request | never on its own; the pass on the branch under test reads it |
+| The combined branch | after the version bump and the deslop session's pull request, where one starts, have merged, before the A/B probe and before the combined pull request leaves draft |
+| The one pull request of a change that does not split | after it is verified, and after the deslop session's pull request, where one starts, has merged into it and it is verified again, before its probe and before the orchestrator reports it ready |
 
 | The pass ends with | Verdict |
 | --- | --- |
@@ -652,8 +679,8 @@ The combined pull request is open as a draft since step 2. Once every nested
 pull request the decomposition sets is merged, the version bump last, these
 run in this order:
 
-1. the combined branch's deslop pass, its two runs and their fixes, under
-   "Deslop pass";
+1. the deslop session's pull request, where "Deslop pass" starts one, with
+   the pass's two runs and their fixes;
 2. the combined branch's ponytail pass and its fixes, under step 6;
 3. the A/B probe on the resulting head, under step 9;
 4. the approval of the combined ADR, under step 10.
@@ -667,7 +694,7 @@ session as a fix, and the probe and the check run again after it merges; the
 orchestrator corrects a failure in the body itself. The description's first
 line links the combined ADR, as the session's decision record rules state. It
 lists each nested pull request with its counted lines and budget, marking
-those over, the deslop pass's report line, the ponytail passes and the
+those over, the deslop session's report lines, the ponytail passes and the
 probe's verdict,
 and carries the closing footers for the issues the change resolves. The
 orchestrator keeps the description current, answers comments on it that ask
@@ -682,7 +709,7 @@ and no third-party plugin.
 
 | Change | Probe |
 | --- | --- |
-| Major | mandatory, on the combined branch's head after the version bump and the combined branch's deslop and ponytail fixes have merged |
+| Major | mandatory, on the combined branch's head after the version bump, the deslop session's pull request where one starts, and the combined branch's ponytail fixes have merged |
 | One pull request, the repository has probe files | runs, on the pull request's head after its ponytail fixes |
 | One pull request, the repository has no probe files | optional |
 
@@ -760,8 +787,8 @@ child's ADR is not sent.
 | Nested sessions per task | no cap |
 | Returns per failed verification | one |
 | Ponytail passes per branch | two |
-| Deslop head runs per branch | two, the orchestrator's verification run of a change that does not split not counted |
-| Order on the combined branch | the combined-ADR part, then the version bump, then the deslop pass's two runs and their fixes, then the ponytail pass and its fixes, then the A/B probe |
+| Deslop head runs per branch | two, both in the deslop session |
+| Order on the combined branch | the combined-ADR part, then the version bump, then the deslop session's pull request where one starts, then the ponytail pass and its fixes, then the A/B probe |
 | Order after the A/B probe, or after verification where none runs | the user's approval of the standalone or combined ADR, then the status-only commit, then the switch of the body's first line to the target branch, then `scripts/adr-check.sh --approved`, then the report that the pull request is ready to merge |
 | Levels | one: a nested session starts no session and no executor |
 
@@ -783,11 +810,11 @@ commit message or a pull request description never carries either.
 | Verification | `verified`, or what failed and the attempt |
 | Ponytail | the number of passes, each verdict line quoted, each finding and its outcome (the fixing commit, or the decline and its reason), and `made at the cap` or `skipped` where either applies |
 | ADR | its ADR's path, or the parent ADR a mechanical pull request links |
-| Deslop | the nested session's report line, and the orchestrator's for a change that does not split, or `none` where the pass does not apply |
+| Deslop | for the deslop session, its report line for each run; `none` for every other nested session |
 | Merged | the merge commit, or `user` for a pull request the user merges |
 
-It also states the combined branch's deslop report line for each of its two
-runs, its ponytail passes
+It also states the deslop session's report line for each of its two runs, or
+why no deslop session started, the combined branch's ponytail passes
 in the same form as the Ponytail column, and the probe's runner exit and verdict, or why no probe ran.
 It also quotes the output of `leftovers.sh --task <task label>` at the task's
 end, and names each object it left and each `leftovers.jsonl` line it did not
