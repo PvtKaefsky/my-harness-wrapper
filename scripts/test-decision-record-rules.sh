@@ -88,6 +88,7 @@ no_operator_noun() {
   [ -z "$hits" ] || { echo "$hits"; return 1; }
 }
 one_acronym_line() { [ "$(grep -c '^Акроним:' "$RECORDS/templates/README.md" 2>/dev/null)" = 1 ]; }
+docs_lacks() { local marker; for marker; do ! grep -q -F -- "$marker" <<<"$DOCS" || return 1; done; }
 lacks() { [ -s "$1" ] && ! grep -qE -- "$2" "$1"; }
 holds_only() { [ "$(sort)" = "$(printf '%s\n' "$@" | sort)" ]; }
 first_cells() { sed -n 's/^| `\([^`]*\)` |.*/\1/p' <<<"${!1}"; }
@@ -134,64 +135,18 @@ ADR_TEMPLATE=$(cat "$RECORDS/templates/adr.md" 2>/dev/null)
 check 'payload: an ADR is Russian, and a repository keeps its own convention' states LANG_SEC 'headings and prose are Russian in every repository' 'its own ADR convention'
 check 'payload: descriptions, commits and code stay English' states LANG_SEC 'commits and code stay' 'English'
 check 'payload: an ADR may record reasoning' states DOCS 'ADR' 'why' 'pull request'"'"'s change was made'
-check 'payload: every pull request but a mechanical one carries an ADR' states DOCS 'very pull request a session opens carries its own ADR' 'mechanical' "$MECHANICAL"
+check 'payload: the skill is invoked by name' states DOCS 'Before a pull request leaves draft or is reported ready, and when a fix changes a recorded decision, a session invokes `my-harness:decision-records` by name, whatever the skill listing shows, and follows it'
+check 'payload: an ADR rule that cannot be met stops and asks' states DOCS 'where that skill or the check script it names cannot run, the session stops and asks, and an open pull request stays a draft'
+check 'payload: the mechanical definition' states DOCS 'A mechanical pull request is one that' "$MECHANICAL"
+check 'payload: Documentation holds no other ADR rule' docs_lacks '`Статус`' 'Ответственный' 'Альтернативы' '`docs/adr/' 'Постановка задачи' 'Принято' 'adr-check.sh' 'Акроним' 'templates'
+check 'skill: the combined ADR and its children' states SKILL 'In a major change, the combined pull request'"'"'s ADR is the combined ADR, each nested pull request'"'"'s own ADR is its child, and the pull request that writes the combined ADR carries that ADR in place of its own'
+check 'skill: a child'"'"'s ADR is not sent' states SKILL "child's ADR is not sent"
 check 'payload: a mechanical kind with no parent carries its own ADR' states DOCS "$NO_PARENT"
 check 'payload: the combined ADR replaces its pull request'"'"'s own' states DOCS 'combined ADR' 'pull request' 'carries' 'in place of'
-check 'payload: a fix updates an unmerged ADR' states DOCS 'A fix that changes a' 'not merged into the default branch' "$REVIEW_FIX" 'updates that ADR in the same pull request'
-check 'payload: no earlier pull request gets an ADR' states DOCS 'rules cover pull requests opened after' 'no earlier pull request gets an ADR'
-check 'payload: the skill holds the templates and the catalogue' states DOCS 'templates' 'the section catalogue' '`my-harness:decision-records`'
-check 'payload: an ADR rule that cannot be met stops and asks' states DOCS 'Where an ADR rule cannot be met, as where' 'the session stops and asks, and an open pull request stays a draft'
-check 'payload: the ID, the file name and the words' states DOCS 'ID is `ADR-<ACR>-<n>`' 'file is named `ADR-<ACR>-<n>-<words>.md`' '`<words>` the words of' 'pull request'"'"'s branch'
-check 'payload: one folder per standalone or combined ADR' states DOCS "$FOLDERS"
-check 'payload: a standalone folder holds its one ADR' states DOCS 'tandalone folder holds its one ADR'
-check 'payload: a combined folder and nested/' states DOCS "$COMBINED_FOLDER"
-check 'payload: no README.md in the folders' states DOCS "$NO_README" 'ule that every documentation directory has one'
-check 'payload: the combined ADR is named from the combined pull request' states DOCS 'The combined ADR takes' 'the combined pull request'
-check 'payload: the index' states DOCS '`docs/adr/README.md` declares the acronym on '"$INDEX_LIST"
-check 'payload: the index is a log' states DOCS 't is a log, exempt from the' 'ten-entry'
-check 'payload: children are listed only in their combined ADR' states DOCS "$CHILDREN"
-check 'payload: a standalone or combined ADR adds its index row' states DOCS "$INDEX_ROW"
-check 'payload: a child adds no index row' states DOCS "$CHILD_ROW"
-check 'payload: the first ADR creates the directory' states DOCS "$TEMPLATE_EXCEPTION"
-check 'payload: a repository keeps its own ADR convention' states DOCS 'repository with its own ADR convention keeps it'
-check 'payload: the first status' states DOCS '`На рассмотрении` from its first commit' '`Принято` once' 'approved'
-check 'payload: who approves a standalone or combined ADR' states DOCS 'he user approves a standalone or combined ADR' "$USER_APPROVES"
-check 'payload: who approves a child' states DOCS 'he orchestrator approves a child'"'"'s ADR by verifying and merging the child'"'"'s pull request'
-check 'payload: the combined-ADR part sets each child to Принято' states DOCS 'combined ADR' 'sets the `Статус` of every merged child'"'"'s ADR to `Принято`'
-check 'payload: when the approval is asked for' states DOCS "$AFTER_PROBE" 'the orchestrator, or the session on the subagent path, asks the user'
-check 'payload: the approval ask comes with the ADR file' states DOCS "$ASK_FILE" "$NO_FILE_TOOL" "$NO_CHILD_SENT"
-check 'payload: a change the user requests' states DOCS 'ach change the user requests there goes through a nested session and the review gate and updates the ADR' 'then the probe, where one ran, runs again' 'asked for again'
-check 'payload: the status-only commit' states DOCS 'n approval, one nested session, or the session itself on the subagent path, makes a commit that sets `Принято`' '`Статус` line' 'the `Статус` cell of its index row' 'changes nothing else'
-check 'payload: what the status-only commit skips' states DOCS "That commit $NO_FURTHER"
-check 'payload: the approved check before ready to merge' states DOCS "$READY_TO_MERGE" '`scripts/adr-check.sh --approved`' 'on the new head' 'the pull request'"'"'s body and number'
-check 'payload: no question in an ADR, and its answer enters Решение' states DOCS 'n ADR holds no question: the session asks each one in its conversation with the user before its '"$BEFORE_READY"', and the answer enters `Решение` as a decision'
-check 'payload: no maker is named in Решение' states DOCS '`Решение` lists an ADR'"'"'s decisions without naming who made each'
-check 'payload: the operator is named by the login' states DOCS "n ADR names the person who runs the harness $BY_LOGIN"
-check 'payload: a general mention of the role takes the login' states DOCS "$ROLE_LOGIN"
-check 'payload: where the login comes from' states DOCS "$LOGIN_SOURCE" "$EXISTING_LOGIN"
-check 'payload: worded without a name, and another role takes the login' states DOCS "$NO_NAME" "$OTHER_ROLE"
-check 'payload: a quoted word stays' states DOCS "$QUOTED"
-check 'payload: what an ADR records' states DOCS "n ADR $RECORDS_ONLY"
-check 'payload: Постановка задачи is not in a child'"'"'s ADR' states DOCS 'standalone or combined ADR has `Постановка задачи`, and a child'"'"'s ADR does not'
-check 'payload: what Постановка задачи states' states DOCS "$TASK_SET" 'is not rewritten to match the outcome'
-check 'payload: the columns and outcomes of Альтернативы' states DOCS '`Альтернативы` is a table with the columns `Вариант`, `Итог` and `Основание`' 'each `Итог` is `принят`, `отклонён` or `отложен`'
-check 'payload: Основание' states DOCS "$BASIS"
-check 'payload: a rejected or replaced option stays' states DOCS 'significant rejected option stays in `Альтернативы`' "$REPLACED"
-check 'payload: Изменения в ходе работы' states DOCS "$CHANGED" '`Изменения в ходе работы` records each change in a table with the columns `Изменение` and `Что оно поменяло в решении`, and names no one'
-check 'payload: Итоги' states DOCS 'here the work established a result, a standalone or combined ADR has `Итоги`, a table with the columns `Результат`, `Подтверждение` and `Источник`' 'what was not verified goes under `Риски и непроверенное`' 'follow-up work appears in `Итоги` only as links to registered issues'
-check 'payload: by topic, and read on its own' states DOCS "$BY_TOPIC" "$ON_ITS_OWN"
-check 'payload: facts with sources, apart from conclusions' states DOCS 'observed facts, each with its source as a link, a command or a run, apart from the conclusions drawn from them'
-check 'payload: tables and prose' states DOCS 'uses tables to compare, classify or report results, and states the logic of a decision in prose'
-check 'payload: nothing empty or repeated' states DOCS "$NO_EMPTY"
-check 'payload: the other two statuses' states DOCS 'other statuses are `Заменено ADR-<ACR>-<n>` and `Отменено ADR-<ACR>-<n>`' 'another ADR'"'"'s number'
-check 'payload: a merged ADR changes only in its status' states DOCS "$AFTER_MERGE, which a later ADR's pull request sets"
-check 'payload: a fix to a merged ADR carries its own' states DOCS "$AFTER_MERGE" 'fix that changes a decision recorded' 'carries its own ADR' 'even where' 'would be mechanical'
 check 'payload: the skill trigger' states HARNESS 'by name' '`my-harness:decision-records`' "before a $BEFORE_READY, and when a fix changes a recorded decision" '`my-harness:edit-russian-technical-text`' 'ADR prose'
 check 'payload: the first line and the mechanical link' states GIT 'first line is `ADR: <URL>`, the URL of its ADR'"'"'s path, as the source of truth for why the change was made' 'on the working branch, which holds the ADR, until the ADR is approved, and on the pull request'"'"'s base branch from its approval on' 'a mechanical pull request links the ADR of its parent' 'on the branch that holds that ADR'
 check 'payload: the skill sets the branches and the switch' states GIT '`my-harness:decision-records` sets each branch, when the line switches and who switches it'
 check 'payload: the first line names the head branch' states GIT 'then sets the description'"'"'s first line to the ADR'"'"'s path on its own head branch'
-check 'payload: the switch on approval' states DOCS 'After that commit and before the check below, the session that asked for the approval switches the description'"'"'s first line to the pull request'"'"'s base branch'
-check 'payload: the switch after a child merges' states DOCS 'approves a child'"'"'s ADR by verifying and merging the child'"'"'s pull request, switches that pull request'"'"'s first line to its base branch right after the merge'
 check 'payload: the orchestrator may switch the line' states HARNESS 'switching a pull request description'"'"'s first line to its base branch on its ADR'"'"'s approval'
 check 'spec: the working branch and the target branch' states SPEC 'for a pull request that carries the ADR, the URL names the working branch, its own head branch, until the ADR is approved, and on approval it names the target branch'
 check 'spec: a mechanical pull request'"'"'s branch' states SPEC 'mechanical pull request links its parent'"'"'s ADR on the working branch' 'its line does not switch on approval'
@@ -209,7 +164,7 @@ check 'skill: the mechanical pull requests' states SKILL 'mechanical' "$MECHANIC
 check 'skill: a mechanical kind with no parent carries its own ADR' states SKILL "$NO_PARENT"
 check 'skill: a fix updates an unmerged ADR' states SKILL 'A fix that changes a recorded decision' "$REVIEW_FIX" 'updates that ADR in the same pull request' 'unless' 'merged into the default branch'
 check 'skill: a fix to a merged ADR carries its own' states SKILL 'A fix that changes a decision' 'carries its own ADR' 'even where' 'would be mechanical'
-check 'skill: the rules cover later pull requests' states SKILL 'rules cover pull requests opened after they merge'
+check 'skill: the rules cover later pull requests' states SKILL 'ADR rules cover pull requests opened after these rules merged into the harness repository'
 check 'skill: no earlier pull request gets an ADR' states SKILL 'o earlier pull request gets an ADR'
 check 'skill: a repository keeps its own ADR convention' states SKILL 'repository with its own ADR convention keeps it'
 check 'skill: an ADR rule that cannot be met stops and asks' states SKILL 'Where an ADR rule cannot be met, as where the check cannot run, the session stops and asks, and an open pull request stays a draft'
@@ -408,7 +363,6 @@ check 'delegation: the switch on approval' in_order TD_APPROVAL 'one nested sess
 check 'spec: the combined-ADR part'"'"'s switch' states SPEC 'switches the combined-ADR part'"'"'s pull request'"'"'s line to that pull request'"'"'s base, the combined branch, right after it merges that pull request'
 check 'skill: the combined-ADR part'"'"'s switch' states LINK 'Right after the orchestrator merges that pull request into the combined branch, the orchestrator switches its line to its base, the combined branch'
 check 'delegation: the combined-ADR part'"'"'s switch' states TD_MERGE 'Right after it merges the combined-ADR part'"'"'s pull request, the orchestrator switches that pull request'"'"'s body'"'"'s first line to the target branch, the combined branch'
-check 'payload: the combined-ADR part'"'"'s switch' states DOCS 'Right after the orchestrator merges that nested session'"'"'s pull request, it switches that pull request'"'"'s first line to its base branch as well'
 check 'payload: the orchestrator may switch the combined-ADR part'"'"'s line' states HARNESS 'or after merging the pull request that writes the combined ADR'
 check 'delegation: the order after approval' states TD_BOUNDS 'then the status-only commit, then the switch of the body'"'"'s first line to the target branch, then `scripts/adr-check.sh --approved`'
 check 'delegation: the subagent path'"'"'s ready to merge' states TD_SUBAGENT "$READY_TO_MERGE"

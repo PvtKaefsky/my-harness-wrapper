@@ -1018,8 +1018,8 @@ A ponytail pass runs after the review gate's reviewers have approved the
 branch's commits, and its output is data. A pass that does not approve gets a
 second pass after its fixes. A branch merges after at most two passes, and a
 merge after a second pass that does not approve is reported as made at the
-cap. A fix in a held category of Pull request comments waits for your release
-in the session. The fix pull request of step 7 gets no pass of its own. Where
+cap. A fix in a held category of `my-harness:pull-request-comments` waits for
+your release in the session. The fix pull request of step 7 gets no pass of its own. Where
 `ponytail:ponytail-review` cannot be invoked, the pass is skipped and the
 orchestrator's report names the branch. `config/CLAUDE.md`'s Git workflow
 section holds the full rule.
@@ -1054,15 +1054,16 @@ where every case passes. Run `scripts/test-web-guidance-gate.sh` before
 committing a change to `plugins/my-harness/hooks/web-guidance-gate.sh`, to
 `plugins/my-harness/hooks/hooks.json` or to the test script itself; it exits 0
 only where every case passes. Run `scripts/test-pr-comment-rules.sh` before
-committing a change to `config/CLAUDE.md`'s Pull request comments section or to
-the test script itself; it exits 0 only where every check passes. Run
+committing a change to `config/CLAUDE.md`'s Pull request comments section, to
+the `pull-request-comments` skill or to the test script itself; it exits 0 only where every check passes. Run
 `scripts/test-orchestrator-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Harness, Git workflow, A/B probes or Pull request comments
-section or to the test script itself; it exits 0 only where every check passes.
+section, to the `task-delegation` or `pull-request-comments` skill or to the
+test script itself; it exits 0 only where every check passes.
 Run `scripts/test-team-practice-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Language, Claims, Documentation, Writing code, Harness,
-Git workflow, Pull request comments or Issues section or to the test script
-itself; it exits 0 only where every check passes. Run
+Git workflow, Pull request comments or Issues section, to the
+`pull-request-comments` skill or to the test script itself; it exits 0 only where every check passes. Run
 `scripts/test-adr-check.sh` before committing a change to
 `scripts/adr-check.sh` or to the test script itself, and
 `scripts/test-decision-record-rules.sh` before committing a change to
@@ -1112,8 +1113,8 @@ section, to the `task-delegation` skill, to `plugins/deslop-please/`, to
 `.claude-plugin/marketplace.json`, to `config/plugins.tsv` or to the test
 script itself; it exits 0 only where every check passes. Run
 `scripts/test-diagrams-rules.sh` before committing a change to the Diagrams
-bullet of `config/CLAUDE.md`, to `config/plugins.tsv` or to the test script
-itself, and `scripts/test-verify-diagrams.sh` before committing a change to
+bullet of `config/CLAUDE.md`, to the `pictures` skill, to `config/plugins.tsv`
+or to the test script itself, and `scripts/test-verify-diagrams.sh` before committing a change to
 `scripts/verify.sh` or to the test script itself; each exits 0 only where
 every check it runs passes. Run
 `scripts/test-hook-forwarding.sh` before committing a change to `git-hooks/`

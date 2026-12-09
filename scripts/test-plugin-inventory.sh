@@ -124,6 +124,9 @@ for manifest in "$DIR"/../plugins/*/.claude-plugin/plugin.json; do
   echo "jq .description length $rel -> ${len:-unreadable}"
   check "$rel description is at most 500 characters" eval '[[ "$len" =~ ^[0-9]+$ ]] && [ "$len" -le 500 ]'
 done
+MH_DESCRIPTION=$(jq -r '.description' "$DIR/../plugins/my-harness/.claude-plugin/plugin.json" 2>/dev/null | tr -d '\r')
+names_shipped() { local part; for part in 'Ten skills (' 'pull request comments' 'pictures' 'two agents for the subagent path'; do grep -q -F -- "$part" <<< "$MH_DESCRIPTION" || return 1; done; }
+check "the my-harness description names its ten skills, pull request comments and pictures included" names_shipped
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]

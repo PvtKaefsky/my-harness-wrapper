@@ -16,9 +16,9 @@ conflict, the instructions win.
 - A mechanical pull request is one that holds only a version bump, one that only sets an ADR's approved status, one that syncs a branch or resolves a conflict, or one that fixes a review, deslop, ponytail or probe finding or what a review comment asks for. It links its parent's ADR, except as "Statuses" states.
 - A pull request of a mechanical kind with no parent that has or will have an ADR, such as a version bump opened on its own, is not treated as mechanical: it carries its own standalone ADR.
 - A fix that changes a recorded decision, one a review comment asks for included, updates that ADR in the same pull request, unless the ADR has merged into the default branch. "Statuses" covers that case.
-- The rules cover pull requests opened after they merge. No earlier pull request gets an ADR.
+- The ADR rules cover pull requests opened after these rules merged into the harness repository, and no earlier pull request gets an ADR.
 - A repository with its own ADR convention keeps it, and this skill's forms do not apply there.
-- In a major change, `my-harness:task-delegation` decides who writes each child's ADR and the combined one. Any other pull request's own ADR is a standalone one.
+- In a major change, the combined pull request's ADR is the combined ADR, each nested pull request's own ADR is its child, and the pull request that writes the combined ADR carries that ADR in place of its own. `my-harness:task-delegation` decides who writes each child's ADR and the combined one. Any other pull request's own ADR is a standalone one.
 - Where an ADR rule cannot be met, as where the check cannot run, the session stops and asks, and an open pull request stays a draft.
 
 ## Language
@@ -146,6 +146,8 @@ in such an ADR carries its own ADR, even where it would be mechanical.
 | --- | --- | --- |
 | Standalone or combined | The user, in the session's conversation, with requested changes or without | One nested session, or the session itself on the subagent path |
 | A child's | The orchestrator, by verifying and merging the child's pull request, after which it switches that pull request's link line | The combined-ADR part, in every merged child's ADR |
+
+A child's ADR is not sent to the user for approval.
 
 On the orchestrated path, `my-harness:task-delegation` sets the steps. On the
 subagent path, the session takes these:

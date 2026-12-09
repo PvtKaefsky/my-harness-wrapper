@@ -3,7 +3,7 @@
 A Claude Code plugin. It ships the task-delegation procedure, under which an
 orchestrator session delegates every part of a coding task to nested sessions,
 and a session without a nested-session tool delegates each subtask to a routed
-subagent. It also ships seven other skills, a gate that limits the
+subagent. It also ships nine other skills, a gate that limits the
 Modern Web Guidance plugin to web front-end work, a governance guard on tool
 calls, and a log of denials. The marketplace
 `my-harness-wrapper`, at the repository root, lists it.
@@ -41,6 +41,8 @@ repository with its own ADR convention keeps it.
 | `skills/research-workflow/references/records.md` | The `research/` layout, IDs and statuses, runs, provenance and documentation events. |
 | `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the folders, name, acronym and index, the header fields, the section catalogue, the columns of its tables, the writing rules, the statuses and approval, questions, the body's first line and the check. |
 | `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
+| `skills/pull-request-comments/SKILL.md` | What a session does after it creates a pull request: cloud subscriptions and timed checks, local Auto-fix and its record, listings and review bodies, replies, change requests and held changes, held answers, deletions, and comments on a combined pull request. |
+| `skills/pictures/SKILL.md` | How a session makes a static picture through `diagrams:illustration`: when it applies, who draws, language and hand-over, the render cap and the fallbacks. |
 | `agents/executor.md` | The agent for a coding subtask no specialist matches, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for an analysis subtask no specialist matches, in an analysis-only session such as Cowork. |
 | `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh`, and one `PreToolUse` hook running `hooks/governance-guard.sh`. Each of these three has a 10-second timeout. |
@@ -184,6 +186,10 @@ the steps to the merge in place of the calls.
 | `setup-architecture-test` | `repository-setup` | invoke | a dependency rule from `docs/architecture.md`, the tree of a Python repository and a request for a test enforcing it |
 | `decision-record-pull-request` | `decision-records` | invoke | a staged Python diff that adds jitter and a cap to a retry delay, its draft pull request's number, who made each decision, and a request for each further file and the body |
 | `decision-record-code-question` | `decision-records` | not invoke | a short Python function and a question about its longest wait and its random number |
+| `pull-request-comments-review-comment` | `pull-request-comments` | invoke | a statement that the session opened pull request #31, a collaborator's review comment asking for a longer default timeout, the code, and a request to handle the comment |
+| `pull-request-comments-code-question` | `pull-request-comments` | not invoke | a short Python function and a question about what it returns, with no pull request named |
+| `pictures-architecture-diagram` | `pictures` | invoke | a checkout system of five parts and a request for its architecture diagram as a PNG for a report |
+| `pictures-mermaid-document` | `pictures` | not invoke | a Markdown section and a request to add a Mermaid sequence diagram of its login flow to it |
 
 Run it from the repository root, with the output directory in `.harness-scratch/`
 at the worktree's root, which `.gitignore` lists:
