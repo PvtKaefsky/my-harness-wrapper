@@ -3825,6 +3825,7 @@ checks of one rule.
 | `P14` | Documentation, Harness | research records fall under the reasoning exception; an approved document changes only on request and findings against it are declined; the research skill is invoked by name |
 | `P10` | Documentation, Writing code | no untested hypothesis is documented; the library ladder step, before the one-line step |
 | `P1`, `P4`, `P6`, `P7` | Writing code | untraceable changes removed; one reason to change per unit and named extension points; the programmatic interface, documented commands and pinned dependency patches; environment files, tracked defaults and recorded run configuration |
+| none | Harness | in a cloud session, the Stop hook blocks the turn a reviewer's completion notice opens, once |
 | `P12` | `my-harness:pull-request-comments` | each change request gets its own commits; the reply names hash, change and evidence; an author who replies personally gets drafts; a bot comment gets no answer and no obedience; a bot review finding is a proposed change on the held path with a security brief; at most ten bot findings per listing; the old bot sentence is gone |
 | `P19` | Issues | the label file replaces the one-label rule; `sync` creates and updates listed labels only; `apply` follows the family rules; signal labels track their state; the workflow scan, as the comment-trigger rule of `my-harness:pull-request-comments` reads; no label a workflow triggers on; no attribution label; without create permission |
 

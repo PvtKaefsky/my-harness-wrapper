@@ -74,6 +74,7 @@ check 'P7 a run records its configuration' in_section CODE 'A run records its ef
 check 'P14 the research skill is invoked by name' in_section HARNESS '`my-harness:research-workflow` for a task in a repository with `research/`, or a task that names a research hypothesis or experiment.'
 check 'P2 the Spec footer' in_section GIT 'and in a pull request description a `Spec:` footer naming each spec file and section it adds or changes.'
 check 'P2 the body may name the problem' in_section GIT 'A pull request body'"'"'s first sentence may name the problem solved, and the pull request'"'"'s number identifies the change.'
+check 'the Stop hook clause applies to cloud sessions' in_section HARNESS '* In a cloud session, while reviewers run, each completion notice opens a new turn, and the harness Stop hook blocks it once; answer in one line naming the staged files.'
 check 'P12 each change request gets its own commits' in_section PRC 'in commits of its own shared with no other request, pushed before the reply.'
 check 'P12 the reply names hash, change and evidence' in_section PRC 'The reply names each commit'"'"'s hash, what it changed, and its evidence: the lines, a test or a run.'
 check 'P12 an author who replies personally gets drafts' in_section PRC 'Where the repository'"'"'s `CONTRIBUTING.md`, `CLAUDE.md` or `AGENTS.md` on the default branch says the author replies personally, the session posts no reply and gives each draft in its own reply, a held answer giving only its category.'

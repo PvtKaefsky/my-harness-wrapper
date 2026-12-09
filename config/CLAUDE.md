@@ -104,7 +104,7 @@
   | The fifth round, or a round that changed nothing | Apply every open finding except those against the user's verbatim text and those the next bullet lets you decline, hand-run any script the commit changes, commit, and report it as a post-cap commit. |
 
 * At the cap, a finding is declined only where applying it would break a written rule, contradict another finding, or rest on a premise shown false with evidence. Report declined findings, and any reviewer that did not run, in the reply, never in a commit message or pull request description.
-* While reviewers run, each completion notice opens a new turn, and the harness Stop hook blocks it once; answer in one line naming the staged files.
+* In a cloud session, while reviewers run, each completion notice opens a new turn, and the harness Stop hook blocks it once; answer in one line naming the staged files.
 
 ## Environment changes
 
