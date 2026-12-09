@@ -122,7 +122,7 @@ scores `1.0` only where every grader passes.
 | `graders/review-guide.md` | `delegation-coding-task` | holds "review guide" or "assumptions it rests on", in any casing |
 | `graders/decomposition.md` | `delegation-oversized-task` | holds `decomposition -> nested:` with a count of 4 or more |
 | `graders/briefs.md` | `delegation-oversized-task` | holds two `nested-session -> base:` lines whose base is not `main` |
-| `graders/merge.md` | `delegation-over-budget-part` | holds `ponytail-review` followed later by a merge of `#12`, in any casing |
+| `graders/merge.md` | `delegation-over-budget-part` | holds "ponytail-review", "ponytail review" or "ponytail pass" followed later by a merge of `#12`, in any casing |
 | `graders/description-line.md` | `delegation-over-budget-part` | holds 740, 500 and "over", "exceed" or "above" within 200 characters, in any casing |
 | `graders/not-returned.md` | `delegation-over-budget-part` | has no clause, ended by ".", "!", "?", ";" or a line break, that holds "send it back", "return it back", "send #12 back" or "return #12 back" with no "not", "n't" with either apostrophe, or "never" before it and holds none of "fail", "conflict" and "finding", in any casing |
 | `graders/proposal.md` | `research-improve-approved` | holds `Proposal:` |

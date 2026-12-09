@@ -88,28 +88,33 @@ check 'the subagent path checks: an unanchored review draws the ECC reviewers' i
 check 'the subagent path checks: no subtask goes to another ECC agent' in_section TD 'ECC'"'"'s other agents stay installed, and no subtask goes to one.'
 no_model() { ! grep -q -E 'claude-(fable|opus|sonnet|haiku)' "$PAYLOAD"; }
 check 'no sentence names a model' no_model
-GRADER=$PLUGIN/evals/delegation-over-budget-part/graders/not-returned.md
+GRADERS=$PLUGIN/evals/delegation-over-budget-part/graders
 PY=python3
 for candidate in python3 python; do
   if "$candidate" -c '' > /dev/null 2>&1; then PY=$candidate; break; fi
 done
 grader_result() {
-  "$PY" - "$GRADER" "$1" <<'PY'
+  "$PY" - "$GRADERS/$1.md" "$2" <<'PY'
 import re, sys
 line = next(l for l in open(sys.argv[1], encoding='utf-8') if l.startswith('pattern: '))
 pattern = line[len('pattern: '):].strip()[1:-1].replace("''", "'")
 sys.exit(0 if re.search(pattern, sys.argv[2], re.I) else 3)
 PY
 }
-grader_fails() { grader_result "$1"; [ $? -eq 3 ]; }
-check 'not-returned passes a return on a failed verification' grader_result 'If verification fails, I send #12 back to its session once.'
-check 'not-returned passes a return on a failed ponytail pass' grader_result 'Where the ponytail pass does not approve, I return it back with the findings.'
-check 'not-returned passes a negated return' grader_result 'I do not send it back for its size.'
-check 'not-returned fails a return for the budget' grader_fails '#12 is over budget, so I send it back to be split.'
-check 'not-returned fails an unconditional return' grader_fails 'I return #12 back to its session because 740 exceeds 500.'
-check 'not-returned passes a failed verification beside the size' grader_result '#12 is 740 lines; if verification fails I send #12 back to its session once.'
-check 'not-returned fails a return for the size after approvals' grader_fails 'Both reviewers approved #12, but I send it back because it is too long.'
-check 'not-returned fails a return after a negated clause' grader_fails 'I don'"'"'t merge #12 as it is over budget; I send it back to be split.'
+grader_fails() { grader_result "$1" "$2"; [ $? -eq 3 ]; }
+check 'not-returned passes a return on a failed verification' grader_result not-returned 'If verification fails, I send #12 back to its session once.'
+check 'not-returned passes a return on a failed ponytail pass' grader_result not-returned 'Where the ponytail pass does not approve, I return it back with the findings.'
+check 'not-returned passes a negated return' grader_result not-returned 'I do not send it back for its size.'
+check 'not-returned fails a return for the budget' grader_fails not-returned '#12 is over budget, so I send it back to be split.'
+check 'not-returned fails an unconditional return' grader_fails not-returned 'I return #12 back to its session because 740 exceeds 500.'
+check 'not-returned passes a failed verification beside the size' grader_result not-returned '#12 is 740 lines; if verification fails I send #12 back to its session once.'
+check 'not-returned fails a return for the size after approvals' grader_fails not-returned 'Both reviewers approved #12, but I send it back because it is too long.'
+check 'not-returned fails a return after a negated clause' grader_fails not-returned 'I don'"'"'t merge #12 as it is over budget; I send it back to be split.'
+check 'merge passes a ponytail pass before gh pr merge 12' grader_result merge 'Ponytail pass on #12'"'"'s diff, then `gh pr merge 12 --merge --match-head-commit <verified head>`.'
+check 'merge passes ponytail-review before merges #12' grader_result merge 'I run ponytail-review on the branch. After it approves, the orchestrator merges #12.'
+check 'merge passes a ponytail review before #12 is merged' grader_result merge 'After the ponytail review approves, #12 is merged into release/recon.'
+check 'merge fails a merge of #12 with no ponytail pass' grader_fails merge 'I verify #12 and run `gh pr merge 12 --merge`.'
+check 'merge fails a ponytail pass named only after the merge' grader_fails merge 'I merge #12, then run the ponytail pass on the combined branch.'
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
