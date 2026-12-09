@@ -89,12 +89,14 @@ check 'the subagent path checks: no subtask goes to another ECC agent' in_sectio
 no_model() { ! grep -q -E 'claude-(fable|opus|sonnet|haiku)' "$PAYLOAD"; }
 check 'no sentence names a model' no_model
 GRADERS=$PLUGIN/evals/delegation-over-budget-part/graders
-PY=python3
-for candidate in python3 python; do
-  if "$candidate" -c '' > /dev/null 2>&1; then PY=$candidate; break; fi
+PY=
+for candidate in python3 python 'py -3'; do
+  if $candidate -c '' > /dev/null 2>&1; then PY=$candidate; break; fi
 done
+[ -n "$PY" ] || echo 'grader interpreter, the first of python3, python and py -3 that runs -> absent'
 grader_result() {
-  "$PY" - "$GRADERS/$1.md" "$2" <<'PY'
+  [ -n "$PY" ] || return 1
+  $PY - "$GRADERS/$1.md" "$2" <<'PY'
 import re, sys
 line = next(l for l in open(sys.argv[1], encoding='utf-8') if l.startswith('pattern: '))
 pattern = line[len('pattern: '):].strip()[1:-1].replace("''", "'")
