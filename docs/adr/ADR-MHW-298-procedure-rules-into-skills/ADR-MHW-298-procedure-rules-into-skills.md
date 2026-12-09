@@ -3,7 +3,7 @@
 - Статус: На рассмотрении
 - Дата: 2026-12-09
 - Pull request: [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298)
-- Задачи: #295, #296, #297, #301
+- Задачи: #295, #296, #297, #301, #304
 - Ответственный: PvtKaefsky
 
 ## Постановка задачи
@@ -42,7 +42,7 @@
 - У каждого нового навыка один случай оценки, где навык вызывается, и один, где не вызывается.
 - Описание плагина `my-harness` называет десять навыков и укладывается в 500 символов.
 - Оговорка о хуке Stop начинается словами «In a cloud session».
-- Оценщик `not-returned` случая `delegation-over-budget-part` исправляется в этом же изменении, чтобы каждый случай оценки `task-delegation` мог получить 1.0 ([#301](https://github.com/PvtKaefsky/my-harness-wrapper/issues/301)).
+- Оценщики `not-returned` и `merge` случая `delegation-over-budget-part` исправляются в этом же изменении, чтобы каждый случай оценки `task-delegation` мог получить 1.0 ([#301](https://github.com/PvtKaefsky/my-harness-wrapper/issues/301), [#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304)).
 
 ## Последствия
 
@@ -66,6 +66,7 @@
 | Предложение-триггер навыка комментариев получило запасное условие: если навык не вызывается, сессия задерживает каждый ответ и каждое изменение по комментарию и спрашивает; строку спецификации добавил `8fdd0cf` | Правила задержки действуют и в сессии, где навык не загрузился |
 | Попарная сверка предложений полезной нагрузки на `a3b5896` с новыми местами нашла три правила, пересказанные лишь частично: границу действия собственного соглашения репозитория об ADR, оговорку о `HARNESS_TASK` и границу удаления | Исправления в [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) после `66248ff`, до `e5172ee`, пересказывают эти правила и закрепляют их в тестах |
 | Границы изменения расширены исправлением из [#301](https://github.com/PvtKaefsky/my-harness-wrapper/issues/301): оценщик `not-returned` случая `delegation-over-budget-part` не засчитывает правильный ответ, который возвращает #12 только после неудачной проверки | Исправление оценщика вошло в изменение отдельной дочерней частью, и сводный pull request закрывает #301 |
+| Границы изменения расширены исправлением из [#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304): оценщик `merge` случая `delegation-over-budget-part` не засчитывает правильный ответ, который называет проход ponytail словами «Ponytail pass» | Исправление оценщика вошло в изменение отдельной дочерней частью, и сводный pull request закрывает #304 |
 
 ## Итоги
 
@@ -80,7 +81,7 @@
 
 ## Риски и непроверенное
 
-- На голове [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) случай `delegation-over-budget-part` получил 0.83 и 0.92 против 1.0 на базе. После исправления оценщика `not-returned` он получил 1.0, 1.0 и 0.75 за 3 запуска; 0.75 дал другой оценщик случая, `graders/merge.md`, который требует буквального `ponytail-review` перед слиянием и не засчитал ответ со словами «Ponytail pass». Этот оценщик изменение не меняет; данные запусков взяты из отчёта о проверке [#302](https://github.com/PvtKaefsky/my-harness-wrapper/pull/302).
+- На голове [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) случай `delegation-over-budget-part` получил 0.83 и 0.92 против 1.0 на базе. После исправления оценщика `not-returned` он получил 1.0, 1.0 и 0.75 за 3 запуска; 0.75 дал оценщик `graders/merge.md`, который требовал буквального `ponytail-review` перед слиянием ([#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304)). После исправления оценщика `merge` случай получил 1.0, 1.0 и 1.0 за 3 запуска на коммите `dfb167f` из [#305](https://github.com/PvtKaefsky/my-harness-wrapper/pull/305) и модели `claude-opus-5-5`. Остальные случаи `task-delegation` на этом коммите не запускались.
 - Ни одно перенесённое правило не проверено работающей сессией: тесты сверяют только текст.
 - Оценки случаев и классификация 92 недословных предложений не записаны в репозитории и здесь не повторялись, а 143 дословных совпадения найдены скриптом и не перечитаны.
 - A/B-проба, проходы deslop и ponytail на сводной ветке и повышение версии выполняются после этого ADR и в нём не записаны.
@@ -93,3 +94,4 @@
 | [ADR-MHW-299](nested/ADR-MHW-299-procedure-rules-spec.md) | [#299](https://github.com/PvtKaefsky/my-harness-wrapper/pull/299) | Требования спецификации к переносу, F9 и F10 |
 | [ADR-MHW-300](nested/ADR-MHW-300-procedure-rules-move.md) | [#300](https://github.com/PvtKaefsky/my-harness-wrapper/pull/300) | Перенос правил в навыки, общий агент для подзадач, оговорка о хуке Stop |
 | [ADR-MHW-302](nested/ADR-MHW-302-not-returned-grader.md) | [#302](https://github.com/PvtKaefsky/my-harness-wrapper/pull/302) | Оценщик `not-returned` проваливает только возврат #12 без неудачной проверки |
+| [ADR-MHW-305](nested/ADR-MHW-305-merge-grader.md) | [#305](https://github.com/PvtKaefsky/my-harness-wrapper/pull/305) | Оценщик `merge` принимает проход ponytail под любым из его названий |
