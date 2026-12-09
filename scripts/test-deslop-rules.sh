@@ -81,6 +81,7 @@ check 'delegation bounds order' in_section TD '| Order on the combined branch | 
 check 'delegation bounds the head runs' in_section TD '| Deslop head runs per branch | two, both in the deslop session |'
 check 'delegation report has a deslop column' in_section TD '| Deslop | for the deslop session, its report line for each run; `none` for every other nested session |'
 check 'delegation reports both deslop session runs' in_section TD 'It also states the deslop session'"'"'s report line for each of its two runs, or why no deslop session started,'
+check 'delegation keeps no header of the old runs table' not_in_section TD '| Branch | Who runs the pass, and when |'
 check 'delegation has no orchestrator verification run' not_in_section TD 'the orchestrator again, at verification'
 check 'delegation sends no orchestrator findings' not_in_section TD 'The orchestrator sends the findings of its run'
 check 'verification holds no deslop run' not_in_section TD 'has run the deslop pass on its head'

@@ -299,8 +299,6 @@ running it invokes `deslop-please:deslop-please` by name, whatever the skill
 listing shows; its runs, its decline grounds, its cap of two head runs per
 branch, its exit-2 fallback and its report line are that skill's.
 
-| Branch | Who runs the pass, and when |
-| --- | --- |
 On this path the pass runs only in the deslop session: an additional nested
 session of its own, on a combined branch or on the one branch of a change that
 does not split. No other nested session runs the deslop pass: neither a part
