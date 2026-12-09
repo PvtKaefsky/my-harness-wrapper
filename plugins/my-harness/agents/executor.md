@@ -4,9 +4,9 @@ description: |
   Executes one coding subtask of a decomposed task in a session that lists no nested-session tool, such as a cloud session or the terminal CLI. Runs only under a delegation brief from the main session, written on the subagent path of the my-harness:task-delegation skill. Never invoked on a user request directly, for a task that stays whole, or by an orchestrator or a nested session.
 
   <example>
-  Context: A cloud session, which lists no nested-session tool, split a task into a parser change and a README section, and the parser change matched no specialist row of the coding table.
+  Context: A cloud session, which lists no nested-session tool, split a task into a parser change and a README section, and the parser change is a coding subtask.
   user: "Add a --dry-run flag to the importer and document it."
-  assistant: "The importer change draws my-harness:executor. I am sending it a delegation brief that owns src/importer.py and tests/test_importer.py."
+  assistant: "The importer change goes to my-harness:executor. I am sending it a delegation brief that owns src/importer.py and tests/test_importer.py."
   <commentary>
   The main session has a brief naming the goal, the owned files, the acceptance check and the report shape, so the executor runs.
   </commentary>

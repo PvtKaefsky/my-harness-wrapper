@@ -76,6 +76,16 @@ check 'combined branch fixes go to a nested session' in_section GIT 'on the comb
 check 'the ponytail decline grounds' in_section GIT 'A finding is declined only on the grounds a reviewer'"'"'s finding is declined at the cap'
 check 'a missing ponytail skips the pass' in_section GIT 'Where the skill cannot be invoked, the pass is skipped, the merge goes ahead on the reviewers'"'"' approval alone, and the report names each branch whose pass was skipped.'
 check 'the orchestrator sends comment changes to a nested session' in_section PRC 'a change a comment or a failed CI check asks for, once clear or released, goes to a nested session'
+check 'the fallback names the subagent path' in_section HARNESS 'it does each part through the subagents the subagent path of the skill names, and says so in its first reply.'
+no_routing_file() { [ ! -e "$PLUGIN/skills/task-delegation/references/routing.md" ]; }
+no_routing_table() { ! grep -r -i -l -E 'routing table|routing\.md|coding table|analysis table' "$PLUGIN/skills/task-delegation" "$PLUGIN/agents" "$PLUGIN/evals" 2>/dev/null; }
+check 'the subagent path checks: references/routing.md is absent' no_routing_file
+check 'the subagent path checks: no routing table is named' no_routing_table
+check 'the subagent path checks: a subtask goes to the general agent for its kind' in_section TD 'A subtask goes to the general agent for its kind: - a coding subtask to `my-harness:executor`; - an analysis subtask, such as research, a reproduction or a probe in scratch space, to `my-harness:analyst`; - a sweep across many files or repositories for where something is to `Explore`.'
+check 'the subagent path checks: the brief carries the context and the skills' in_section TD 'Its brief carries the context the subtask needs and names the skills that fit it, ECC'"'"'s skills included'
+check 'the subagent path checks: a task splits by its parts' in_section TD 'A task splits by its parts'"'"' own files, questions and checks, never by which executor a part would draw.'
+check 'the subagent path checks: an unanchored review draws the ECC reviewers' in_section TD 'A review that must not be anchored by the session'"'"'s own view draws the ECC reviewers its diff matches'
+check 'the subagent path checks: no subtask goes to another ECC agent' in_section TD 'ECC'"'"'s other agents stay installed, and no subtask goes to one.'
 no_model() { ! grep -q -E 'claude-(fable|opus|sonnet|haiku)' "$PAYLOAD"; }
 check 'no sentence names a model' no_model
 

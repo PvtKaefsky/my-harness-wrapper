@@ -3284,6 +3284,14 @@ names, verbatim, except where the Source column states another test.
 | the ponytail decline grounds | Git workflow |
 | a missing ponytail skips the pass | Git workflow |
 | the orchestrator sends comment changes to a nested session | `my-harness:pull-request-comments` |
+| the fallback names the subagent path | Harness |
+| the subagent path checks: references/routing.md is absent | no `skills/task-delegation/references/routing.md` in the plugin |
+| the subagent path checks: no routing table is named | no file under the plugin's `skills/task-delegation/`, `agents/` or `evals/` holds `routing table`, `routing.md`, `coding table` or `analysis table`, in any casing |
+| the subagent path checks: a subtask goes to the general agent for its kind | `my-harness:task-delegation` |
+| the subagent path checks: the brief carries the context and the skills | `my-harness:task-delegation` |
+| the subagent path checks: a task splits by its parts | `my-harness:task-delegation` |
+| the subagent path checks: an unanchored review draws the ECC reviewers | `my-harness:task-delegation` |
+| the subagent path checks: no subtask goes to another ECC agent | `my-harness:task-delegation` |
 | no sentence names a model | the whole file holds no `claude-fable`, `claude-opus`, `claude-sonnet` or `claude-haiku` |
 
 ## scripts/test-pr-comment-rules.sh

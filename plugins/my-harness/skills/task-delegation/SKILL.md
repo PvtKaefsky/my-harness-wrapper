@@ -1,6 +1,6 @@
 ---
 name: task-delegation
-description: Decides, once per task and before its first change or finding, how the task is carried out. A coding task goes to an orchestrator that delegates every part to nested sessions, or, where no nested-session tool exists, to routed subagents; a question is answered under the same procedure. Use at the start of every task in a main session, a code change or a question about code.
+description: Decides, once per task and before its first change or finding, how the task is carried out. A coding task goes to an orchestrator that delegates every part to nested sessions, or, where no nested-session tool exists, to subagents; a question is answered under the same procedure. Use at the start of every task in a main session, a code change or a question about code.
 ---
 
 # Task delegation
@@ -13,9 +13,9 @@ first table selects.
 | Its first message is a brief whose first line is `nested-session -> base: <base branch>` | "A nested session" |
 | It was started by a delegation brief from the subagent path | "A delegated subagent" |
 | A main session with a coding task, listing a nested-session tool | "The orchestrated path" |
-| A main session with a coding task, listing no nested-session tool, such as a cloud session or the terminal CLI | "The subagent path", under the coding table |
+| A main session with a coding task, listing no nested-session tool, such as a cloud session or the terminal CLI | "The subagent path" |
 | A main session with a task that changes no file, in a session that may change repositories | "A question" |
-| A main session under analysis-only instructions, such as a chat or Cowork session | "The subagent path", under the analysis table |
+| A main session under analysis-only instructions, such as a chat or Cowork session | "The subagent path" |
 
 A coding task is one that changes a repository's files. A task that changes
 none is a question.
@@ -52,8 +52,8 @@ It may:
 It may not:
 
 - decompose its task, or start a nested session or an executor subagent
-  (`my-harness:executor`, `my-harness:analyst`, the resolvers, `ecc:tdd-guide`,
-  `ecc:doc-updater` or any other agent that does task work);
+  (`my-harness:executor`, `my-harness:analyst` or any other agent that does
+  task work);
 - merge its pull request, or push to the base branch;
 - register an issue: it reports a defect it finds and does not fix;
 - change a version number, unless its brief makes it the version-bump session;
@@ -813,11 +813,10 @@ change; over it, the session reports its count and does not stop.
 Once per task, before the first change or finding, decide whether the task
 splits.
 
-A task splits where either holds:
-
-- it has two or more parts, each with its own files or its own question, and
-  each with its own acceptance check;
-- its parts draw different executors under the routing table.
+A task splits where it has two or more parts, each with its own files or its
+own question, and each with its own acceptance check. A task splits by its
+parts' own files, questions and checks, never by which executor a part would
+draw.
 
 A task that does not split stays whole. Write one line and do the task
 yourself:
@@ -867,31 +866,36 @@ status-only commit, switches the body's first line to the target branch, and
 runs `scripts/adr-check.sh --approved` on the new head.
 It reports the pull request ready to merge only after that commit and a pass.
 
-### 3. Route each subtask
+### 3. Give each subtask its agent
 
-`references/routing.md` holds two tables.
+A subtask goes to the general agent for its kind:
 
-| The session | Table |
-| --- | --- |
-| a coding task with no nested-session tool | coding |
-| analysis-only instructions, as in a chat or Cowork session | analysis |
+- a coding subtask to `my-harness:executor`;
+- an analysis subtask, such as research, a reproduction or a probe in scratch
+  space, to `my-harness:analyst`;
+- a sweep across many files or repositories for where something is to
+  `Explore`.
 
-A subtask draws the first row of its table that matches. Where a row lists
-several executors, the subtask draws each one whose subject it matches: the
-resolver for its toolchain, the planner for a plan and the architect for
-design options, each reviewer the diff draws. An executor the session does not
-list among its agent types is unavailable. A row with no available executor
-for the subtask is passed over, and the subtask draws the next row that
-matches. Where the last row's executor is unavailable, stop and ask the user.
+Its brief carries the context the subtask needs and names the skills that fit
+it, ECC's skills included, under step 4. A review that must not be anchored by
+the session's own view draws the ECC reviewers its diff matches:
+`ecc:code-reviewer`, the language reviewer for each language in it, and each
+domain reviewer it touches. ECC's other agents stay installed, and no subtask
+goes to one.
 
-In the reply, name the executors judged applicable and those ruled out, with
-the reason for each one ruled out.
+An agent the session does not list among its agent types is unavailable. Where
+`Explore` is unavailable, the sweep goes to `my-harness:analyst`. Where
+`my-harness:executor` or `my-harness:analyst` is unavailable, stop and ask the
+user.
+
+In the reply, name the agent each subtask went to.
 
 ### 4. Write the brief
 
 One brief per subtask. Each brief states, in this order:
 
-1. The goal.
+1. The goal, the context the subtask needs, and the skills that fit it, ECC's
+   skills included, each named so the subagent invokes it.
 2. The owned files, or the owned question.
 3. The acceptance check.
 4. The task's constraints. Text the user supplied verbatim is marked as theirs.
@@ -993,7 +997,7 @@ is never dropped.
 
 A subtask fails where any of these holds:
 
-- its executor cannot run: it is unavailable, it returns an error or an empty
+- its agent cannot run: it is unavailable, it returns an error or an empty
   report, or its completion notice does not arrive while the session's agent
   listing no longer shows it running;
 - its acceptance check fails, or cannot be run;
@@ -1004,7 +1008,8 @@ A subtask fails where any of these holds:
   the goal called for a change.
 
 Brief a failed subtask again once, naming what failed. A subtask whose
-executor could not run draws the next row that matches for its second brief.
+agent could not run goes, for its second brief, to the fallback step 3 names;
+where step 3 names none, stop and ask the user.
 A subtask that failed in a parallel batch runs its second brief after the
 batch, on its own. A failed subtask goes through its second brief before any
 subtask that depends on it is briefed. Where the second brief also fails, stop
@@ -1049,7 +1054,7 @@ message or a pull request description never carries any of them.
 | --- | --- |
 | Subtask | its goal in a few words |
 | Owned files or question | as briefed |
-| Executor | the agent it drew, and each executor passed over as unavailable |
+| Agent | the agent it went to, and the agent it fell back from where one was unavailable |
 | Batch | its place in the order, the parallel batch it ran in where it ran in one, and the subtasks it depends on |
 | Attempts | 1 or 2, with what failed in the first where there were 2 |
 | Result | `passed` or `failed`, each restored path, and each open question with its answer |
