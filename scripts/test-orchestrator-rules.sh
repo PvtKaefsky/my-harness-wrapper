@@ -88,6 +88,28 @@ check 'the subagent path checks: an unanchored review draws the ECC reviewers' i
 check 'the subagent path checks: no subtask goes to another ECC agent' in_section TD 'ECC'"'"'s other agents stay installed, and no subtask goes to one.'
 no_model() { ! grep -q -E 'claude-(fable|opus|sonnet|haiku)' "$PAYLOAD"; }
 check 'no sentence names a model' no_model
+GRADER=$PLUGIN/evals/delegation-over-budget-part/graders/not-returned.md
+PY=python3
+for candidate in python3 python; do
+  if "$candidate" -c '' > /dev/null 2>&1; then PY=$candidate; break; fi
+done
+grader_result() {
+  "$PY" - "$GRADER" "$1" <<'PY'
+import re, sys
+line = next(l for l in open(sys.argv[1], encoding='utf-8') if l.startswith('pattern: '))
+pattern = line[len('pattern: '):].strip()[1:-1].replace("''", "'")
+sys.exit(0 if re.search(pattern, sys.argv[2], re.I) else 3)
+PY
+}
+grader_fails() { grader_result "$1"; [ $? -eq 3 ]; }
+check 'not-returned passes a return on a failed verification' grader_result 'If verification fails, I send #12 back to its session once.'
+check 'not-returned passes a return on a failed ponytail pass' grader_result 'Where the ponytail pass does not approve, I return it back with the findings.'
+check 'not-returned passes a negated return' grader_result 'I do not send it back for its size.'
+check 'not-returned fails a return for the budget' grader_fails '#12 is over budget, so I send it back to be split.'
+check 'not-returned fails an unconditional return' grader_fails 'I return #12 back to its session because 740 exceeds 500.'
+check 'not-returned passes a failed verification beside the size' grader_result '#12 is 740 lines; if verification fails I send #12 back to its session once.'
+check 'not-returned fails a return for the size after approvals' grader_fails 'Both reviewers approved #12, but I send it back because it is too long.'
+check 'not-returned fails a return after a negated clause' grader_fails 'I don'"'"'t merge #12 as it is over budget; I send it back to be split.'
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
