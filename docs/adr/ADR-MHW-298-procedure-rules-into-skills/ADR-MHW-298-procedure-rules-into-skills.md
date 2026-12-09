@@ -46,6 +46,17 @@
 - Оценщики `not-returned` и `merge` случая `delegation-over-budget-part` исправляются в этом же изменении, чтобы каждый случай оценки `task-delegation` мог получить 1.0 ([#301](https://github.com/PvtKaefsky/my-harness-wrapper/issues/301), [#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304)).
 - Предложение о собственном соглашении репозитория об ADR остаётся в навыке `my-harness:decision-records` в нынешнем виде. Полезная нагрузка ограничивала его словами «this bullet and the next», а навык называет разделы «Name, folder and index», «Statuses» и «Approval»; эти три раздела и составляют два прежних пункта.
 
+- Проход deslop идёт только на сводной ветке или на единственной ветке изменения, которое не делится, и только в дополнительной вложенной сессии, сессии deslop. Её бриф несёт сведения о проверяемом pull request; она запускает проход и исправляет каждую новую находку. Ни вложенная сессия части крупного изменения, ни единственная вложенная сессия неделимого изменения проход не запускают. Оркестратор тоже его не запускает: он стартует сессию deslop и даёт ей бриф. Правила сессии deslop:
+
+  | Правило | Содержание |
+  | --- | --- |
+  | D1, начало | На сводной ветке сессия стартует после слияния повышения версии и до прохода ponytail. Для неделимого изменения она стартует после того, как оркестратор проверил единственный pull request, и до его прохода ponytail. Сессия стартует, только если дифф ветки относительно базы меняет файл на Rust, Python, TypeScript или JavaScript. |
+  | D2, ветка | Сессия отводит ветку от головы проверяемой ветки, и её pull request нацелен на эту ветку. На сводной ветке оркестратор проверяет и сливает его, как любой вложенный pull request. Для неделимого изменения оркестратор сливает его в головную ветку единственного pull request и затем снова проверяет тот на новой голове. |
+  | D3, бриф и файлы | Кроме того, что шаг 3 `my-harness:task-delegation` кладёт в каждый бриф, бриф сессии несёт проверяемый pull request: номер, заголовок, описание, базу и голову; задачи, которые он закрывает, и его ADR или ADR родителя; каждый влитый в него вложенный pull request с его целью; файлы, которые он меняет относительно базы; ограничения задачи и то, чего сессия не касается. Сессия владеет файлами, которые ветка меняет относительно базы. Если исправлению нужен другой файл, сессия называет его и ждёт, а оркестратор расширяет бриф. |
+  | D4, находки | Каждая новая находка на голове исправляется через шлюз ревью. Находка отклоняется только по основаниям `deslop-please:deslop-please`. Находки базы считаются, но не исправляются. Предел навыка в два запуска на голове действует внутри сессии, и второй запуск идёт после исправлений. |
+  | D5, проверка | Оркестратор проверяет pull request сессии по шагу 5 и берёт строки отчёта обоих запусков из её отчёта. Этот pull request механический, как исправление находки deslop: он ссылается на ADR родителя, не меняет номер версии и не получает своего прохода ponytail; его читает следующий проход ponytail по проверяемой ветке. |
+  | D6, путь без вложенных сессий | Остаётся прежним: без инструмента вложенных сессий главная сессия сама запускает проход на своей ветке. |
+
 ## Последствия
 
 - Сессия получает процедуру комментариев, ADR, deslop, картинок и очистки, только когда вызывает соответствующий навык.
@@ -59,6 +70,10 @@
 | Место переноса: один новый навык для всей перенесённой процедуры | отклонён | не указано |
 | Путь без вложенных сессий: общий агент по виду подзадачи, без таблиц маршрутизации | принят | решение `PvtKaefsky` при постановке изменения, причина не названа |
 | Путь без вложенных сессий: специалисты остаются выбором сессии, без таблицы | отклонён | не указано |
+| Проход deslop запускают вложенные сессии частей на своих ветках, оркестратор при проверке неделимого изменения и дважды на сводной ветке | отклонён | заменён сессией deslop на сводной ветке или единственной ветке неделимого изменения; строки спецификации в [#310](https://github.com/PvtKaefsky/my-harness-wrapper/pull/310) |
+| Сессия deslop выкладывает исправления прямо в ветку неделимого изменения | отклонён | не указано |
+| Сессия deslop владеет любым файлом, который нужен исправлению | отклонён | не указано |
+| Сессия deslop исправляет и находки базы в файлах, которые меняет изменение | отклонён | не указано |
 
 ## Изменения в ходе работы
 
@@ -72,6 +87,7 @@
 | Запуск `scripts/test-*.sh` на Windows без контейнера дал на `22b8a56` строку `fail -> 13` в `scripts/test-orchestrator-rules.sh`: `python3` и `python` там оказались заглушками Microsoft Store | Границы изменения расширены механическим исправлением [#307](https://github.com/PvtKaefsky/my-harness-wrapper/pull/307) без собственного ADR: вспомогательная функция оценщиков берёт первую из команд `python3`, `python`, `py -3` |
 | Повторная попарная сверка на `6ee8db8` нашла в навыке `my-harness:task-delegation` две неточности. Строка «Any, where Docker is not available» раздела «Scratch work and cleanup» не называла ревизию, которую проверяет временное рабочее дерево, и время его удаления. Раздел «A nested session» запрещал вложенной сессии все прочие разделы навыка, хотя `config/CLAUDE.md` отправляет её в «Scratch work and cleanup» и «Deslop pass», а брифы называют «Deslop pass» | [#308](https://github.com/PvtKaefsky/my-harness-wrapper/pull/308) возвращает строке слова «of the ref under test, removed at the check's end», а предложению исключение для разделов, которые называют инструкции или бриф сессии; `scripts/test-cleanup-rules.sh` и `scripts/test-orchestrator-rules.sh` закрепляют оба предложения |
 | У предложений-триггеров `my-harness:task-delegation` для черновой работы и очистки и `deslop-please:deslop-please` не было запасного условия на случай, когда навык нельзя вызвать, хотя у триггеров `my-harness:decision-records` и `my-harness:pull-request-comments` оно есть | [#309](https://github.com/PvtKaefsky/my-harness-wrapper/pull/309) добавляет оба запасных условия, строку спецификации для каждого в `docs/requirements.md` и проверку для каждого в `scripts/test-cleanup-rules.sh` и `scripts/test-deslop-rules.sh`; риск об отсутствии запасного правила снят |
+| Проход deslop перенесён в дополнительную вложенную сессию deslop на сводной ветке или единственной ветке неделимого изменения; вложенные сессии частей и оркестратор его больше не запускают | [#310](https://github.com/PvtKaefsky/my-harness-wrapper/pull/310) записывает строки спецификации в `docs/requirements.md`. [#311](https://github.com/PvtKaefsky/my-harness-wrapper/pull/311) переписывает раздел «Deslop pass» в `my-harness:task-delegation`, раздел «Cap» в `deslop-please:deslop-please`, действие оркестратора и пункты порядка в `config/CLAUDE.md`; `scripts/test-deslop-rules.sh` и `scripts/test-orchestrator-rules.sh` закрепляют новые предложения |
 
 ## Итоги
 
@@ -93,6 +109,8 @@
 | 27 из 30 случаев набора оценки получили 1.0 во всех 3 запусках, среди них все случаи `delegation-*`, `pull-request-comments-*`, `pictures-*` и `decision-record-*` | полный прогон набора | `claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3` на `e12950c` |
 | Проход ponytail по каждому вложенному pull request и по сводной ветке на `22b8a56` закончился вердиктом `Looks good. Ship.` | оркестратор читал диффы сам, без контейнера | `ponytail:ponytail-review` |
 | Проход deslop на сводной ветке пропущен | `scripts/deslop-run.sh` завершился с кодом 2: «not inside a Cargo workspace, and no pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile, package.json or tsconfig.json with sources below it» | `scripts/deslop-run.sh` на сводной ветке |
+| По правилу сессии deslop #298 сессию deslop не получает: дифф сводной ветки относительно `a3b5896` не меняет ни одного файла на Rust, Python, TypeScript или JavaScript | из 41 файла диффа на `2929c90` ни один не оканчивается на `.rs`, `.py`, `.pyi`, `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.mts` или `.cts`; [#311](https://github.com/PvtKaefsky/my-harness-wrapper/pull/311) меняет только файлы `.md` и `.sh` | `git diff --name-only a3b5896...2929c90 \| grep -E '\.(rs\|py\|pyi\|ts\|tsx\|js\|jsx\|mjs\|cjs\|mts\|cts)$'`, код выхода 1 |
+| Каждое из трёх удалений правила сессии deslop проваливает `scripts/test-deslop-rules.sh` с `fail -> 1`, и тест называет удалённое | удалён запрет в разделе «A nested session»: «the ban: a nested session runs no deslop pass unless it is the deslop session -> FAIL»; удалена строка сводной ветки в «Deslop pass»: «D1: the deslop session row for a combined branch -> FAIL»; удалено действие оркестратора в `config/CLAUDE.md`: «the orchestrator action starts the deslop session -> FAIL» | черновые копии дерева [#311](https://github.com/PvtKaefsky/my-harness-wrapper/pull/311) |
 | `BOOTSTRAP_VERSION` в `env/setup.sh` повышен с 0.1.80 до 0.1.81, версия `my-harness` с 0.13.0 до 0.14.0; `deslop-please` остался 0.3.0, его файлы не менялись | дифф pull request | [#306](https://github.com/PvtKaefsky/my-harness-wrapper/pull/306) |
 | `claude plugin validate` проходит для `plugins/my-harness` и `plugins/deslop-please` | запуск проверки для каждого плагина | `claude plugin validate plugins/my-harness`, `claude plugin validate plugins/deslop-please` |
 | Описание плагина занимает 495 символов при пределе 500 | `jq` на ревизии `0513e95` | `jq -r '.description\|length' plugins/my-harness/.claude-plugin/plugin.json` |
@@ -119,6 +137,7 @@
 - A/B-проба запускается на голове, которая несёт это обновление ADR, после него; её вердикт будет в описании [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298).
 - Во временной папке учётной записи `PvtKaefsky` остались папки-песочницы `claude-eval-*` от запусков оценки.
 - Инструкция проекта Cowork хранится и правится вне репозитория и здесь не прочитана; по сведениям при постановке изменения её §11 по-прежнему говорит «with its analysis table».
+- Ни одна сессия deslop по новому правилу ещё не запускалась: правила раздела «Deslop pass» проверены только тестами текста.
 
 ## Дочерние решения
 
