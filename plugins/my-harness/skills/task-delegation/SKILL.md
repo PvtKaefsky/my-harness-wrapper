@@ -160,7 +160,8 @@ follows its Project instruction.
 - The task label is the combined branch of a major change. For a change that
   does not split, the orchestrator chooses it at the task's start, as a branch
   name the session's Git workflow rules would give the task, and the brief
-  names it. Every session sets `HARNESS_TASK` to it.
+  names it. Every session sets `HARNESS_TASK` to it, which the harness scripts
+  read for their labels.
 - Every container, image, volume and network a session creates carries
   `--label harness.task=<task label>` and
   `--label "harness.session=$CLAUDE_CODE_SESSION_ID"`, images it builds
@@ -192,7 +193,8 @@ marked for the task, and every image new since the baseline that carries no
 other running task's label and is not a declared cache. `--session` removes
 what carries the session label and the worktrees marked for the session.
 `--check` with either lists without removing. Removal of containers,
-volumes, networks and worktrees never touches another running task's objects
+volumes, networks and worktrees acts only on what carries the session's own
+label or marker, and never touches another running task's objects
 or the user's own; image removal by `--task` also takes an image the user
 pulled during the task, and the report lists each image removed. `leftovers.jsonl` holds one line per
 object a session left when it ended, written by the `SessionEnd` hook; the

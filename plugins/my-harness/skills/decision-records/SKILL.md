@@ -17,7 +17,7 @@ conflict, the instructions win.
 - A pull request of a mechanical kind with no parent that has or will have an ADR, such as a version bump opened on its own, is not treated as mechanical: it carries its own standalone ADR.
 - A fix that changes a recorded decision, one a review comment asks for included, updates that ADR in the same pull request, unless the ADR has merged into the default branch. "Statuses" covers that case.
 - The ADR rules cover pull requests opened after these rules merged into the harness repository, and no earlier pull request gets an ADR.
-- A repository with its own ADR convention keeps it, and this skill's forms do not apply there.
+- A repository with its own ADR convention keeps it in place of the rules of "Name, folder and index", "Statuses" and "Approval", and this skill's forms do not apply there.
 - In a major change, the combined pull request's ADR is the combined ADR, each nested pull request's own ADR is its child, and the pull request that writes the combined ADR carries that ADR in place of its own. `my-harness:task-delegation` decides who writes each child's ADR and the combined one. Any other pull request's own ADR is a standalone one.
 - Where an ADR rule cannot be met, as where the check cannot run, the session stops and asks, and an open pull request stays a draft.
 

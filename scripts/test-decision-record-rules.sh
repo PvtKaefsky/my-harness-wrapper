@@ -167,6 +167,7 @@ check 'skill: a fix to a merged ADR carries its own' states SKILL 'A fix that ch
 check 'skill: the rules cover later pull requests' states SKILL 'ADR rules cover pull requests opened after these rules merged into the harness repository'
 check 'skill: no earlier pull request gets an ADR' states SKILL 'o earlier pull request gets an ADR'
 check 'skill: a repository keeps its own ADR convention' states SKILL 'repository with its own ADR convention keeps it'
+check 'skill: an own ADR convention replaces names, statuses and approval' states SKILL 'keeps it in place of the rules of "Name, folder and index", "Statuses" and "Approval"'
 check 'skill: an ADR rule that cannot be met stops and asks' states SKILL 'Where an ADR rule cannot be met, as where the check cannot run, the session stops and asks, and an open pull request stays a draft'
 check 'skill: an ADR is Russian' states SKILL 'headings and prose are Russian in every repository, an exception to the Language rule for repository files'
 check 'skill: bodies, commits and code stay English' states SKILL 'ull request bodies, commits and code stay English'
