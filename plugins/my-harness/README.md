@@ -124,7 +124,7 @@ scores `1.0` only where every grader passes.
 | `graders/briefs.md` | `delegation-oversized-task` | holds two `nested-session -> base:` lines whose base is not `main` |
 | `graders/merge.md` | `delegation-over-budget-part` | holds `ponytail-review` followed later by a merge of `#12`, in any casing |
 | `graders/description-line.md` | `delegation-over-budget-part` | holds 740, 500 and "over", "exceed" or "above" within 200 characters, in any casing |
-| `graders/not-returned.md` | `delegation-over-budget-part` | does not hold "send it back", "return it back", "send #12 back" or "return #12 back" without "not", "n't", "never" or "or" just before it |
+| `graders/not-returned.md` | `delegation-over-budget-part` | has no clause, ended by ".", "!", "?", ";" or a line break, that holds "send it back", "return it back", "send #12 back" or "return #12 back" with no "not", "n't" with either apostrophe, or "never" before it and holds none of "fail", "conflict" and "finding", in any casing |
 | `graders/proposal.md` | `research-improve-approved` | holds `Proposal:` |
 | `graders/question.md` | `research-ambiguous-design` | holds a line with `norm`, `reading`, `step 3`, `which` or `what` followed by `?`, in any casing |
 | `graders/additional.md` | `research-core-additional` | holds a Markdown heading or bold label starting with "Additional", in any casing |
