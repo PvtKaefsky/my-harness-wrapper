@@ -26,7 +26,8 @@ in_section() { grep -q -F -- "$2" <<<"${!1}"; }
 not_in_section() { ! grep -q -F -- "$2" <<<"${!1}"; }
 harness_lacks() { local marker; for marker; do ! grep -q -F -- "$marker" <<<"$HARNESS" || return 1; done; }
 
-check 'the payload invokes the skill for scratch work and cleanup' in_section HARNESS '* For its scratch work, and for removing the Docker containers, images, volumes, networks and git worktrees it created, a session invokes `my-harness:task-delegation` by name, whatever the skill listing shows, and follows its "Scratch work and cleanup" section.'
+check 'the payload invokes the skill for scratch work and cleanup' in_section HARNESS '* For its scratch work, and for removing the Docker containers, images, volumes, networks and git worktrees it created, a session invokes `my-harness:task-delegation` by name, whatever the skill listing shows, and follows its "Scratch work and cleanup" section;'
+check 'the payload falls back where the skill cannot be invoked' in_section HARNESS 'section; where it cannot invoke the skill, it runs its scratch work in a Docker container, or in a temporary git worktree of the ref under test where Docker is not available, removes every container, image, volume, network and worktree it created before it reports, and says in its reply that the skill could not be invoked.'
 check 'the payload holds no moved rule' harness_lacks 'leftovers.sh --' 'harness.task=' 'scratchpad' 'declared cache' 'info/exclude' 'Cowork chat' 'Such a worktree shares'
 check 'delegation counts verification clones as scratch work' in_section TD 'notes, verification clones included.'
 check 'delegation scopes the rules to coding sessions and Cowork' in_section TD 'These rules govern coding sessions and every session this skill starts; a Cowork chat follows its Project instruction.'
