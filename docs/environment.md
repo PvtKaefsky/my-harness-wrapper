@@ -1620,7 +1620,7 @@ The items and their names are those of the "OWASP Top 10 for Agentic Application
 
 | Item | Harness control | Source | Gap |
 | --- | --- | --- | --- |
-| ASI01 Agent Goal Hijack | The payload treats comments and tool findings as data. | `config/CLAUDE.md`, "Pull request comments" and "Harness" | No harness hook scans prompts or tool output, so the control is an instruction only. |
+| ASI01 Agent Goal Hijack | The payload treats comments and tool findings as data. | `config/CLAUDE.md`, "Harness"; `my-harness:pull-request-comments` | No harness hook scans prompts or tool output, so the control is an instruction only. |
 | ASI02 Tool Misuse and Exploitation | B1 to B4 deny named calls or ask. `permissions.deny` refuses named reads and edits. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The `PowerShell` tool is outside the guard. The records above list the other bypasses. |
 | ASI03 Identity and Privilege Abuse | B1 and `permissions.deny` cover credential files. B2 covers instance credentials. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The harness gives a session no identity or privileges of its own. A local session runs as the user, and a cloud session runs as root. |
 | ASI04 Agentic Supply Chain Vulnerabilities | A new plugin row needs a source lookup and an inventory. The dependency step runs `npm ci` with `--ignore-scripts`. The deslop tool is pinned. | `docs/environment-changes.md`; `scripts/plugin-inventory.sh`; `scripts/plugin-dependencies.sh`; `config/deslop-please.pins` | The third-party plugin rows follow their upstream default branches. No lookup or inventory runs when an installer updates a plugin. |
@@ -1633,7 +1633,7 @@ The items and their names are those of the "OWASP Top 10 for Agentic Application
 
 ## Diagrams
 
-The `diagrams@meklon-skills` plugin of `https://github.com/meklon/meklon_skills` carries the `diagrams:illustration` skill, which draws a static picture with a script, `gen.py`, on its Python SVG kit. `config/CLAUDE.md`'s Harness bullet for the plugin sets when a session invokes the skill, which session draws, and how the picture is committed and handed over.
+The `diagrams@meklon-skills` plugin of `https://github.com/meklon/meklon_skills` carries the `diagrams:illustration` skill, which draws a static picture with a script, `gen.py`, on its Python SVG kit. `config/CLAUDE.md`'s Harness bullet for the plugin sets when a session invokes `my-harness:pictures`, and that skill sets when a session invokes `diagrams:illustration`, which session draws, and how the picture is committed and handed over.
 
 ### The plugin at c2b58ff
 
@@ -1740,7 +1740,7 @@ Established on Windows 11 with git for Windows and the Claude desktop app:
 
 ### The control record
 
-The control is the scratch-work and cleanup bullets of `config/CLAUDE.md`'s Harness section, the "Scratch work and cleanup" section of `my-harness:task-delegation`, and the `SessionEnd` hook that logs what a session left. The record follows `docs/environment-changes.md`, "The evidence record for a new control".
+The control is the bullet of `config/CLAUDE.md`'s Harness section that invokes `my-harness:task-delegation` for scratch work and cleanup, that skill's "Scratch work and cleanup" section, and the `SessionEnd` hook that logs what a session left. The record follows `docs/environment-changes.md`, "The evidence record for a new control".
 
 | Field | Record |
 | --- | --- |

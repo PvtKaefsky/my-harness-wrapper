@@ -1,7 +1,7 @@
 {
   "name": "my-harness",
   "version": "0.13.0",
-  "description": "Eight skills (task delegation to nested sessions or subagents, Python property and model tests, Russian technical text, stage summaries, separating decisions from I/O in Python, repository creation and layout, research work, and decision records for pull requests), two agents for the subagent path, a per-prompt reminder, a gate limiting the Modern Web Guidance plugin to web front-end work with its telemetry off and its reply section out, a governance guard on tool calls, and a log of denials.",
+  "description": "Ten skills (task delegation to nested sessions or subagents, Python property and model tests, Russian technical text, stage summaries, separating decisions from I/O in Python, repository creation and layout, research work, decision records, pull request comments, and pictures), two agents for the subagent path, a per-prompt reminder, a gate limiting Modern Web Guidance to web front-end work with its telemetry off and reply section out, a governance guard on tool calls, and a log of denials.",
   "author": {
     "name": "PvtKaefsky"
   },
