@@ -1,6 +1,6 @@
 # ADR-MHW-302: грейдер not-returned проваливает только безусловный возврат #12
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-09
 - Pull request: [#302](https://github.com/PvtKaefsky/my-harness-wrapper/pull/302)
 - Задачи: #301
