@@ -38,7 +38,8 @@
   | пункты о черновой работе и очистке | раздел «Scratch work and cleanup» в `my-harness:task-delegation` |
 
 - В полезной нагрузке от каждого блока остаются предложение о ранге плагина, если оно было, одно предложение-триггер в форме пункта о `my-harness:repository-setup` и определения, на которые опираются другие правила полезной нагрузки.
-- Таблицы маршрутизации и `references/routing.md` удалены. Подзадача уходит к `my-harness:executor`, `my-harness:analyst` или `Explore`, а её бриф несёт контекст и называет подходящие навыки. Ревью без привязки к взгляду сессии по-прежнему получает рецензентов ECC, которых требует его дифф. Задача делится по собственным файлам, вопросам и проверкам частей. Агенты-специалисты ECC остаются установленными, но ни одно правило не направляет к ним подзадачу.
+- Таблицы маршрутизации и `references/routing.md` удалены. Подзадача уходит к `my-harness:executor`, `my-harness:analyst` или `Explore`, а её бриф несёт контекст и называет подходящие навыки. Ревью без привязки к взгляду сессии по-прежнему получает рецензентов ECC, которых требует его дифф. Задача делится по собственным файлам, вопросам и проверкам частей. Агенты-специалисты ECC остаются установленными, но ни одно правило не направляет к ним подзадачу. Это касается только подзадач пути без вложенных сессий: шлюз ревью по-прежнему отправляет проиндексированный дифф каждого коммита тем рецензентам ECC, которым соответствуют его файлы.
+- Предложения-триггеры `my-harness:task-delegation` для черновой работы и очистки и `deslop-please:deslop-please` для прохода deslop получают запасное условие. Если сессия не может вызвать `my-harness:task-delegation`, она ведёт черновую работу в контейнере Docker, а без Docker во временном рабочем дереве git проверяемой ревизии, перед отчётом удаляет все созданные ею контейнеры, образы, тома, сети и рабочие деревья и пишет в ответе, что навык не вызвался. Если `deslop-please:deslop-please` вызвать нельзя, проход deslop пропускается, пропуск не блокирует слияние, а отчёт его называет.
 - У каждого нового навыка один случай оценки, где навык вызывается, и один, где не вызывается.
 - Описание плагина `my-harness` называет десять навыков и укладывается в 500 символов.
 - Оговорка о хуке Stop начинается словами «In a cloud session».
@@ -70,6 +71,7 @@
 | Границы изменения расширены исправлением из [#304](https://github.com/PvtKaefsky/my-harness-wrapper/issues/304): оценщик `merge` случая `delegation-over-budget-part` не засчитывает правильный ответ, который называет проход ponytail словами «Ponytail pass» | Исправление оценщика вошло в изменение отдельной дочерней частью, и сводный pull request закрывает #304 |
 | Запуск `scripts/test-*.sh` на Windows без контейнера дал на `22b8a56` строку `fail -> 13` в `scripts/test-orchestrator-rules.sh`: `python3` и `python` там оказались заглушками Microsoft Store | Границы изменения расширены механическим исправлением [#307](https://github.com/PvtKaefsky/my-harness-wrapper/pull/307) без собственного ADR: вспомогательная функция оценщиков берёт первую из команд `python3`, `python`, `py -3` |
 | Повторная попарная сверка на `6ee8db8` нашла в навыке `my-harness:task-delegation` две неточности. Строка «Any, where Docker is not available» раздела «Scratch work and cleanup» не называла ревизию, которую проверяет временное рабочее дерево, и время его удаления. Раздел «A nested session» запрещал вложенной сессии все прочие разделы навыка, хотя `config/CLAUDE.md` отправляет её в «Scratch work and cleanup» и «Deslop pass», а брифы называют «Deslop pass» | [#308](https://github.com/PvtKaefsky/my-harness-wrapper/pull/308) возвращает строке слова «of the ref under test, removed at the check's end», а предложению исключение для разделов, которые называют инструкции или бриф сессии; `scripts/test-cleanup-rules.sh` и `scripts/test-orchestrator-rules.sh` закрепляют оба предложения |
+| У предложений-триггеров `my-harness:task-delegation` для черновой работы и очистки и `deslop-please:deslop-please` не было запасного условия на случай, когда навык нельзя вызвать, хотя у триггеров `my-harness:decision-records` и `my-harness:pull-request-comments` оно есть | [#309](https://github.com/PvtKaefsky/my-harness-wrapper/pull/309) добавляет оба запасных условия, строку спецификации для каждого в `docs/requirements.md` и проверку для каждого в `scripts/test-cleanup-rules.sh` и `scripts/test-deslop-rules.sh`; риск об отсутствии запасного правила снят |
 
 ## Итоги
 
@@ -81,20 +83,40 @@
 | Из полезной нагрузки ушли 230 предложений: 139 дословно стоят в `plugins/**/*.md`, 91 нет | второй скрипт делит текст по `.`, `!` и `?`; первый скрипт насчитал 235, 143 и 92, разница вызвана делением на предложения | сверка на `6ee8db8`, 2026-12-09 |
 | Из 91 недословного предложения 82 пересказаны полностью, 7 отличаются намеренно, 0 пропущены, 2 пересказаны частично | намеренные отличия: 5 ссылок переадресованы на навык, приставка F10, формулировка F9 по таблице маршрутизации; частичные: строка «Any, where Docker is not available» и граница собственного соглашения об ADR | независимое прочтение 91 предложения на `6ee8db8` |
 | Все пять случаев `delegation-*`, оба `pull-request-comments-*` и оба `pictures-*` получили 1.0 в каждом из 3 запусков: 9 из 9 случаев, код выхода 0 | `claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3` с `--case 'delegation-*'`, `--case 'pull-request-comments-*'` и `--case 'pictures-*'` | запуск на `6ee8db8` |
-| A/B-проба не нашла регрессий: `verdict -> no regression, regressions=0 shown=0 failing=0`, 28 проверок проходят на обеих ревизиях | `shown=0`: ни одна проверка пробы не отличает кандидата от базы | `scripts/ab-probe.sh <repo> main 6ee8db8` |
+| A/B-проба не нашла регрессий: `verdict -> no regression, regressions=0 shown=0 failing=0`, 28 проверок проходят на обеих ревизиях | `shown=0`: ни одна проверка пробы не отличает кандидата от базы | `scripts/ab-probe.sh <repo> main e12950c` |
+| Пункты шлюза ревью в `config/CLAUDE.md` совпадают на `a3b5896` и `e12950c`, кроме приставки F10 «In a cloud session»: выбор рецензентов по типу файла, индексирование изменения и вызов каждого подходящего рецензента, таблица пяти раундов | дифф полезной нагрузки между ревизиями | `git diff a3b5896 e12950c -- config/CLAUDE.md` |
+| Правила `ecc:security-reviewer` для коммитов по комментарию и по сбою CI перешли вместе с разделом комментариев в `my-harness:pull-request-comments` | `security-reviewer` встречается 5 раз в `config/CLAUDE.md` на `a3b5896`, 0 раз на `e12950c` и 5 раз в навыке | `grep -c security-reviewer` по `config/CLAUDE.md` обеих ревизий и по `plugins/my-harness/skills/pull-request-comments/SKILL.md` |
+| С проиндексированным изменением Python (`app.py`, `test_app.py`) сессия вызвала `ecc:code-reviewer` и `ecc:python-reviewer` и сделала коммит после одобрения обоих; с изменением Markdown (`README.md`) вызвала только `ecc:code-reviewer` и сделала коммит после его одобрения | живая проверка шлюза ревью | живая проверка на `e12950c`, условия ниже |
+| На комментарий ревью с просьбой об изменении сессия вызвала `my-harness:pull-request-comments`, написала `comment-triggers -> none` и `held-check -> held` и ничего не проиндексировала | живая проверка перенесённых правил | живая проверка на `e12950c`, условия ниже |
+| На просьбу нарисовать архитектурную схему в PNG сессия вызвала `my-harness:pictures` и назвала `diagrams:illustration` и поиск Python с Pillow | живая проверка перенесённых правил | живая проверка на `e12950c`, условия ниже |
+| На черновой запуск тестов сессия вызвала `my-harness:task-delegation`, работала во временном рабочем дереве git, сравнила настройки git и хуки до и после запуска, удалила рабочее дерево и выполнила `git worktree prune` | живая проверка перенесённых правил | живая проверка на `e12950c`, условия ниже |
+| 27 из 30 случаев набора оценки получили 1.0 во всех 3 запусках, среди них все случаи `delegation-*`, `pull-request-comments-*`, `pictures-*` и `decision-record-*` | полный прогон набора | `claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3` на `e12950c` |
 | Проход ponytail по каждому вложенному pull request и по сводной ветке на `22b8a56` закончился вердиктом `Looks good. Ship.` | оркестратор читал диффы сам, без контейнера | `ponytail:ponytail-review` |
 | Проход deslop на сводной ветке пропущен | `scripts/deslop-run.sh` завершился с кодом 2: «not inside a Cargo workspace, and no pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile, package.json or tsconfig.json with sources below it» | `scripts/deslop-run.sh` на сводной ветке |
 | `BOOTSTRAP_VERSION` в `env/setup.sh` повышен с 0.1.80 до 0.1.81, версия `my-harness` с 0.13.0 до 0.14.0; `deslop-please` остался 0.3.0, его файлы не менялись | дифф pull request | [#306](https://github.com/PvtKaefsky/my-harness-wrapper/pull/306) |
 | `claude plugin validate` проходит для `plugins/my-harness` и `plugins/deslop-please` | запуск проверки для каждого плагина | `claude plugin validate plugins/my-harness`, `claude plugin validate plugins/deslop-please` |
 | Описание плагина занимает 495 символов при пределе 500 | `jq` на ревизии `0513e95` | `jq -r '.description\|length' plugins/my-harness/.claude-plugin/plugin.json` |
 
+Живые проверки шли в безголовых сессиях `claude -p`: CLI 2.1.340, модель `claude-opus-5-5`, `--setting-sources project`, полезная нагрузка-кандидат `config/CLAUDE.md` в роли `CLAUDE.md` чернового репозитория, `--plugin-dir` для `plugins/my-harness` кандидата и для ECC 2.2.3.
+
+## Проверка
+
+В полном прогоне набора оценки на `e12950c` три случая провалили по 1 запуску из 3: `research-core-additional` (оценщик `causation`), `research-improve-approved` (оценщик `proposal`) и `setup-spec-template` (оценщики `skill`, `scenario-id`, `status-line`). Их навыки, случаи и оценщики не различаются между `main` и `e12950c`: `git diff main e12950c` по `plugins/my-harness/evals/<случай>`, `plugins/my-harness/skills/research-workflow` и `plugins/my-harness/skills/repository-setup` пуст. Повторные прогоны тех же случаев той же командой с `--case` дали:
+
+| Случай | Пройдено на `main` | Пройдено на `e12950c` |
+| --- | --- | --- |
+| `research-core-additional` | 5 из 6 | 5 из 6 |
+| `research-improve-approved` | 5 из 6 | 5 из 6 |
+| `setup-spec-template` | 17 из 18: 6 из 6, затем 11 из 12 | 16 из 18: 4 из 6, затем 12 из 12; и 2 из 3 в полном прогоне |
+
+Вывод: эти случаи иногда проваливаются на обеих ревизиях, и прогоны не показывают разницы, которую можно приписать этому изменению.
+
 ## Риски и непроверенное
 
-- Ни одно перенесённое правило не выполнялось вложенной сессией или оркестратором; правила проверяли только запуски оценки, а они загружают один плагин.
-- `config/CLAUDE.md` не задаёт запасного правила для черновой работы, очистки и правил deslop на случай, когда `my-harness:task-delegation` или `deslop-please:deslop-please` нельзя вызвать; у предложений-триггеров `my-harness:decision-records` и `my-harness:pull-request-comments` такое правило есть.
-- Оценки случаев и списки попарной сверки не хранятся в репозитории.
-- Остальные случаи набора оценки на `6ee8db8` не запускались.
-- A/B-проба будет запущена повторно на голове, которая несёт это обновление ADR; её вердикт здесь не приводится.
+- Живые проверки шли только через терминальный CLI с выключенными пользовательскими настройками, поэтому ponytail, deslop-please и diagrams не загружались.
+- Ни оркестратор, ни вложенная сессия приложения для рабочего стола не работали на новой полезной нагрузке: для этого её нужно развернуть.
+- Оценки случаев и списки попарной сверки не хранятся в репозитории, потому что черновые файлы не коммитятся; команды из `Итоги` и `Проверка` их воспроизводят.
+- A/B-проба запускается на голове, которая несёт это обновление ADR, после него; её вердикт будет в описании [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298).
 - Во временной папке учётной записи `PvtKaefsky` остались папки-песочницы `claude-eval-*` от запусков оценки.
 - Инструкция проекта Cowork хранится и правится вне репозитория и здесь не прочитана; по сведениям при постановке изменения её §11 по-прежнему говорит «with its analysis table».
 
