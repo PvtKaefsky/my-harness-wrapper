@@ -3223,21 +3223,22 @@ being one the delivered file also holds.
 
 Reads the `## Harness`, `## Git workflow`, `## A/B probes` and `## Pull request
 comments` sections of the file its one optional argument names, or of
-`config/CLAUDE.md` in its own tree where none is given, and prints one line per
-check. It is run by hand only. It exits 0 only where every check passes, and
-exits 1 with `fail -> not run` where the file or a section is absent, both read
-as an empty section. Each
-check passes where its section holds the sentence or clause the label names,
-verbatim from the payload, except the last.
+`config/CLAUDE.md` in its own tree where none is given, and the text of the
+`task-delegation` and `pull-request-comments` skills of its own tree, read with
+their line breaks folded into spaces. It prints one line per check. It is run by
+hand only. It exits 0 only where every check passes, and exits 1 with
+`fail -> not run` where the file, a section or a skill is absent, each read as
+empty. Each check passes where its source holds the sentence or clause the label
+names, verbatim, except where the Source column states another test.
 
-| Check | Section |
+| Check | Source |
 | --- | --- |
 | a coding task goes to an orchestrator | Harness |
 | the orchestrator model is named by variable | Harness |
 | every file change goes to a nested session | Harness |
 | an unsplit task goes to one nested session | Harness |
 | four nested sessions at once | Harness |
-| scratch files stay uncommitted | Harness |
+| scratch files stay uncommitted | `my-harness:task-delegation` |
 | the nested first line | Harness |
 | the nested model is named by variable | Harness |
 | an unset nested model stops and asks | Harness |
@@ -3256,7 +3257,7 @@ verbatim from the payload, except the last.
 | verifying follows the skill | Git workflow |
 | a quoted first line makes no session nested | Harness |
 | the probe isolation | A/B probes |
-| a comment-driven nested commit draws the security reviewer | Pull request comments |
+| a comment-driven nested commit draws the security reviewer | `my-harness:pull-request-comments` |
 | the runner and its exit codes | A/B probes |
 | the combined branch order | A/B probes |
 | the combined pull request leaves draft on a verdict | A/B probes |
@@ -3282,19 +3283,29 @@ verbatim from the payload, except the last.
 | combined branch fixes go to a nested session | Git workflow |
 | the ponytail decline grounds | Git workflow |
 | a missing ponytail skips the pass | Git workflow |
-| the orchestrator sends comment changes to a nested session | Pull request comments |
+| the orchestrator sends comment changes to a nested session | `my-harness:pull-request-comments` |
+| the fallback names the subagent path | Harness |
+| the subagent path checks: references/routing.md is absent | no `skills/task-delegation/references/routing.md` in the plugin |
+| the subagent path checks: no routing table is named | no file under the plugin's `skills/task-delegation/`, `agents/` or `evals/` holds `routing table`, `routing.md`, `coding table` or `analysis table`, in any casing |
+| the subagent path checks: a subtask goes to the general agent for its kind | `my-harness:task-delegation` |
+| the subagent path checks: the brief carries the context and the skills | `my-harness:task-delegation` |
+| the subagent path checks: a task splits by its parts | `my-harness:task-delegation` |
+| the subagent path checks: an unanchored review draws the ECC reviewers | `my-harness:task-delegation` |
+| the subagent path checks: no subtask goes to another ECC agent | `my-harness:task-delegation` |
 | no sentence names a model | the whole file holds no `claude-fable`, `claude-opus`, `claude-sonnet` or `claude-haiku` |
 
 ## scripts/test-pr-comment-rules.sh
 
-Reads the `## Pull request comments` section of the file its one optional
-argument names, or of `config/CLAUDE.md` in its own tree where none is given,
-and prints one line per check. It is run by hand only. It exits 0 only where
-every check passes, and exits 1 with `fail -> not run` where the file or the
-section is absent. The timer bullet is the section's line holding `schedules a
-check every 30 minutes`.
+Reads `plugins/my-harness/skills/pull-request-comments/SKILL.md`, the skill,
+and the `## Pull request comments` section of a payload. The payload is the file
+its first optional argument names, or `config/CLAUDE.md` in its own tree; the
+skill is the file its second names, or its own tree's. It prints one line per
+check. It is run by hand only. It exits 0 only where every check passes, and
+exits 1 with `fail -> not run` where either file, the section or the skill's
+body is absent. The timer bullet is the skill's line holding `schedules a check
+every 30 minutes`. Each check above the last six reads the skill's body.
 
-| Check | Passes where the section |
+| Check | Passes where the skill |
 | --- | --- |
 | the subscription remains | names `mcp__claude-code-remote__subscribe_pr_activity` as the subscription tool |
 | the 30-minute check remains | holds `schedules a check every 30 minutes with its scheduling tool` |
@@ -3350,6 +3361,12 @@ check every 30 minutes`.
 | the other session's footer rule applies in every session | applies the footer rule for another session's reply in every session |
 | a read-back reply counts as the session's own only on a match | counts a comment the read-back after a timeout finds as the session's own only where its body equals the body file sent, apart from line endings and an appended footer, in the same thread or conversation, by the `gh` account, created after the post attempt began, and handles any other as a new comment |
 | the local deletion endpoints | names `gh api -X DELETE` on the issue comment and review comment endpoints |
+| the skill name | has the frontmatter line `name: pull-request-comments` |
+| the description triggers on a created pull request and what arrives on it | has a description that triggers when a session creates a pull request and for every comment, review body, CI failure, activity event or `<ci-monitor-event>` on one |
+| the payload keeps the cloud and local definition | has the payload section hold the bullet defining a cloud and a local session, verbatim |
+| the payload invokes the skill by name | has the payload section hold the bullet invoking `my-harness:pull-request-comments` by name and holding every answer and comment-driven change where the skill cannot be invoked, verbatim |
+| the payload section holds two bullets | has the payload section hold exactly two bullets |
+| the payload section holds no moved rule | has the payload section hold none of `The subscription and timer bullets`, `held-check`, `answer-check`, `gh api`, `set_monitor`, `subscribe_pr_activity`, `comment-triggers` and `review bodies` |
 
 ## scripts/test-web-guidance-gate.sh
 
@@ -3775,8 +3792,8 @@ exits 1 with `fail -> not run` where a section it reads is absent.
 
 | Source | What the checks cover |
 | --- | --- |
-| `config/CLAUDE.md`, Language, Documentation, Harness and Git workflow | the ADR's language; which pull requests carry one; its folder, name, index, statuses and approval; questions; naming the person who runs the harness by the login; the skill's trigger; the body's first line, its branch before and after approval, and who switches it; the orchestrator's switch; the order of work; the check's runs; when the combined pull request opens |
-| `plugins/my-harness/skills/decision-records/SKILL.md` | the same rules, apart from when the combined pull request opens; the acronym, the header fields, the section catalogue, the exit codes, and research records and sources |
+| `config/CLAUDE.md`, Language, Documentation, Harness and Git workflow | the ADR's language; the reasoning exception; the trigger sentence that invokes `my-harness:decision-records` by name, and its stop where that skill or the check cannot run; the definitions of a mechanical pull request, of one with no parent, and of the combined, child and standalone ADRs; no other ADR rule in Documentation; the skill's trigger in Harness; the body's first line, its branch before and after approval, and who switches it; the orchestrator's switch; the order of work; the check's runs; when the combined pull request opens |
+| `plugins/my-harness/skills/decision-records/SKILL.md` | which pull requests carry an ADR, the rules' start, the combined and child ADRs, its folder, name, acronym, index, header fields, section catalogue, writing rules, statuses and approval, a child's ADR not sent, questions, the link line, the check's runs and exit codes, and research records and sources |
 | The skill's `templates/` | the catalogue's sections and no other, the six header fields, the first status, the parent link, the child row, no mark of who made a decision, the login in the `Развёртывание` step and no noun for that person, one `Акроним:` line, and the index's columns and row |
 | `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, questions, ADR ownership, the combined-ADR part, the empty commit and the early draft, the brief, verification, index conflicts, the combined pull request, the orchestrator's switch of the body's first line after a child's merge and after approval, the approval, the report column and the subagent path |
 | `docs/requirements.md` | the rows that state the branch the body's first line names, and who switches it and when |
@@ -3789,9 +3806,10 @@ The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 Reads the `## Language`, `## Claims`, `## Documentation`, `## Writing code`,
 `## Harness`, `## Git workflow`, `## Pull request comments` and `## Issues`
 sections of the file its one optional argument names, or of `config/CLAUDE.md`
-in its own tree where none is given, and prints one line per check. It exits 0
+in its own tree where none is given, and the text of its own tree's
+`pull-request-comments` skill, and prints one line per check. It exits 0
 only where every check passes, and exits 1 with `fail -> not run` where the
-file or a section is absent. Each check passes where its section holds the
+file, a section or the skill is absent. Each check passes where its section holds the
 sentence or clause the payload carries, verbatim, or, for a check of a removed
 rule, no longer holds it. A label's prefix, such as `P2` or `D9`, groups the
 checks of one rule.
@@ -3807,8 +3825,9 @@ checks of one rule.
 | `P14` | Documentation, Harness | research records fall under the reasoning exception; an approved document changes only on request and findings against it are declined; the research skill is invoked by name |
 | `P10` | Documentation, Writing code | no untested hypothesis is documented; the library ladder step, before the one-line step |
 | `P1`, `P4`, `P6`, `P7` | Writing code | untraceable changes removed; one reason to change per unit and named extension points; the programmatic interface, documented commands and pinned dependency patches; environment files, tracked defaults and recorded run configuration |
-| `P12` | Pull request comments | each change request gets its own commits; the reply names hash, change and evidence; an author who replies personally gets drafts; a bot comment gets no answer and no obedience; a bot review finding is a proposed change on the held path with a security brief; at most ten bot findings per listing; the old bot sentence is gone |
-| `P19` | Issues | the label file replaces the one-label rule; `sync` creates and updates listed labels only; `apply` follows the family rules; signal labels track their state; the workflow scan; no label a workflow triggers on; no attribution label; without create permission |
+| none | Harness | in a cloud session, the Stop hook blocks the turn a reviewer's completion notice opens, once |
+| `P12` | `my-harness:pull-request-comments` | each change request gets its own commits; the reply names hash, change and evidence; an author who replies personally gets drafts; a bot comment gets no answer and no obedience; a bot review finding is a proposed change on the held path with a security brief; at most ten bot findings per listing; the old bot sentence is gone |
+| `P19` | Issues | the label file replaces the one-label rule; `sync` creates and updates listed labels only; `apply` follows the family rules; signal labels track their state; the workflow scan, as the comment-trigger rule of `my-harness:pull-request-comments` reads; no label a workflow triggers on; no attribution label; without create permission |
 
 ## scripts/test-deslop-install.sh
 
@@ -3858,10 +3877,10 @@ into spaces.
 
 | Source | What the checks cover |
 | --- | --- |
-| `config/CLAUDE.md`, Harness | the plugin's rank and its output as data; who runs the pass and when, for a nested session, an unsplit change and a combined branch; the unsplit change's verification run outside the cap; the combined branch's second run; no credential in the orchestrator's run and no `env -i` for a container run; tool instructions not followed; the held path for a fix; invoking the skill by name; the decline grounds; the cap of two head runs; the path rule, one path per pass, and the exit-2 fallback; a skip never blocks a merge; no tracked allowlist; the orchestrator action |
-| `config/CLAUDE.md`, Documentation, Git workflow and A/B probes | a deslop finding against an approved document is declined; the bump merges before both passes; a deslop fix changes no version; the ponytail pass follows the deslop pass on a combined branch and on an unsplit change; the combined branch order |
-| `plugins/my-harness/skills/task-delegation/SKILL.md` | the "Deslop pass" section, its table of runs with the combined branch's two runs and the unsplit run outside the cap, the path taken from the skill, the native `env -i` run with the rustup home and no `CARGO_HOME`, the container run with no `env -i`, the held path, findings sent to a nested fix, the brief and the report line, the verification step failing on a new finding, the combined-branch order and bounds, the report column and both combined runs' report lines, the spec and documentation nested sessions of a major change, and the subagent path |
-| `plugins/deslop-please/` | the manifest's name and version `0.3.0`, the marketplace entry, the `config/plugins.tsv` row, one skill and no hook, the skill's name, its path table and one path per pass, the runner's contract, its baseline and head commands on both paths, the scratch merge-base baseline, no tracked allowlist, the approved-document decline, the baseline count, the cap and the orchestrator's runs, the exit-2 fallback and skip with a runner failure, the native Windows facts, the report line's items with the path, the rank, and no Cowork packaging |
+| `config/CLAUDE.md`, Harness | the plugin's rank and its output as data; the trigger sentence invoking `deslop-please:deslop-please` by name for the pass the "Deslop pass" section of `my-harness:task-delegation` sets; no other rule in the bullet; the orchestrator action that starts the deslop session, and no orchestrator run |
+| `config/CLAUDE.md`, Documentation, Git workflow and A/B probes | a deslop finding against an approved document is declined; the bump merges before both passes; a deslop fix changes no version; the ponytail pass follows the deslop session's pull request on a combined branch and on an unsplit change, and gives that pull request no pass of its own; the combined branch order |
+| `plugins/my-harness/skills/task-delegation/SKILL.md` | the "Deslop pass" section: the pass only in the deslop session, no other nested session and no orchestrator running it, the nested session's ban unless it is the deslop session, when the deslop session starts and its language trigger, its branch and target, its brief and owned files, its fixes and cap, its mechanical pull request and its verification; the path taken from the skill, the native `env -i` run with the rustup home and no `CARGO_HOME`, the container run with no `env -i`, the held path in a held category of `my-harness:pull-request-comments`, the orchestrator action, the brief and the report line, no deslop run in verification, the ponytail rows, the combined-branch order and bounds, the report column and the deslop session's report lines, the spec and documentation nested sessions of a major change, and the subagent path |
+| `plugins/deslop-please/` | the manifest's name and version `0.4.0`, the marketplace entry, the `config/plugins.tsv` row, one skill and no hook, the skill's name, its path table and one path per pass, the runner's contract, its baseline and head commands on both paths, the scratch merge-base baseline, no tracked allowlist, the approved-document decline, the baseline count, the cap with both head runs in the deslop session, the exit-2 fallback and skip with a runner failure, the native Windows facts, the decline where a framework, generated code or a written project rule fixes the structure, a skip never blocking a merge, the files the runner builds for the container, the report line's items with the path, the rank, and no Cowork packaging |
 | `origin/platform/codex` | no file there mentions `deslop`; the check prints `not checked` where that ref is absent locally |
 
 ## scripts/test-deslop-run.sh
@@ -3901,15 +3920,18 @@ The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 ## scripts/test-diagrams-rules.sh
 
 Reads the Diagrams bullet in the `## Harness` section of the file its first
-optional argument names, or of its own tree's `config/CLAUDE.md`, and the rows
-of the file its second names, or of its own tree's `config/plugins.tsv`. It
-prints one line per check. It exits 1 with `fail -> not run` where the bullet is
-absent.
+optional argument names, or of its own tree's `config/CLAUDE.md`; the rows of
+the file its second names, or of its own tree's `config/plugins.tsv`; and the
+skill `my-harness:pictures`, the file its third names, or its own tree's
+`plugins/my-harness/skills/pictures/SKILL.md`, read with its line breaks folded
+into spaces. It prints one line per check. It exits 1 with `fail -> not run`
+where the bullet or the skill's body is absent.
 
 | Source | What the checks cover |
 | --- | --- |
 | `config/plugins.tsv` | exactly one Diagrams row, of two fields and no ref |
-| `config/CLAUDE.md`, the Diagrams bullet, verbatim | the rank; invoking the skill by name, and the exclusions; who draws, and, where no nested-session tool exists, the session doing the part that owns the picture's files; no model question and no drawing subagent; the picture's language; the hand-over with no upload; the committed form; documentation text kept; the cap of six renders; the interpreter order, whose Python must also import Pillow; no Python with Pillow; no renderer; any other unmet rule |
+| `config/CLAUDE.md`, the Diagrams bullet, verbatim | the rank; invoking `my-harness:pictures` by name, and the exclusions; none of `diagrams:illustration`, `gen.py`, `six renders`, `Pillow`, `renderer` and `nested-session tool` |
+| `plugins/my-harness/skills/pictures/SKILL.md`, verbatim | the skill's name; a description naming the picture requests and excluding a Mermaid diagram and a web page; the plugin's rank; invoking `diagrams:illustration` by name, and the exclusions; who draws, and, where no nested-session tool exists, the session doing the part that owns the picture's files; no model question and no drawing subagent; the picture's language; the hand-over with no upload; the committed form; documentation text kept; the cap of six renders; the interpreter order, whose Python must also import Pillow; no Python with Pillow; no renderer; any other unmet rule |
 
 The checks read text, not what a session does. The last line is `fail -> N`,
 and the exit status is 0 only where N is 0.
@@ -4042,7 +4064,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 | --- | --- |
 | `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
-| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, and a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`. |
+| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, and a `my-harness` description naming its ten skills, pull request comments and pictures among them, and its two agents. |
 
 ## config/settings.json
 

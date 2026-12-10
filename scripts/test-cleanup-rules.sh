@@ -24,24 +24,27 @@ check() {
 }
 in_section() { grep -q -F -- "$2" <<<"${!1}"; }
 not_in_section() { ! grep -q -F -- "$2" <<<"${!1}"; }
+harness_lacks() { local marker; for marker; do ! grep -q -F -- "$marker" <<<"$HARNESS" || return 1; done; }
 
-check 'scratch work runs in a container' in_section HARNESS 'A session'"'"'s scratch work, its verification clones, test runs, reproductions and probe results included, runs in a Docker container.'
-check 'a host check runs in a temporary worktree' in_section HARNESS 'A check that must run on the host, such as a native Windows test or a headless `claude -p` run, runs in a temporary git worktree of the ref under test, removed at the check'"'"'s end.'
-check 'no Docker uses a worktree and is reported' in_section HARNESS 'Where Docker is not available, scratch work runs in such a worktree, and the report states that Docker was not available.'
-check 'no folder outside a worktree and no scratchpad' in_section HARNESS 'A session creates no folder outside a worktree, and writes nothing to Claude Code'"'"'s per-session scratchpad folder; its notes go in its reply.'
-check 'scratch files go in .harness-scratch' in_section HARNESS 'Scratch files inside a worktree go in the `.harness-scratch/` folder at its root, and are removed with the worktree; a host check'"'"'s scratch `HOME` and `CLAUDE_CONFIG_DIR` live there.'
-check 'an unlisted .harness-scratch goes to info/exclude' in_section HARNESS 'Where the repository'"'"'s `.gitignore` does not list `.harness-scratch/`, the session lists it in the file `git rev-parse --git-path info/exclude` names, which no commit carries.'
+check 'the payload invokes the skill for scratch work and cleanup' in_section HARNESS '* For its scratch work, and for removing the Docker containers, images, volumes, networks and git worktrees it created, a session invokes `my-harness:task-delegation` by name, whatever the skill listing shows, and follows its "Scratch work and cleanup" section;'
+check 'the payload falls back where the skill cannot be invoked' in_section HARNESS 'section; where it cannot invoke the skill, it runs its scratch work in a Docker container, or in a temporary git worktree of the ref under test where Docker is not available, removes every container, image, volume, network and worktree it created before it reports, and says in its reply that the skill could not be invoked.'
+check 'the payload holds no moved rule' harness_lacks 'leftovers.sh --' 'harness.task=' 'scratchpad' 'declared cache' 'info/exclude' 'Cowork chat' 'Such a worktree shares'
+check 'delegation counts verification clones as scratch work' in_section TD 'notes, verification clones included.'
+check 'delegation scopes the rules to coding sessions and Cowork' in_section TD 'These rules govern coding sessions and every session this skill starts; a Cowork chat follows its Project instruction.'
+check 'delegation removes a scratch file with the worktree' in_section TD 'which `.gitignore` or the repository'"'"'s `info/exclude` lists, and is removed with the worktree.'
+check 'delegation lists an unlisted .harness-scratch in info/exclude' in_section TD 'Where the repository'"'"'s `.gitignore` does not list `.harness-scratch/`, the session lists it in the file `git rev-parse --git-path info/exclude` names, which no commit carries.'
+check 'delegation: a session removes what it created' in_section TD 'Before a session reports its work done, and when it stops early or fails, it removes every Docker container, image, volume and network it created, except the most recently created image of each declared cache, and every git worktree it added, through `leftovers.sh`.'
+check 'delegation defines a declared cache' in_section TD 'A declared cache is an image a harness script names as its cache: today the deslop-please runner image.'
+check 'delegation labels every object' in_section TD 'Every container, image, volume and network a session creates carries `--label harness.task=<task label>` and `--label "harness.session=$CLAUDE_CODE_SESSION_ID"`, images it builds included.'
+check 'delegation sets HARNESS_TASK for the scripts'"'"' labels' in_section TD 'Every session sets `HARNESS_TASK` to it, which the harness scripts read for their labels.'
+check 'delegation removes only what carries the session'"'"'s own label or marker' in_section TD 'Removal of containers, volumes, networks and worktrees acts only on what carries the session'"'"'s own label or marker, and never touches another running task'"'"'s objects or the user'"'"'s own;'
+check 'delegation marks each worktree' in_section TD 'A session marks each worktree it adds with `leftovers.sh --mark <worktree> --task <task label> --session <session id>`.'
+check 'delegation: check lists without removing' in_section TD '`--check` with either lists without removing.'
+check 'delegation bounds cleanup' in_section TD 'Cleanup runs once at each session'"'"'s end and once at the task'"'"'s end.'
+check 'the orchestrator actions include cleanup' in_section HARNESS 'recording the image baseline, removing nested sessions'"'"' worktrees and cleaning up the task, under the "Scratch work and cleanup" section of `my-harness:task-delegation`;'
+check 'the deslop pass keeps its scratch directory in .harness-scratch' in_section TD 'in a temporary git worktree of the head, with its scratch directory in `.harness-scratch/`.'
 check 'this repository ignores .harness-scratch' grep -q -x -F '.harness-scratch/' <<<"$IGNORE"
-check 'a session removes what it created' in_section HARNESS 'Before a session reports its work done, and when it stops early or fails, it removes every Docker container, image, volume and network it created, except the most recently created image of each declared cache, and every git worktree it added, through `scripts/leftovers.sh` in the deployed harness copy.'
-check 'a declared cache is listed' in_section HARNESS 'A declared cache is an image a harness script names as its cache, listed in `config/declared-caches.txt` of the deployed harness copy: today the deslop-please runner image.'
 check 'the declared cache list names deslop-please' grep -q -x -F 'deslop-please' <<<"$CACHES"
-check 'every other object carries both labels' in_section HARNESS 'Every other container, image, volume and network a session creates carries `--label harness.task=<task label>` and `--label harness.session=<session id>`'
-check 'the task label and session id' in_section HARNESS 'the task label is the combined branch, or for a change that does not split the label its brief names, and the session id is `CLAUDE_CODE_SESSION_ID`.'
-check 'a session sets HARNESS_TASK' in_section HARNESS 'A session sets `HARNESS_TASK` to its task label, which the harness scripts read for their labels.'
-check 'a session marks its worktrees' in_section HARNESS 'A session marks each worktree it adds with `leftovers.sh --mark <worktree> --task <task label> --session <session id>`.'
-check 'removal acts only on its own label' in_section HARNESS 'Removal of containers, volumes, networks and worktrees acts only on what carries the session'"'"'s own label or marker, never on another running task'"'"'s objects or the user'"'"'s own.'
-check 'baseline image removal is stated' in_section HARNESS 'Image removal at the task'"'"'s end also takes the images new since the baseline, an image the user pulled during the task among them, and the report lists each image removed.'
-check 'a host check guards the shared .git' in_section HARNESS 'Such a worktree shares the repository'"'"'s `.git`: before a host check, the session records `git config --list --show-origin`, the files in the folder `git rev-parse --git-path hooks` names and the `harness-leftovers` markers, and compares them after the check, before removing the worktree or running any other git command; where any of them changed, it stops and asks before running another git command in that repository.'
 check 'delegation guards the shared .git' in_section TD 'before removing the worktree or running any other git command; where any of them changed, it stops and asks before running another git command in that repository.'
 check 'delegation states baseline image removal' in_section TD 'image removal by `--task` also takes an image the user pulled during the task, and the report lists each image removed.'
 check 'delegation states what --task removes' in_section TD '`leftovers.sh --task` removes what carries the task label, the worktrees marked for the task, and every image new since the baseline'
@@ -50,17 +53,6 @@ check 'delegation falls back without leftovers.sh' in_section TD 'Where `leftove
 check 'the deslop baseline worktree is marked' in_section DESLOP '"$harness/scripts/leftovers.sh" --mark "$scratch/base" --task "${HARNESS_TASK:-}" --session "$CLAUDE_CODE_SESSION_ID"'
 check 'an exit-2 rerun adds the baseline again' in_section DESLOP 'A baseline run again, under "Exit 2", adds it again the same way.'
 check 'the deslop pass removes its scratch folder' in_section DESLOP 'At the pass'"'"'s end, `rm -rf "$scratch"` removes the allowlist.'
-check 'the orchestrator records the baseline' in_section HARNESS 'The orchestrator runs `leftovers.sh --baseline --task <task label>` at the task'"'"'s start, which records the image IDs present.'
-check 'the orchestrator removes nested worktrees' in_section HARNESS 'It removes each nested session'"'"'s worktree once that session'"'"'s pull request has merged or closed.'
-check 'the orchestrator reads the log and cleans the task' in_section HARNESS 'At the task'"'"'s end it reads `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`, the log the `SessionEnd` hook writes, and runs `leftovers.sh --task <task label>`, which removes what carries the task label and every image new since the baseline that carries no other running task'"'"'s label and is not a declared cache; its report names what is left.'
-check 'a nested session cleans its session' in_section HARNESS 'A nested session runs `leftovers.sh --session <session id>` before it reports, and its report carries the output.'
-check 'check lists without removing' in_section HARNESS '`leftovers.sh --check` with `--task` or `--session` lists without removing.'
-check 'a refused removal is left and reported' in_section HARNESS 'An object Docker or git refuses to remove, such as an image a container still uses or a worktree holding uncommitted or untracked files, is left, and the report names it.'
-check 'cleanup is bounded' in_section HARNESS 'Cleanup runs once at each session'"'"'s end and once at the task'"'"'s end.'
-check 'a missing leftovers.sh falls back' in_section HARNESS 'Where `leftovers.sh` cannot run, the session removes its labelled objects and its worktrees with `docker` and `git worktree remove`, and the report says so.'
-check 'the bullets govern coding sessions' in_section HARNESS 'This bullet and the one before it govern coding sessions; a Cowork chat follows its Project instruction.'
-check 'the orchestrator actions include cleanup' in_section HARNESS 'recording the image baseline, removing nested sessions'"'"' worktrees and cleaning up the task, under the cleanup bullet;'
-check 'the deslop pass runs without a scratch clone' in_section HARNESS 'and a native run, in a temporary git worktree of the head, keeps its `env -i` form with its scratch `HOME` under that worktree'"'"'s `.harness-scratch/`.'
 check 'the ponytail pass runs in a container' in_section GIT 'The orchestrator runs the pass in a Docker container, or in a temporary git worktree of the branch where Docker is not available'
 for p in 'scratch clone' 'scratch checkout' 'outside every working tree'; do
   check "the payload names no $p" not_in_section HARNESS "$p"
@@ -68,10 +60,10 @@ for p in 'scratch clone' 'scratch checkout' 'outside every working tree'; do
   check "the deslop skill names no $p" not_in_section DESLOP "$p"
 done
 
-check 'delegation has the section' in_section TD '### Scratch work and cleanup Scratch work is verification runs, test runs, reproductions, probe results and notes.'
+check 'delegation has the section' in_section TD '### Scratch work and cleanup Scratch work is verification runs, test runs, reproductions, probe results and notes,'
 check 'delegation places scratch work in a container' in_section TD '| Any, where Docker is available | a Docker container |'
 check 'delegation places a host check in a worktree' in_section TD '| A check that must run on the host, such as a native Windows test or a headless `claude -p` run | a temporary git worktree of the ref under test, removed at the check'"'"'s end |'
-check 'delegation places no-Docker work in a worktree' in_section TD '| Any, where Docker is not available | a temporary git worktree; the report states that Docker was not available |'
+check 'delegation places no-Docker work in a worktree' in_section TD '| Any, where Docker is not available | a temporary git worktree of the ref under test, removed at the check'"'"'s end; the report states that Docker was not available |'
 check 'delegation forbids the scratchpad' in_section TD 'No session creates a folder outside a worktree or writes to Claude Code'"'"'s per-session scratchpad folder.'
 check 'delegation excepts the declared cache from the labels' in_section TD 'A declared cache image, listed in `config/declared-caches.txt` of the deployed harness copy, carries neither, and removal keeps the most recently created image of each declared cache.'
 check 'delegation records the baseline' in_section TD '| The task'"'"'s start, before the first brief | the orchestrator | `leftovers.sh --baseline --task <task label>`, which records the image IDs present |'

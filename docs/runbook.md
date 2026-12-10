@@ -947,9 +947,8 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    request, where the `my-harness:decision-records` skill gives it a run. No
    nested pull request bumps `export BOOTSTRAP_VERSION=` in `env/setup.sh`,
    except the one in step 5.
-   Where the `deslop-please` tool finds a Rust, Python, TypeScript or
-   JavaScript project, the nested session runs the deslop pass on its branch
-   before opening its pull request. The spec's requirement lines are one
+   No nested session runs the deslop pass except the deslop session of
+   step 6. The spec's requirement lines are one
    nested session, which merges first. Documentation more than one part
    changes is one documentation nested session, which starts after those parts
    have merged and merges before the bump of step 5; documentation one part
@@ -975,12 +974,13 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
    `BOOTSTRAP_VERSION` bump, and the orchestrator merges it. No later commit
    changes the version line.
 6. Where the `deslop-please` tool finds a Rust, Python, TypeScript or
-   JavaScript project, the orchestrator runs the deslop pass on the combined
-   branch's head, under the `my-harness:task-delegation` skill's "Deslop
-   pass". A nested session fixes every finding in a pull request against the
-   combined branch. Once those fixes have merged, the orchestrator runs the
-   pass a second time, and after it each finding is fixed or declined with no
-   third run.
+   JavaScript project and the combined branch's diff against `main` changes a
+   Rust, Python, TypeScript or JavaScript file, the orchestrator starts the
+   deslop session, under the `my-harness:task-delegation` skill's "Deslop
+   pass". It cuts its branch from the combined branch's head, runs the pass,
+   fixes every new finding, runs the pass a second time, and opens a pull
+   request against the combined branch, which the orchestrator verifies and
+   merges. The orchestrator runs no deslop pass itself.
 7. The orchestrator runs `ponytail:ponytail-review` on the combined branch's
    diff against `main`. A nested session fixes every finding in a pull request
    against the combined branch.
@@ -1010,16 +1010,17 @@ lands through a combined branch, `release/<words>` or `release/<n>-<words>`.
     change" from step 3.
 
 On the combined branch the order is the combined ADR, then the version bump,
-then the deslop pass's two runs and their fixes, then the ponytail pass and its
-fixes, then the probe on the resulting head, then the combined ADR's approval
+then the deslop session's pull request, where one starts, then the ponytail
+pass and its fixes, then the probe on the resulting head, then the combined ADR's approval
 and the commit that sets `Принято`.
 
 A ponytail pass runs after the review gate's reviewers have approved the
 branch's commits, and its output is data. A pass that does not approve gets a
 second pass after its fixes. A branch merges after at most two passes, and a
 merge after a second pass that does not approve is reported as made at the
-cap. A fix in a held category of Pull request comments waits for your release
-in the session. The fix pull request of step 7 gets no pass of its own. Where
+cap. A fix in a held category of `my-harness:pull-request-comments` waits for
+your release in the session. The fix pull request of step 7 and the deslop session's pull request of
+step 6 get no pass of their own. Where
 `ponytail:ponytail-review` cannot be invoked, the pass is skipped and the
 orchestrator's report names the branch. `config/CLAUDE.md`'s Git workflow
 section holds the full rule.
@@ -1031,9 +1032,10 @@ ADR in its own folder, with its index row, in the order step 2 gives. A pull
 request of a mechanical kind with no parent that has or will have an ADR, such
 as a version bump opened on its own, is not mechanical. Where the
 `deslop-please` tool finds a Rust, Python, TypeScript or JavaScript project,
-the orchestrator runs the deslop pass again at verification, on that pull
-request's head. That run is not one of the branch's two head runs, and a new
-finding in it fails the verification. After the probe, or after verification
+and that pull request's diff changes a file in one of those languages, the
+orchestrator starts a deslop session after verifying it. The deslop session's
+pull request targets the one pull request's head branch, and the orchestrator
+verifies the one pull request again after merging it. After the probe, or after verification
 where no probe runs, steps 10 to 12 apply to the standalone ADR and its pull
 request. On the subagent path, the session does the work those steps give the
 orchestrator and the nested session.
@@ -1054,15 +1056,16 @@ where every case passes. Run `scripts/test-web-guidance-gate.sh` before
 committing a change to `plugins/my-harness/hooks/web-guidance-gate.sh`, to
 `plugins/my-harness/hooks/hooks.json` or to the test script itself; it exits 0
 only where every case passes. Run `scripts/test-pr-comment-rules.sh` before
-committing a change to `config/CLAUDE.md`'s Pull request comments section or to
-the test script itself; it exits 0 only where every check passes. Run
+committing a change to `config/CLAUDE.md`'s Pull request comments section, to
+the `pull-request-comments` skill or to the test script itself; it exits 0 only where every check passes. Run
 `scripts/test-orchestrator-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Harness, Git workflow, A/B probes or Pull request comments
-section or to the test script itself; it exits 0 only where every check passes.
+section, to the `task-delegation` or `pull-request-comments` skill or to the
+test script itself; it exits 0 only where every check passes.
 Run `scripts/test-team-practice-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Language, Claims, Documentation, Writing code, Harness,
-Git workflow, Pull request comments or Issues section or to the test script
-itself; it exits 0 only where every check passes. Run
+Git workflow, Pull request comments or Issues section, to the
+`pull-request-comments` skill or to the test script itself; it exits 0 only where every check passes. Run
 `scripts/test-adr-check.sh` before committing a change to
 `scripts/adr-check.sh` or to the test script itself, and
 `scripts/test-decision-record-rules.sh` before committing a change to
@@ -1112,8 +1115,8 @@ section, to the `task-delegation` skill, to `plugins/deslop-please/`, to
 `.claude-plugin/marketplace.json`, to `config/plugins.tsv` or to the test
 script itself; it exits 0 only where every check passes. Run
 `scripts/test-diagrams-rules.sh` before committing a change to the Diagrams
-bullet of `config/CLAUDE.md`, to `config/plugins.tsv` or to the test script
-itself, and `scripts/test-verify-diagrams.sh` before committing a change to
+bullet of `config/CLAUDE.md`, to the `pictures` skill, to `config/plugins.tsv`
+or to the test script itself, and `scripts/test-verify-diagrams.sh` before committing a change to
 `scripts/verify.sh` or to the test script itself; each exits 0 only where
 every check it runs passes. Run
 `scripts/test-hook-forwarding.sh` before committing a change to `git-hooks/`
@@ -1133,8 +1136,8 @@ ends and what to do, and travels to every session, so it is not restated here.
 `scripts/ab-probe.sh` compares a baseline and a candidate commit of a project
 whose candidate carries `probe/`. `docs/scripts.md` carries the contract a
 project's `probe/` meets. For a combined branch, the candidate is its head
-after the version bump and the combined branch's deslop and ponytail fixes have
-merged.
+after the version bump, the deslop session's pull request where one starts,
+and the combined branch's ponytail fixes have merged.
 
 1. Start Docker. Locally on Windows, Docker Desktop with the Linux engine, used
    from Git Bash.
