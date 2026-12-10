@@ -1,6 +1,6 @@
 # ADR-MHW-305: грейдер merge принимает проход ponytail под любым из его названий
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-09
 - Pull request: [#305](https://github.com/PvtKaefsky/my-harness-wrapper/pull/305)
 - Задачи: #304
