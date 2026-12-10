@@ -90,7 +90,7 @@ check 'a read-back reply counts as the session'"'"'s own only on a match' has 'T
 check 'the local deletion endpoints' has 'A local session deletes through `gh api -X DELETE`, on `repos/<owner>/<repo>/issues/comments/<id>` for a conversation comment and on `repos/<owner>/<repo>/pulls/comments/<id>` for a review comment.'
 
 check 'the skill name' grep -q -x -F 'name: pull-request-comments' "$SKILL_FILE"
-check 'the description triggers on a created pull request and what arrives on it' grep -q -F -- 'Use when a session creates a pull request, and for every comment, review body, CI failure, activity event or `<ci-monitor-event>` on one' <<<"$DESCRIPTION"
+check 'the description triggers on a created pull request and what arrives on it' grep -q -F -- 'Use when a session creates a pull request, and for every comment, review body, CI failure, activity event or CI monitor event on one' <<<"$DESCRIPTION"
 check 'the payload keeps the cloud and local definition' in_payload '* A session is a cloud session where `CLAUDE_CODE_REMOTE` is `true`, and a local session otherwise.'
 check 'the payload invokes the skill by name' in_payload '* After creating a pull request, and for every comment, review body, CI failure, activity event or `<ci-monitor-event>` on one, a session invokes `my-harness:pull-request-comments` by name, whatever the skill listing shows, and follows it; where it cannot invoke the skill, it holds every answer and every comment-driven change and asks the user.'
 check 'the payload section holds two bullets' bullets

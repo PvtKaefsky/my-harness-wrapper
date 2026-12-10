@@ -59,6 +59,17 @@ record plugin-description-length "$status" "$(elapsed "$start")"
 
 start=$EPOCHREALTIME
 status=pass
+for skill in "$TREE"/plugins/*/skills/*/SKILL.md; do
+  desc=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } sub(/^description:[ ]*/, "")' "$skill" | tr -d '\r')
+  tags=$(grep -o -E '<[^<>]*>|[<>]' <<< "$desc" | tr '\n' ' ')
+  [ -n "$desc" ] || tags=absent
+  echo "description ${skill#"$TREE/"} -> ${tags:-no < or >}"
+  [ -z "$tags" ] || status=fail
+done
+record skill-description-tags "$status" "$(elapsed "$start")"
+
+start=$EPOCHREALTIME
+status=pass
 hits=$(cd "$TREE" && find docs/adr -name '*.md' -exec awk '{ l = $0; gsub(/`[^`]*`/, "", l) }
   l ~ /(П|п)ользовател|(^|[^A-Za-z0-9_])[Uu]ser([^A-Za-z0-9_]|$)/ { print FILENAME ":" FNR ": " $0 }' {} + 2>/dev/null)
 echo "operator nouns outside backticks in docs/adr -> ${hits:-none}"

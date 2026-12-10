@@ -124,6 +124,14 @@ for manifest in "$DIR"/../plugins/*/.claude-plugin/plugin.json; do
   echo "jq .description length $rel -> ${len:-unreadable}"
   check "$rel description is at most 500 characters" eval '[[ "$len" =~ ^[0-9]+$ ]] && [ "$len" -le 500 ]'
 done
+for skill in "$DIR"/../plugins/*/skills/*/SKILL.md; do
+  rel=${skill#"$DIR/../"}
+  desc=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } sub(/^description:[ ]*/, "")' "$skill" | tr -d '\r')
+  tags=$(grep -o -E '<[^<>]*>|[<>]' <<< "$desc" | tr '\n' ' ')
+  [ -n "$desc" ] || tags=absent
+  echo "description $rel -> ${tags:-no < or >}"
+  check "$rel description is present and holds no < or >" eval '[ -z "$tags" ]'
+done
 MH_DESCRIPTION=$(jq -r '.description' "$DIR/../plugins/my-harness/.claude-plugin/plugin.json" 2>/dev/null | tr -d '\r')
 names_shipped() { local part; for part in 'Ten skills (' 'pull request comments' 'pictures' 'two agents for the subagent path'; do grep -q -F -- "$part" <<< "$MH_DESCRIPTION" || return 1; done; }
 check "the my-harness description names its ten skills, pull request comments and pictures included" names_shipped

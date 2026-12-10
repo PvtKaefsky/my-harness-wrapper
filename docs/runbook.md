@@ -459,6 +459,13 @@ claude.ai refuses a package whose `description` in
 `claude plugin validate` does not check that length;
 `scripts/test-plugin-inventory.sh` does, for every plugin under `plugins/`.
 
+claude.ai refuses a package in which a skill's `description` in its
+`SKILL.md` holds an XML tag, such as `<ci-monitor-event>`, with
+`Plugin validation failed: Skill 'skills/<name>': SKILL.md description cannot contain XML tags`.
+`claude plugin validate` does not check this with either its default profile
+or `--profile directory`. `scripts/test-plugin-inventory.sh` fails any
+`plugins/*/skills/*/SKILL.md` description that holds `<` or `>`.
+
 ### Ponytail and humanizer
 
 Each package is made from a clone of its upstream repository at a named commit,

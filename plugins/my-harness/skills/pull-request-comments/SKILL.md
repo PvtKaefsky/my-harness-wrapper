@@ -1,6 +1,6 @@
 ---
 name: pull-request-comments
-description: Sets how a session watches a pull request it created and handles what arrives on it, from subscriptions, timed checks and Auto-fix to replies, held changes and answers, records and deletions. Use when a session creates a pull request, and for every comment, review body, CI failure, activity event or `<ci-monitor-event>` on one; not for a question about code with no pull request.
+description: Sets how a session watches a pull request it created and handles what arrives on it, from subscriptions, timed checks and Auto-fix to replies, held changes and answers, records and deletions. Use when a session creates a pull request, and for every comment, review body, CI failure, activity event or CI monitor event on one; not for a question about code with no pull request.
 ---
 
 # Pull request comments
