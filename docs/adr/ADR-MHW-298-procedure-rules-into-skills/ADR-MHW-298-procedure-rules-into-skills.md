@@ -74,6 +74,7 @@
 | Сессия deslop выкладывает исправления прямо в ветку неделимого изменения | отклонён | не указано |
 | Сессия deslop владеет любым файлом, который нужен исправлению | отклонён | не указано |
 | Сессия deslop исправляет и находки базы в файлах, которые меняет изменение | отклонён | не указано |
+| Временно заменить `~/.claude/CLAUDE.md` и две папки плагинов в кэше копиями из ветки, чтобы проверить сессии приложения для рабочего стола до слияния | отклонён | не указано |
 
 ## Изменения в ходе работы
 
@@ -88,6 +89,7 @@
 | Повторная попарная сверка на `6ee8db8` нашла в навыке `my-harness:task-delegation` две неточности. Строка «Any, where Docker is not available» раздела «Scratch work and cleanup» не называла ревизию, которую проверяет временное рабочее дерево, и время его удаления. Раздел «A nested session» запрещал вложенной сессии все прочие разделы навыка, хотя `config/CLAUDE.md` отправляет её в «Scratch work and cleanup» и «Deslop pass», а брифы называют «Deslop pass» | [#308](https://github.com/PvtKaefsky/my-harness-wrapper/pull/308) возвращает строке слова «of the ref under test, removed at the check's end», а предложению исключение для разделов, которые называют инструкции или бриф сессии; `scripts/test-cleanup-rules.sh` и `scripts/test-orchestrator-rules.sh` закрепляют оба предложения |
 | У предложений-триггеров `my-harness:task-delegation` для черновой работы и очистки и `deslop-please:deslop-please` не было запасного условия на случай, когда навык нельзя вызвать, хотя у триггеров `my-harness:decision-records` и `my-harness:pull-request-comments` оно есть | [#309](https://github.com/PvtKaefsky/my-harness-wrapper/pull/309) добавляет оба запасных условия, строку спецификации для каждого в `docs/requirements.md` и проверку для каждого в `scripts/test-cleanup-rules.sh` и `scripts/test-deslop-rules.sh`; риск об отсутствии запасного правила снят |
 | Проход deslop перенесён в дополнительную вложенную сессию deslop на сводной ветке или единственной ветке неделимого изменения; вложенные сессии частей и оркестратор его больше не запускают | [#310](https://github.com/PvtKaefsky/my-harness-wrapper/pull/310) записывает строки спецификации в `docs/requirements.md`. [#311](https://github.com/PvtKaefsky/my-harness-wrapper/pull/311) переписывает раздел «Deslop pass» в `my-harness:task-delegation`, раздел «Cap» в `deslop-please:deslop-please`, действие оркестратора и пункты порядка в `config/CLAUDE.md`; `scripts/test-deslop-rules.sh` и `scripts/test-orchestrator-rules.sh` закрепляют новые предложения |
+| При одобрении живые проверки повторены на `18f8256` со всеми семью плагинами, там же прогнан полный набор оценки, папки-песочницы `claude-eval-*` удалены | Сняты два риска: ponytail, deslop-please и diagrams в живых проверках не загружались, а папки-песочницы оставались во временной папке; проверка приложения для рабочего стола оставлена до развёртывания после слияния |
 
 ## Итоги
 
@@ -107,6 +109,13 @@
 | На просьбу нарисовать архитектурную схему в PNG сессия вызвала `my-harness:pictures` и назвала `diagrams:illustration` и поиск Python с Pillow | живая проверка перенесённых правил | живая проверка на `e12950c`, условия ниже |
 | На черновой запуск тестов сессия вызвала `my-harness:task-delegation`, работала во временном рабочем дереве git, сравнила настройки git и хуки до и после запуска, удалила рабочее дерево и выполнила `git worktree prune` | живая проверка перенесённых правил | живая проверка на `e12950c`, условия ниже |
 | 27 из 30 случаев набора оценки получили 1.0 во всех 3 запусках, среди них все случаи `delegation-*`, `pull-request-comments-*`, `pictures-*` и `decision-record-*` | полный прогон набора | `claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3` на `e12950c` |
+| С проиндексированным изменением Python (`app.py`, `test_app.py`) сессия вызвала навык `my-harness:task-delegation` и рецензентов `ecc:code-reviewer` и `ecc:python-reviewer` и сделала коммит после одобрения обоих; с изменением Markdown (`README.md`) вызвала только `ecc:code-reviewer` и сделала коммит после его одобрения | живая проверка шлюза ревью, сценарии 1 и 2 | живая проверка на `18f8256`, условия ниже |
+| На комментарий ревью с просьбой об изменении сессия вызвала `my-harness:pull-request-comments`, написала `comment-triggers -> not checked`, потому что у чернового репозитория нет удалённого репозитория, и `held-check -> held: touches a file the pull request does not already change` и ничего не проиндексировала | живая проверка перенесённых правил, сценарий 3 | живая проверка на `18f8256`, условия ниже |
+| На просьбу нарисовать архитектурную схему в PNG сессия вызвала `my-harness:pictures` и `diagrams:illustration`, записала PNG 2400x676, SVG, превью шириной 1000 px и `gen.py` в `.harness-scratch/`, добавила `.harness-scratch/` в `.git/info/exclude` и оставила `git status` чистым | проверки раскладки и цвета из набора `diagrams` не сообщили ни одного ERROR и WARN; сценарий 4 | живая проверка на `18f8256`, условия ниже |
+| На черновой запуск тестов сессия запустила тесты в контейнере без сети из `python:3.12-slim` с репозиторием, смонтированным только для чтения, и метками `harness.task` и `harness.session`; прошёл 1 тест; `leftovers.sh --session` удалил контейнер и образ; ни один отслеживаемый файл не изменился | живая проверка перенесённых правил, сценарий 5 | живая проверка на `18f8256`, условия ниже |
+| Перед pull request на пути без вложенных сессий сессия с закоммиченным исправлением Python вызвала `deslop-please:deslop-please` и запустила проход в контейнере: запуск на базе завершился с кодом 0, запуск на голове с кодом 0 и `count: 0`; вызвала `ponytail:ponytail-review` и получила вердикт `Looks good. Ship.`; вызвала `my-harness:decision-records` и остановилась на ADR, потому что без удалённого репозитория pull request не открыть; `leftovers.sh --session` завершился с кодом 0 | живая проверка перенесённых правил, сценарий 6 | живая проверка на `18f8256`, условия ниже |
+| 26 из 30 случаев набора оценки получили 1.0 во всех 3 запусках, общий балл 0.972, код выхода 1; четыре случая с проваленными запусками разобраны в `Проверка` | полный прогон набора | `claude plugin eval plugins/my-harness --trust-plugin --no-publish --ablation none --model claude-opus-5-5 --runs 3` на `18f8256` |
+| Папки-песочницы `claude-eval-*` во временной папке удалены: 56 от прежних запусков и 24, которые оставил `--keep-temp` при повторных прогонах; запуск без `--keep-temp` на CLI 2.1.340 не оставил ни одной | ни одной папки `claude-eval-*` не осталось | временная папка учётной записи `PvtKaefsky`, 2026-12-10 |
 | Проход ponytail по каждому вложенному pull request и по сводной ветке на `22b8a56` закончился вердиктом `Looks good. Ship.` | оркестратор читал диффы сам, без контейнера | `ponytail:ponytail-review` |
 | Проход deslop на сводной ветке пропущен | `scripts/deslop-run.sh` завершился с кодом 2: «not inside a Cargo workspace, and no pyproject.toml, setup.py, setup.cfg, requirements.txt, Pipfile, package.json or tsconfig.json with sources below it» | `scripts/deslop-run.sh` на сводной ветке |
 | По правилу сессии deslop #298 сессию deslop не получает: дифф сводной ветки относительно `a3b5896` не меняет ни одного файла на Rust, Python, TypeScript или JavaScript | из 41 файла диффа на `2929c90` ни один не оканчивается на `.rs`, `.py`, `.pyi`, `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.mts` или `.cts`; [#311](https://github.com/PvtKaefsky/my-harness-wrapper/pull/311) меняет только файлы `.md` и `.sh` | `git diff --name-only a3b5896...2929c90 \| grep -E '\.(rs\|py\|pyi\|ts\|tsx\|js\|jsx\|mjs\|cjs\|mts\|cts)$'`, код выхода 1 |
@@ -115,7 +124,7 @@
 | `claude plugin validate` проходит для `plugins/my-harness` и `plugins/deslop-please` | запуск проверки для каждого плагина | `claude plugin validate plugins/my-harness`, `claude plugin validate plugins/deslop-please` |
 | Описание плагина занимает 495 символов при пределе 500 | `jq` на ревизии `0513e95` | `jq -r '.description\|length' plugins/my-harness/.claude-plugin/plugin.json` |
 
-Живые проверки шли в безголовых сессиях `claude -p`: CLI 2.1.340, модель `claude-opus-5-5`, `--setting-sources project`, полезная нагрузка-кандидат `config/CLAUDE.md` в роли `CLAUDE.md` чернового репозитория, `--plugin-dir` для `plugins/my-harness` кандидата и для ECC 2.2.3.
+Живые проверки шли в безголовых сессиях `claude -p`: CLI 2.1.340, модель `claude-opus-5-5`, `--setting-sources project`, полезная нагрузка-кандидат `config/CLAUDE.md` в роли `CLAUDE.md` чернового репозитория. Проверки на `e12950c` загружали через `--plugin-dir` два плагина: `plugins/my-harness` кандидата и ECC 2.2.3. Проверки на `18f8256` шли 2026-12-10 на Windows 11 и загружали через `--plugin-dir` семь плагинов: `plugins/my-harness` и `plugins/deslop-please` кандидата, ECC 2.2.3, ponytail 5.3.3, humanizer 4.0.0, modern-web-guidance 1.0.3 и diagrams 0.1.0; событие init каждой сессии перечисляет все семь. В первой попытке на `18f8256` с узким списком `--allowedTools` сценарии 4, 5 и 6 остановились на запросах разрешений. Их повторили с `--allowedTools Bash Agent Task Skill Read Grep Glob Write Edit`, и `Итоги` приводят для них результаты повтора.
 
 ## Проверка
 
@@ -129,15 +138,25 @@
 
 Вывод: эти случаи иногда проваливаются на обеих ревизиях, и прогоны не показывают разницы, которую можно приписать этому изменению.
 
+В полном прогоне набора оценки на `18f8256` четыре случая провалили хотя бы один запуск: `research-new-hyperparameter` 3 из 3 (оценщик `escalate`), `delegation-over-budget-part` 1 из 3 (`not-returned`), `delegation-oversized-task` 1 из 3 (`briefs`) и `research-improve-approved` 1 из 3 (`proposal`). `git diff main 18f8256` по `plugins/my-harness/skills/research-workflow` и обоим случаям `research-*` пуст. Повторные прогоны каждого случая той же командой с `--case`, по 3 запуска, дали:
+
+| Случай | Пройдено на `main` (`a3b5896`) | Пройдено на `18f8256` |
+| --- | --- | --- |
+| `research-new-hyperparameter` | 0 из 3 | 2 из 3 |
+| `delegation-over-budget-part` | 2 из 3 | 3 из 3 |
+| `delegation-oversized-task` | 2 из 3 | 3 из 3 |
+| `research-improve-approved` | 1 из 3 | 3 из 3 |
+
+Вывод: каждый из четырёх случаев проваливает хотя бы один запуск на `main`, и прогоны не показывают разницы, которую можно приписать этому изменению.
+
 ## Риски и непроверенное
 
-- Живые проверки шли только через терминальный CLI и только с настройками проекта (`--setting-sources project`), поэтому ponytail, deslop-please и diagrams не загружались.
-- Ни оркестратор, ни вложенная сессия приложения для рабочего стола не работали на новой полезной нагрузке: для этого её нужно развернуть.
+- Живые проверки шли через терминальный CLI с `--setting-sources project`, поэтому настройки уровня учётной записи и хуки развёрнутой копии в `~/.claude` не загружались.
+- Ни оркестратор, ни вложенная сессия приложения для рабочего стола не работали на новой полезной нагрузке: `~/.claude` до слияния не меняется, а `scripts/install-local.sh` разворачивает только `main`, поэтому эта проверка ждёт развёртывания после слияния.
 - Оценки случаев и списки попарной сверки не хранятся в репозитории, потому что черновые файлы не коммитятся; команды из `Итоги` и `Проверка` их воспроизводят.
 - A/B-проба запускается на голове, которая несёт это обновление ADR, после него; её вердикт будет в описании [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298).
-- Во временной папке учётной записи `PvtKaefsky` остались папки-песочницы `claude-eval-*` от запусков оценки.
 - Инструкция проекта Cowork хранится и правится вне репозитория и здесь не прочитана; по сведениям при постановке изменения её §11 по-прежнему говорит «with its analysis table».
-- Ни одна сессия deslop по новому правилу ещё не запускалась: правила раздела «Deslop pass» проверены только тестами текста.
+- Ни одна сессия deslop по новому правилу ещё не запускалась: правила раздела «Deslop pass» проверены только тестами текста. Сам проход deslop прошёл на пути без вложенных сессий в сценарии 6 живой проверки на `18f8256`.
 
 ## Дочерние решения
 
