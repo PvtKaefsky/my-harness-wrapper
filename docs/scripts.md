@@ -4064,7 +4064,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 | --- | --- |
 | `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
-| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, and a `my-harness` description naming its ten skills, pull request comments and pictures among them, and its two agents. |
+| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its ten skills, pull request comments and pictures among them, and its two agents. |
 
 ## config/settings.json
 
@@ -4464,6 +4464,7 @@ its check reads `fail`.
 | --- | --- |
 | `test-<name>.sh`, one per `scripts/test-*.sh` in the tree | `bash scripts/test-<name>.sh`, run from the tree's root with standard input from `/dev/null`, exits 0 and its last line, carriage returns removed, is `fail -> 0`. |
 | `plugin-description-length` | The `description` in every `plugins/*/.claude-plugin/plugin.json` of the tree is at most 500 characters, counted by `jq`'s `length`; a manifest `jq` cannot read fails it. |
+| `skill-description-tags` | The `description` line in the frontmatter of every `plugins/*/skills/*/SKILL.md` of the tree is present and holds no `<` or `>`. |
 | `adr-operator-naming` | No `*.md` under the tree's `docs/adr/` holds `пользовател` or the word `user`, each also with a capital first letter, outside backticks; a tree without `docs/adr/` passes it. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
