@@ -6,7 +6,7 @@
 
 | Решение | Pull request | Дата | Статус | О чём |
 | --- | --- | --- | --- | --- |
-| [ADR-MHW-298](ADR-MHW-298-procedure-rules-into-skills/ADR-MHW-298-procedure-rules-into-skills.md) | [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298) | 2026-12-09 | На рассмотрении | Процедурные правила полезной нагрузки загружаются из навыков |
+| [ADR-MHW-298](ADR-MHW-298-procedure-rules-into-skills/ADR-MHW-298-procedure-rules-into-skills.md) | [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298) | 2026-12-09 | Принято | Процедурные правила полезной нагрузки загружаются из навыков |
 | [ADR-MHW-294](ADR-MHW-294-adr-link-branch/ADR-MHW-294-adr-link-branch.md) | [#294](https://github.com/PvtKaefsky/my-harness-wrapper/pull/294) | 2026-12-06 | Принято | Ссылка на ADR ведёт на рабочую ветку до одобрения |
 | [ADR-MHW-283](ADR-MHW-283-adr-operator-login/ADR-MHW-283-adr-operator-login.md) | [#283](https://github.com/PvtKaefsky/my-harness-wrapper/pull/283) | 2026-12-06 | Принято | Логин `PvtKaefsky` вместо существительного в ADR |
 | [ADR-MHW-281](ADR-MHW-281-plugin-description-limit/ADR-MHW-281-plugin-description-limit.md) | [#281](https://github.com/PvtKaefsky/my-harness-wrapper/pull/281) | 2026-12-05 | Принято | Описание плагина не длиннее 500 символов |
