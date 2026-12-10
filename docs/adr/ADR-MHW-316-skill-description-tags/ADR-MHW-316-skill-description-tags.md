@@ -1,6 +1,6 @@
 # ADR-MHW-316: описание навыка без XML-тегов
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-10
 - Pull request: [#316](https://github.com/PvtKaefsky/my-harness-wrapper/pull/316)
 - Задачи: [#315](https://github.com/PvtKaefsky/my-harness-wrapper/issues/315)
