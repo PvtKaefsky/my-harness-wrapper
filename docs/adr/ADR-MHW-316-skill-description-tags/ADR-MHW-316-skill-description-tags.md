@@ -65,7 +65,9 @@ claude.ai не принимает пакет плагина `my-harness` вер�
 
 ## Развёртывание
 
-1. После слияния `PvtKaefsky` собирает пакет и загружает его в claude.ai, как описано в разделе «Packaging plugins for claude.ai» файла `docs/runbook.md`.
+1. После слияния `PvtKaefsky` вставляет `env/setup.sh` из `main` в облачное окружение; `BOOTSTRAP_VERSION` в нём равен 0.1.82.
+2. `PvtKaefsky` запускает `bash scripts/install-local.sh` в Git Bash на каждом ПК.
+3. `PvtKaefsky` собирает пакет и загружает его в claude.ai, как описано в разделе «Packaging plugins for claude.ai» файла `docs/runbook.md`.
 
 ## Связанные решения
 
