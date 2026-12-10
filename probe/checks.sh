@@ -61,7 +61,7 @@ start=$EPOCHREALTIME
 status=pass
 for skill in "$TREE"/plugins/*/skills/*/SKILL.md; do
   desc=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } sub(/^description:[ ]*/, "")' "$skill" | tr -d '\r')
-  tags=$(grep -o -E '<[^<>]*>|[<>]' <<< "$desc" | tr '\n' ' ')
+  tags=$(grep -o -E '<[^<>]*>|[<>]' <<< "$desc" | paste -sd' ' -)
   [ -n "$desc" ] || tags=absent
   echo "description ${skill#"$TREE/"} -> ${tags:-no < or >}"
   [ -z "$tags" ] || status=fail

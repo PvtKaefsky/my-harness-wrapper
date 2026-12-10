@@ -127,7 +127,7 @@ done
 for skill in "$DIR"/../plugins/*/skills/*/SKILL.md; do
   rel=${skill#"$DIR/../"}
   desc=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } sub(/^description:[ ]*/, "")' "$skill" | tr -d '\r')
-  tags=$(grep -o -E '<[^<>]*>|[<>]' <<< "$desc" | tr '\n' ' ')
+  tags=$(grep -o -E '<[^<>]*>|[<>]' <<< "$desc" | paste -sd' ' -)
   [ -n "$desc" ] || tags=absent
   echo "description $rel -> ${tags:-no < or >}"
   check "$rel description is present and holds no < or >" eval '[ -z "$tags" ]'
