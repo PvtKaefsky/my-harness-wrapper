@@ -1437,7 +1437,72 @@ ignored.
 | Permitted neighbour | A nested session running the review gate's reviewer subagents. Shown in the nested session that wrote `config/CLAUDE.md`'s orchestrator bullets, which ran `ecc:code-reviewer` and `ecc:security-reviewer` on its staged diff and no executor subagent. |
 | Bypass | No hook enforces the rules: a session that does not treat its task as a coding task, or a brief missing the `nested-session -> base:` line, falls outside them. |
 | Host and revision | Windows 11, Claude desktop app, branch `release/137-orchestrator-ab-probe` at commit `1abfd67`. |
-| Cost | One orchestrator session and one nested session per part, at most four open at once; the brief and the hand-back add latency to every coding task. Upkeep: the four `env` values when models change. |
+| Cost | One orchestrator session and one nested session per part, as many open at once as do not block each other; the brief and the hand-back add latency to every coding task. Upkeep: the four `env` values when models change. |
+| Owner | The repository owner, `PvtKaefsky`. |
+| Removal condition | None recorded. |
+
+## Claude Code Projects
+
+Read on 2026-12-15 from the Claude Code docs pages
+[Projects](https://code.claude.com/docs/en/claude-projects),
+[Remote Control](https://code.claude.com/docs/en/remote-control) and
+[Model configuration](https://code.claude.com/docs/en/model-config).
+`config/project-instructions.md` and the project path of
+`my-harness:task-delegation` rest on them.
+
+| Subject | Documented fact | Page |
+| --- | --- | --- |
+| Coordinator | A project is one long-running conversation in which Claude acts as the Project coordinator. It decides what becomes a thread, keeps track of every thread it started, and sees what threads report back, not every step they take. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Threads | Each thread is a separate session with its own context window that does one piece of work and reports back to the conversation. A thread is a cloud session unless Claude runs it on the user's computer. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Models and effort | **Project settings > General** sets the model and effort for new threads, under **Threads**, and the model for the project conversation, under **Coordinator**. A different model for one task is asked for in the task; a running thread has its own model picker. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Aliases | `opus` uses Opus, Opus 5.5 on every provider the page lists. `fable` resolves to Fable 5 in Claude apps gateway sessions and to Fable 5.2 everywhere else, unless `ANTHROPIC_DEFAULT_FABLE_MODEL` is set. No Fable model is the default on any plan or provider. | [Model configuration](https://code.claude.com/docs/en/model-config) |
+| Effort | Fable 5.2 and Opus 5.5 default to `medium`, and both support `low`, `medium`, `high`, `xhigh` and `max`. | [Model configuration](https://code.claude.com/docs/en/model-config) |
+| Fable's usage credits | Depending on the plan and seat tier, Fable usage can bill to usage credits instead of the plan's included limits, and the `/model` picker then shows "Requires usage credits". A thread or the project conversation whose request the plan covers only with usage credits, while they are off, reports "Additional usage credits are required". | [Model configuration](https://code.claude.com/docs/en/model-config), [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Project instructions | Text sent to each new thread and to Claude in the project conversation, up to 16,000 characters, set in **Project settings > General > Project instructions** or by asking Claude. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| What a cloud thread loads | The project's repositories and files, its instructions, the project memory index `MEMORY.md`, each repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/` and the skills, agents and commands under `.claude/`, the skills and plugins enabled on the claude.ai account, and the account's connectors the environment's network access allows. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| What a cloud thread does not load | Anything from the Claude Code setup on the user's machine, a repository's `.mcp.json` servers, and the hooks, permission rules and `env` of its `.claude/settings.json`. Its environment variables, network access, secrets and setup script come from the project's cloud environment. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| A thread on the user's computer | A Claude Code session in a folder on that computer, connected through Remote Control. It uses that machine's files, tools, MCP servers and Claude Code settings, its hooks and permission rules included. It starts with the project's instructions but not with its memory files loaded. It runs only while the computer is awake with Remote Control on, pauses while the computer sleeps, and stops if the desktop app or `claude remote-control` quits. It runs in auto mode where that computer's Claude Code has it. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Desktop switch | **Settings > Code**, or **Settings > Claude Code**, has **Let your phone and claude.ai start sessions here**; the folders listed under it take threads while the app is open. **Worktree**, in a git folder's options, gives the thread its own worktree. **Keep this computer awake for Remote Control**, in the same settings, keeps the computer from sleeping on its own. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Terminal alternative | `claude remote-control`, run in the folder and left running. `--spawn worktree` gives each session its own git worktree. `--capacity <N>` is the maximum number of concurrent sessions, 32 by default, and does not combine with `--spawn=session`. | [Projects](https://code.claude.com/docs/en/claude-projects), [Remote Control](https://code.claude.com/docs/en/remote-control) |
+| Minimum version | Either way of connecting a folder needs Claude Code v2.1.302 or later on that computer. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Branch | A cloud thread works on a new branch started from the repository's default branch, unless the task or the project instructions name another. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Auto-fix | A cloud thread watches the pull request it opens with auto-fix on, whatever the auto-fix setting of other cloud sessions. An idle watching thread wakes and uses the plan when CI fails or a review comment arrives. Asking in the thread for it to stop watching the pull request stops that. Archiving the project stops every thread watching a pull request. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Permission prompt | A thread's approval prompt is inside that thread, and the thread waits until the user answers it there. Telling the project conversation to proceed leaves it waiting. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Thread limit | A limit such as "Run at most two threads at a time" given in the conversation is saved to project memory as an instruction Claude keeps to. It is not an enforced setting and no hard cap. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Availability | Projects are in public beta on Pro, Max, Ultra, Team and Enterprise plans, an Enterprise seat other than Lite. They are at claude.ai/code, in the desktop app's Code tab and in the Claude mobile app, and not in the terminal CLI, the VS Code extension or the JetBrains plugin. On Team and Enterprise an Owner turns them on. Organizations with HIPAA, Zero Data Retention, customer-managed encryption keys or some custom data retention settings do not get them. Code must be on github.com with the Claude GitHub App installed on the repository. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| `DISABLE_TELEMETRY` and `DO_NOT_TRACK` | With only either set, Remote Control stays available unless the organization requires Trusted Devices, and then it is unavailable while either is set. Remote Control with either set needs Claude Code v2.1.283 or later, or v2.1.304 or later in the desktop app. With either set, sessions do not auto-connect through the organization's admin default or Claude Code's own default. | [Remote Control](https://code.claude.com/docs/en/remote-control) |
+
+### Not established
+
+The live trial in a Claude Code Project answers these. A later session
+replaces each state with the answer and its evidence.
+
+| Question | State |
+| --- | --- |
+| What the coordinator loads: the project instructions only, or also the payload and the `my-harness` skills. | not yet probed |
+| What a cloud thread in the harness's cloud environment loads, whether `my-harness` loads twice there, from the claude.ai account and from `env/setup.sh`, and which version then applies. | not yet probed |
+| Whether the coordinator starts a thread on `fable` at `medium` while new threads default to `opus`, and whether that thread asks for usage credits. | not yet probed |
+| Whether a test thread starts on the computer in its own worktree and runs the harness's session-start check with the local install. | not yet probed |
+| How a thread's report reaches the coordinator, and how the coordinator passes a message to the running or idle combinator. | not yet probed |
+| Whether a task thread stops watching its pull request when the coordinator asks it to. | not yet probed |
+| How many task threads run at once in practice. | not yet probed |
+| Whether the user's words typed in the combinator's thread reach it as the user's own. | not yet probed |
+
+### The control record for the project path
+
+The control is the project path of `my-harness:task-delegation`,
+`config/project-instructions.md`, and the Harness bullet of `config/CLAUDE.md`
+that routes a session in a Claude Code Project to them. The record follows
+`docs/environment-changes.md`, "The evidence record for a new control".
+
+| Field | Value |
+| --- | --- |
+| Incident | None. Issue #317 asks for the path. |
+| Blocked input | A session in a Project that takes a thread's role from a marker quoted in a file, a comment, tool output or a later message. Not shown in a live session; `scripts/test-project-rules.sh` shows only that the skill and the instructions hold the rule. |
+| Permitted neighbour | A thread whose first message the coordinator wrote starts with `task-thread -> base: <base branch>`, and the thread acts as a task thread. Not shown in a live session. |
+| Bypass | No hook enforces the path: a coordinator that does the work itself, a thread started without a marker, and a project whose pasted instructions are older than the payload fall outside it. A thread limit or an approval given to the coordinator is an instruction, not an enforced setting. |
+| Host and revision | Windows 11; `scripts/test-project-rules.sh` on `release/claude-code-projects` at `f6f7cc1`, text checks only. |
+| Cost | One coordinator conversation, one combinator thread per change, and one task thread per part, with the deslop and test threads; each running thread is a full session, the conversation uses tokens of its own, and a watching thread wakes on CI and review events. False blocks: none measured. Upkeep: a paste of `config/project-instructions.md` after each change to it, which stays at most 16,000 characters. |
 | Owner | The repository owner, `PvtKaefsky`. |
 | Removal condition | None recorded. |
 

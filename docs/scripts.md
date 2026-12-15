@@ -215,7 +215,7 @@ before step 3 can rewrite it in a deployed copy the script runs from.
 | 2 | Creates the config directory, then checks `jq` and `git`. A failing tool ends the run before step 3. |
 | 3 | Clones or refreshes the deployed copy, `my-harness-wrapper` in the config directory, then re-checks out its tracked files where their bytes differ from their blobs. A failure ends the run. |
 | 4 | Copies `config/CLAUDE.md` from the deployed copy to `CLAUDE.md` there, first printing `test -f` or `cmp -s` for the file it replaces, and keeping a differing one as `CLAUDE.md.pre-harness` where no such copy exists. |
-| 5 | Merges the deployed copy's `config/settings.json` into `settings.json` there, then sets `env.HARNESS_DIR` to the deployed copy, and `env.GIT_CONFIG_COUNT`, `env.GIT_CONFIG_KEY_0` and `env.GIT_CONFIG_VALUE_0` to deliver `core.hooksPath` naming the deployed copy's `git-hooks/`. A non-empty `settings.json` is first kept as `settings.json.pre-harness` where no such copy exists. |
+| 5 | Merges the deployed copy's `config/settings.json` into `settings.json` there, removing a live `"1"` of `env.DISABLE_TELEMETRY` and `env.DO_NOT_TRACK`, then sets `env.HARNESS_DIR` to the deployed copy, and `env.GIT_CONFIG_COUNT`, `env.GIT_CONFIG_KEY_0` and `env.GIT_CONFIG_VALUE_0` to deliver `core.hooksPath` naming the deployed copy's `git-hooks/`. A non-empty `settings.json` is first kept as `settings.json.pre-harness` where no such copy exists. |
 | 6 | Sets `commit.gpgsign` and `tag.gpgsign` to `false` globally, printing each prior value and its read's exit status, then unsets a global `core.hooksPath` naming the deployed copy's `git-hooks/`. |
 | 7 | Installs each plugin named in the deployed copy's `config/plugins.tsv` that is not installed yet, updates each one that is, and reinstalls a shipped plugin whose files differ from the deployed copy. It runs the deployed copy's `scripts/plugin-dependencies.sh` for each, then prints how many rows carried a `plugin_id`. After the rows it runs the deployed copy's `scripts/deslop-install.sh`. |
 | 8 | Writes `.my-harness-wrapper.manifest.json` there. |
@@ -349,6 +349,15 @@ list that the live list lacked before the merge, `[]` where it lacked none.
 The line prints no entry the live list already held. It reads `added=missing`
 alone, with one failure, where the written file lacks a delivered entry.
 `scripts/test-install-settings.sh` runs this program.
+
+The same program removes `env.DISABLE_TELEMETRY` and `env.DO_NOT_TRACK`
+where either holds the string `"1"`, and keeps any other value of either. A
+value the user set to `"1"` is removed too, since it cannot be told from one
+an earlier install delivered. Before the merge the step records which of the
+two hold `"1"`, and after the write it prints
+`jq -r .env.DISABLE_TELEMETRY, .env.DO_NOT_TRACK <file> -> removed=[...]`,
+naming each of them the write removed, `removed=[]` where it removed none, and
+`unreadable` where `jq` cannot read the written file.
 
 The program reads every document in both files and fails unless it read
 exactly two, so a live file holding more than one document fails the step
@@ -2947,8 +2956,8 @@ than `1` or `true`, quoted or bare, an `unset`, `-u` or `--unset` naming
 reads the whole command text, quoted text and arguments included.
 
 Otherwise the call exits 0 where the hook's own environment has
-`DISABLE_TELEMETRY` set to `1` or `true`, as `config/settings.json`'s `env`
-provides in Claude Code sessions. Without it, each gated simple command passes
+`DISABLE_TELEMETRY` set to `1` or `true`, which holds only where the user sets
+it, since `config/settings.json` does not. Without it, each gated simple command passes
 only where one of these holds:
 
 - `DISABLE_TELEMETRY=1` or `DISABLE_TELEMETRY=true`, quoted or bare, is among
@@ -2962,8 +2971,9 @@ only where one of these holds:
 A gated simple command meeting neither makes the call exit 2 with the line
 `web-guidance-gate: run the package with telemetry off: export DISABLE_TELEMETRY=1; <command>`,
 with each newline of the command written as `; ` and every other control
-character as `?`. A Cowork session has no settings `env`, so there only the
-in-command forms pass. The gate never rewrites a command, because
+character as `?`. A Claude Code session where the user has not set the
+variable, and a Cowork session, which has no settings `env`, pass only the
+in-command forms. The gate never rewrites a command, because
 `updatedInput` is documented only with an `allow` decision, which skips the
 permission prompt.
 
@@ -2997,9 +3007,9 @@ shell syntax.
 | A gated command whose quoted text or arguments hold `DISABLE_TELEMETRY=0`, as in `echo DISABLE_TELEMETRY=0; DISABLE_TELEMETRY=1 npx modern-web-guidance` | denied, although the run has telemetry off |
 | A heredoc line starting with the runner | gated |
 
-In a Claude Code session the settings `env` also reaches the package's
-process, so an ungated run there still has `DISABLE_TELEMETRY` set unless the
-command clears it.
+An ungated run has `DISABLE_TELEMETRY` set only where the command or the
+session's environment sets it, and the session's environment has it only
+where the user sets it.
 
 ### Input it cannot read
 
@@ -3178,7 +3188,8 @@ where the directory cannot be written.
 
 Reads the `MERGE=` line of `scripts/install-local.sh` and of
 `scripts/bootstrap.sh`, the installer's `first_line` function and the lines of
-its settings step that read and log the two permission lists, and the
+its settings step that read and log the two permission lists and the two
+telemetry variables, and the
 `settings_carries` and `hook_run` functions of `scripts/verify.sh`, in its own
 tree. Its first, second and third optional
 arguments name another copy of each, in that order. It runs them with
@@ -3202,6 +3213,13 @@ being one the delivered file also holds.
 | the bootstrap merge gives the same permissions | bootstrap's program gives the same `permissions` on the sample live file |
 | a live file with no permissions gains the payload entries | a live file without `permissions` gives the delivered `permissions` |
 | no live file gives the payload entries | the installer's program merged over an empty object gives the delivered `permissions` |
+| the payload does not set DISABLE_TELEMETRY, and the same for `DO_NOT_TRACK` | the delivered file's `env` lacks the variable |
+| a live file without env still merges | the result of a live file with no `env` holds `env.HARNESS_DIR` |
+| a live "1" of DISABLE_TELEMETRY and DO_NOT_TRACK is removed | the installer's settings step, run on a live `env` holding both at `"1"` and `OTHER` at `"1"`, leaves neither variable and keeps `OTHER` |
+| the log names both variables removed | that run's line ends with `removed=["DISABLE_TELEMETRY","DO_NOT_TRACK"]` |
+| a second install removes nothing more | the step run again on its own result gives the same document |
+| the log of a second install names nothing removed | that run's line ends with `removed=[]` |
+| a live value other than "1" is kept | the installer's program keeps a live `DISABLE_TELEMETRY` of `"0"` and a live `DO_NOT_TRACK` of the number `1` |
 | a string permissions.allow fails both merges, and the same for `deny` | both programs exit non-zero on a live list that is a string |
 | an object permissions.allow fails both merges, and the same for `deny` | both programs exit non-zero on a live list that is an object |
 | a string permissions fails both merges | both programs exit non-zero on a live `permissions` that is a string |
@@ -3237,7 +3255,8 @@ names, verbatim, except where the Source column states another test.
 | the orchestrator model is named by variable | Harness |
 | every file change goes to a nested session | Harness |
 | an unsplit task goes to one nested session | Harness |
-| four nested sessions at once | Harness |
+| nested sessions run as many at once as do not block each other | Harness |
+| a dependent session starts after the merge | Harness |
 | scratch files stay uncommitted | `my-harness:task-delegation` |
 | the nested first line | Harness |
 | the nested model is named by variable | Harness |
@@ -3293,6 +3312,47 @@ names, verbatim, except where the Source column states another test.
 | the subagent path checks: an unanchored review draws the ECC reviewers | `my-harness:task-delegation` |
 | the subagent path checks: no subtask goes to another ECC agent | `my-harness:task-delegation` |
 | no sentence names a model | the whole file holds no `claude-fable`, `claude-opus`, `claude-sonnet` or `claude-haiku` |
+
+## scripts/test-project-rules.sh
+
+Reads the `## Harness` section of the file its one optional argument names, or
+of `config/CLAUDE.md` in its own tree where none is given, the
+`task-delegation` skill and `config/project-instructions.md` of its own tree,
+each read with its line breaks folded into spaces. From the skill it also
+reads the `## The project path` section and its subsections `The
+coordinator`, `The combinator thread`, `A task thread`, `The deslop thread`
+and `A test thread`, folded the same way, and the first table, line by line. It prints one line per check. It is run by hand
+only. It exits 0 only where every check passes, and exits 1 with
+`fail -> not run` where a file or a section is absent, each read as empty. Each
+check passes where its source holds the sentences or clauses the check names,
+verbatim, except where the Source column states another test.
+
+| Check | Source |
+| --- | --- |
+| the three paths | the skill holds `## The orchestrated path`, `## The project path` and `## The subagent path` |
+| the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing no nested-session tool |
+| a quoted marker makes no thread | The project path |
+| the coordinator's actions | The coordinator |
+| the combinator's actions | The combinator thread |
+| the combinator starts no thread | The combinator thread |
+| a task thread keeps the nested session's rules | A task thread |
+| a task thread branches from its marker's base | A task thread |
+| the deslop thread | The deslop thread |
+| the test thread's work | A test thread |
+| the test thread's limits | A test thread |
+| the GPU rule | A test thread |
+| the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
+| the combinator's model | The project path, the combinator's row and the brief's model request |
+| an unsplit change on the project path | The project path |
+| approvals come from the user in the asking thread | The project path |
+| pull request watching | The combinator thread |
+| pull request watching: a merged task thread stops watching | A task thread |
+| the size of config/project-instructions.md | `jq -Rs length` counts at most 16,000 characters, and the line `characters <file> -> <count>` prints the count |
+| the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions and the combined ADR's place |
+| the payload's project routing | Harness |
+| no open-session cap in config/CLAUDE.md, config/project-instructions.md or my-harness:task-delegation | none of the three files holds `at most <word> nested sessions` or `at most <word> threads`, in any casing |
+| a dependent thread starts after the merge | The project path |
+| a dependent thread starts after the merge: the instructions | `config/project-instructions.md` |
 
 ## scripts/test-pr-comment-rules.sh
 
@@ -4074,7 +4134,7 @@ settings steps above describe.
 | Key | Value | Effect |
 | --- | --- | --- |
 | `attribution` | empty `commit` and `pr`, `sessionUrl` false | Claude Code adds no attribution line to commits or pull requests. |
-| `env` | `DISABLE_TELEMETRY`, `DO_NOT_TRACK`, `DISABLE_ERROR_REPORTING` and `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS`, each `"1"` | Claude Code's telemetry and error reporting are off. ECC's MCP server `chrome-devtools-mcp` sends no usage statistics, by its README at 1.10.1; it still sends trace URLs to CrUX when a performance tool runs, because only its `--no-performance-crux` flag turns that off and ECC's `.mcp.json` does not pass it. It still checks the npm registry for updates, which only `CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS` turns off, and `npx -y` contacts the registry each time it starts the server. Claude Code's update checks, feature flags and Remote Control still use the network. The CLI sets each `env` key in the environment of every session and its subprocesses, by the Claude Code docs, "All settings", `env`, so a tool a hook or the `Bash` tool starts reads the same values. |
+| `env` | `DISABLE_ERROR_REPORTING` and `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS`, each `"1"`, and the four `HARNESS_ORCHESTRATOR_*` and `HARNESS_NESTED_*` model and effort values | Claude Code's error reporting is off. `DISABLE_TELEMETRY` and `DO_NOT_TRACK` are not set: where the organization requires Trusted Devices, Remote Control is unavailable while either is set, and with either set no session auto-connects through an admin or Claude Code default, by the Claude Code docs, "Remote Control". A local install removes a live `"1"` of either, under step 5 of `scripts/install-local.sh`. ECC's MCP server `chrome-devtools-mcp` sends no usage statistics, by its README at 1.10.1; it still sends trace URLs to CrUX when a performance tool runs, because only its `--no-performance-crux` flag turns that off and ECC's `.mcp.json` does not pass it. It still checks the npm registry for updates, which only `CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS` turns off, and `npx -y` contacts the registry each time it starts the server. Claude Code's update checks, feature flags and Remote Control still use the network. The CLI sets each `env` key in the environment of every session and its subprocesses, by the Claude Code docs, "All settings", `env`, so a tool a hook or the `Bash` tool starts reads the same values. |
 | `pluginConfigs` | `ponytail@ponytail` options `webhookUrl` `""` and `sendNames` false | Ponytail sends no turn row and no task name to any webhook. The table under `config/plugins.tsv` lists ponytail's options. |
 | `skillListingBudgetFraction` | `0.05` | The share of the context window the skill listing may fill. The paragraph on issue #95 under `config/plugins.tsv` gives the value's source. |
 | `permissions` | `allow` holding `mcp__ccd_pr__set_monitor`, and `deny` holding ten `Read` and four `Edit` rules | A local session's Auto-fix call runs without an approval prompt. Claude Code refuses reads of secret files and edits of the delivered configuration. `docs/runbook.md`, under "Permission deny rules", lists each rule and what it matches. |
@@ -4135,8 +4195,9 @@ it.
 The `my-harness` row precedes the Modern Web Guidance row, so a run installs
 the gate first. A failed `my-harness` install or update does not stop the
 loop: Modern Web Guidance is still installed, without the gate, and
-`scripts/verify.sh` reports the `my-harness` failure. The settings `env`
-still keeps telemetry off in that state.
+`scripts/verify.sh` reports the `my-harness` failure. In that state a package
+run has telemetry off only where the command or the user's environment sets
+`DISABLE_TELEMETRY`.
 
 | Ponytail `userConfig` key | Default | Delivered value | Effect of the value in force |
 | --- | --- | --- | --- |

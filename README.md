@@ -1,10 +1,11 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its twenty-five
+an application. It has no build, no package manifest and no CI. Its twenty-six
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
-`scripts/test-orchestrator-rules.sh`, `scripts/test-team-practice-rules.sh`,
+`scripts/test-orchestrator-rules.sh`, `scripts/test-project-rules.sh`,
+`scripts/test-team-practice-rules.sh`,
 `scripts/test-install-settings.sh`, `scripts/test-hook-forwarding.sh`,
 `scripts/test-session-check.sh`, `scripts/test-ab-probe.sh`,
 `scripts/test-labels.sh`, `scripts/test-experiment-template.sh`,
@@ -109,7 +110,8 @@ every session.
 | Path | Role |
 | --- | --- |
 | `config/CLAUDE.md` | The instruction payload, delivered as `CLAUDE.md` in the config directory: `/root/.claude` in the cloud, `${CLAUDE_CONFIG_DIR-$HOME/.claude}` locally. |
-| `config/settings.json` | Settings merged into the config directory's `settings.json`. It turns Claude Code's telemetry and error reports off and empties ponytail's webhook. Its `permissions.deny` rules refuse reads of secret files and edits of the deployed harness, and both installers add its `permissions.allow` and `permissions.deny` entries to the live lists without removing any. Its hook commands run the scripts under `${HARNESS_DIR:-/opt/my-harness-wrapper}`. |
+| `config/settings.json` | Settings merged into the config directory's `settings.json`. It turns Claude Code's error reports off, leaves `DISABLE_TELEMETRY` and `DO_NOT_TRACK` unset, and empties ponytail's webhook. Its `permissions.deny` rules refuse reads of secret files and edits of the deployed harness, and both installers add its `permissions.allow` and `permissions.deny` entries to the live lists without removing any. Its hook commands run the scripts under `${HARNESS_DIR:-/opt/my-harness-wrapper}`. |
+| `config/project-instructions.md` | The instructions pasted into a Claude Code Project's settings: each role's marker, model and limits, and the coordinator's procedure. `docs/runbook.md`, "Setting up a Claude Code Project", carries the steps. |
 | `config/plugins.tsv` | The plugins bootstrap installs. |
 | `config/deslop-please.pins` | The `deslop-please` tool's repository and commit, its indexers' npm versions, and the container's base image, which `scripts/deslop-install.sh` and `scripts/deslop-run.sh` read. |
 | `config/deslop-please.Dockerfile` | The image `scripts/deslop-run.sh` builds, `deslop-please:<pinned commit>`, holding the pinned tool and indexers. |
@@ -140,6 +142,7 @@ every session.
 | `scripts/test-web-guidance-gate.sh` | Runs the Modern Web Guidance gate of its own tree in scratch repositories against a fixed set of cases, directly and through the `PreToolUse` hook `plugins/my-harness/hooks/hooks.json` registers, one line per case. Run by hand only. |
 | `scripts/test-pr-comment-rules.sh` | Checks the `my-harness:pull-request-comments` skill and the Pull request comments section of a `config/CLAUDE.md`, its own tree's unless arguments name others, for the subscription, the 30-minute check, the rules issue #113 adds and the cloud and local paths issue #111 adds, one line per check. Run by hand only. |
 | `scripts/test-orchestrator-rules.sh` | Checks the Harness, Git workflow, A/B probes and Pull request comments sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `task-delegation` and `pull-request-comments` skills, for the orchestrator, nested-session, combined-branch and probe rules issue #137 adds, the subagent path's agents, and checks that the file names no model, one line per check. Run by hand only. |
+| `scripts/test-project-rules.sh` | Checks the Harness section of a `config/CLAUDE.md`, its own tree's unless an argument names another, the `task-delegation` skill's project path and `config/project-instructions.md` with its size, for the rules issue #317 adds, one line per check. Run by hand only. |
 | `scripts/test-team-practice-rules.sh` | Checks the Language, Claims, Documentation, Writing code, Harness, Git workflow, Pull request comments and Issues sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `pull-request-comments` skill, for the team practice and label rules issue #146 adds, one line per check. Run by hand only. |
 | `scripts/labels.sh` | Syncs a repository's `.github/labels.json` to the forge with `sync`, and applies its labels to one pull request or issue with `apply`, refusing a label a workflow triggers on or tests. Run by sessions from the deployed copy, and by hand. |
 | `scripts/test-labels.sh` | Runs the `scripts/labels.sh` of its own tree with a stub `gh`, one line per case. Run by hand only. |
