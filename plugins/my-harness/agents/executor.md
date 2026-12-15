@@ -1,7 +1,7 @@
 ---
 name: executor
 description: |
-  Executes one coding subtask of a decomposed task in a session that lists no nested-session tool, such as a cloud session or the terminal CLI. Runs only under a delegation brief from the main session, written on the subagent path of the my-harness:task-delegation skill. Never invoked on a user request directly, for a task that stays whole, or by an orchestrator or a nested session.
+  Executes one coding subtask of a decomposed task in a session that lists no nested-session tool, such as a cloud session outside a Claude Code Project or the terminal CLI. Runs only under a delegation brief from the main session, written on the subagent path of the my-harness:task-delegation skill. Never invoked on a user request directly, for a task that stays whole, or by an orchestrator or a nested session.
 
   <example>
   Context: A cloud session, which lists no nested-session tool, split a task into a parser change and a README section, and the parser change is a coding subtask.

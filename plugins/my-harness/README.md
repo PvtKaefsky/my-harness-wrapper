@@ -2,8 +2,9 @@
 
 A Claude Code plugin. It ships the task-delegation procedure, under which an
 orchestrator session delegates every part of a coding task to nested sessions,
-and a session without a nested-session tool delegates each subtask to the general
-agent for its kind. It also ships nine other skills, a gate that limits the
+a session without a nested-session tool delegates each subtask to the general
+agent for its kind, and a Claude Code Project's conversation starts a thread for
+each role. It also ships nine other skills, a gate that limits the
 Modern Web Guidance plugin to web front-end work, a governance guard on tool
 calls, and a log of denials. The marketplace
 `my-harness-wrapper`, at the repository root, lists it.
@@ -28,7 +29,7 @@ repository with its own ADR convention keeps it.
 | Path | Role |
 | --- | --- |
 | `.claude-plugin/plugin.json` | The manifest: name `my-harness` and the version. |
-| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch work and cleanup, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation, the deslop pass, with who runs it on which branch and the native or container path, and the decision records, with the run of `scripts/adr-check.sh` each pull request takes; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
+| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch work and cleanup, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation, the deslop pass, with who runs it on which branch and the native or container path, and the decision records, with the run of `scripts/adr-check.sh` each pull request takes; the project path, with the coordinator and the combinator, task, deslop and test threads; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
 | `skills/python-property-model-tests/SKILL.md` | Writing Python tests that a unit keeps a property across many inputs or operation sequences: tool choice, property kinds, input strategies, state machines, failing examples and CI determinism. |
 | `skills/edit-russian-technical-text/SKILL.md` | Rules for editing Russian technical prose while keeping its meaning, terms and requirements, with before and after examples. |
 | `skills/quick-human-readable-review/SKILL.md` | The shape of a summary of a finished stage of work or an experiment series: outcome, confirmed results, open questions and next step. |
