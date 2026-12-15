@@ -446,8 +446,8 @@ main() {
 
   local SRC_SETTINGS="$DEPLOY/config/settings.json"
   local DST_SETTINGS="$CONFIG_DIR/settings.json"
-  local MERGE='def union($l; $p; $k): [$l, $p] | map(.permissions | if . == null then {} elif type == "object" then . else error("permissions is not an object") end | .[$k] | if . == null then [] elif type == "array" then . else error("permissions.\($k) is not an array") end) | reduce .[1][] as $x (.[0]; if any(.[]; . == $x) then . else . + [$x] end); if length != 2 then error("expected one JSON document in each file, read \(length) in all") else .[0] as $l | .[1] as $p | $l * $p * {env: ({HARNESS_DIR: $h} + (if $w == "yes" then {GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: $v} else {} end))} | .permissions.allow = union($l; $p; "allow") | .permissions.deny = union($l; $p; "deny") end'
-  local PERM_PRIOR PERM_KEY PERM_BACK PERM_ADDED
+  local MERGE='def union($l; $p; $k): [$l, $p] | map(.permissions | if . == null then {} elif type == "object" then . else error("permissions is not an object") end | .[$k] | if . == null then [] elif type == "array" then . else error("permissions.\($k) is not an array") end) | reduce .[1][] as $x (.[0]; if any(.[]; . == $x) then . else . + [$x] end); if length != 2 then error("expected one JSON document in each file, read \(length) in all") else .[0] as $l | .[1] as $p | $l * $p * {env: ({HARNESS_DIR: $h} + (if $w == "yes" then {GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: $v} else {} end))} | .permissions.allow = union($l; $p; "allow") | .permissions.deny = union($l; $p; "deny") | .env |= with_entries(select((.key == "DISABLE_TELEMETRY" or .key == "DO_NOT_TRACK") and .value == "1" | not)) end'
+  local PERM_PRIOR PERM_KEY PERM_BACK PERM_ADDED TEL_PRIOR TEL_BACK
   local DIFFERS='if length == 2 and (.[0] | type) == "object" and (.[1] | type) == "object" then .[0] as $l | [.[1] | to_entries[] | .key as $k | select(($l | has($k)) and $l[$k] != .value) | $k] | join(" ") else "not compared" end'
   local MODE="" REPLACED
   local HOOKS_DIR="$DEPLOY/git-hooks" HOOKS_VALUE="" HOOKS_SET="" TRIPLE=no
@@ -472,6 +472,8 @@ main() {
   echo "mode for $DST_SETTINGS -> $MODE"
   PERM_PRIOR=$(jq -c '{allow: (.permissions.allow? | arrays // []), deny: (.permissions.deny? | arrays // [])}' "$DST_SETTINGS" 2>/dev/null)
   [ -n "$PERM_PRIOR" ] || PERM_PRIOR='{"allow":[],"deny":[]}'
+  TEL_PRIOR=$(jq -c '[.env? | objects | to_entries[] | select((.key == "DISABLE_TELEMETRY" or .key == "DO_NOT_TRACK") and .value == "1") | .key]' "$DST_SETTINGS" 2>/dev/null)
+  [ -n "$TEL_PRIOR" ] || TEL_PRIOR='[]'
   if [ -f "$SRC_SETTINGS" ]; then
     TMP=$(mktemp "$DST_SETTINGS.XXXXXX"); rc=$?
     echo "mktemp $DST_SETTINGS.XXXXXX -> exit=$rc value=${TMP:-}"
@@ -519,6 +521,8 @@ main() {
     PERM_ADDED=${PERM_ADDED%$'\r'}
     echo "jq -c .permissions.$PERM_KEY $DST_SETTINGS -> exit=$rc $(first_line "$PERM_ADDED")"
   done
+  TEL_BACK=$(jq -r --argjson prior "$TEL_PRIOR" '"removed=\([$prior[] as $k | select(.env | has($k) | not) | $k])"' "$DST_SETTINGS" 2>/dev/null) || TEL_BACK=unreadable
+  echo "jq -r .env.DISABLE_TELEMETRY, .env.DO_NOT_TRACK $DST_SETTINGS -> ${TEL_BACK%$'\r'}"
   echo "jq -r .env.HARNESS_DIR $DST_SETTINGS -> $(jq -r 'if type == "object" and (.env | type) == "object" then (.env.HARNESS_DIR // "absent") else "absent" end' "$DST_SETTINGS" 2>/dev/null || echo unreadable)"
   local TRIPLE_BACK
   TRIPLE_BACK=$(jq -r 'if type == "object" and (.env | type) == "object" then [.env.GIT_CONFIG_COUNT, .env.GIT_CONFIG_KEY_0, .env.GIT_CONFIG_VALUE_0] | map(. // "absent" | tostring) | join("\t") else "absent\tabsent\tabsent" end' "$DST_SETTINGS" 2>/dev/null); rc=$?
