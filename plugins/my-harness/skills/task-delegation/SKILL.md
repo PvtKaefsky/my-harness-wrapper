@@ -552,16 +552,14 @@ and waits.
 
 - Start each nested session with the nested-session tool, its worktree cut
   from the base branch, on the model and effort under "Models".
-- At most four nested sessions are open at once. A nested session is open
-  from its start until its pull request is merged or closed. The total number
-  of nested sessions has no cap.
+- Nested sessions run as many at once as do not block each other. Neither how
+  many are open nor their total is capped.
 - A nested session that depends on another is started only after that
   session's pull request is merged into the combined branch.
 - Where the nested-session tool refuses a start, the orchestrator does not
   retry it in that turn. It proposes the session with the same brief where the
   tool offers a proposal, tells the user that the session waits on them, and
-  carries on with the work that does not depend on it. A proposal is made only
-  while fewer than four nested sessions are open, and counts as open from then.
+  carries on with the work that does not depend on it.
 - Wait for each nested session on its notice, never on a timer.
 
 ### 5. Verify each nested pull request
@@ -781,7 +779,7 @@ child's ADR is not sent.
 | Bound | Value |
 | --- | --- |
 | Decomposition analyses per task | one |
-| Nested sessions open at once | four |
+| Nested sessions open at once | as many as do not block each other |
 | Nested sessions per task | no cap |
 | Returns per failed verification | one |
 | Ponytail passes per branch | two |
