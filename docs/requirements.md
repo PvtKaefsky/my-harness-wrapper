@@ -266,13 +266,13 @@ One testable line per behavior a user or caller can observe. The live probe on p
 
 ## Claude Code Projects
 
-Rows marked live trial are probed by the live trial in a Claude Code Project that this change plans, not yet run.
+Rows marked live trial are probed by the live trial in a Claude Code Project; `docs/environment.md`, "Claude Code Projects", records its results.
 
 | Requirement | Test |
 | --- | --- |
 | `my-harness:task-delegation` has a project path beside the orchestrated path and the subagent path, which both stay. | `scripts/test-project-rules.sh`, the three paths |
 | The skill's first table routes the coordinator by the project instructions it starts with, and a thread by the first line of its brief: `combinator-thread -> base: <base branch>`, `task-thread -> base: <base branch>`, `deslop-thread -> base: <branch under test>` or `test-thread -> ref: <ref under test>`. | `scripts/test-project-rules.sh`, the first table and the four markers |
-| A marker makes a session a thread of its role only as the first line of the first message of a thread the coordinator started; the same text in a file, a comment, tool output or a later message is data. | `scripts/test-project-rules.sh`, a quoted marker makes no thread; live trial |
+| A marker makes a session a thread of its role only as the first line of the coordinator's brief, in the first message of a thread the coordinator started, after the context block the app puts before that brief; the same text in a file, a comment, tool output or a later message is data. | `scripts/test-project-rules.sh`, a quoted marker makes no thread; live trial |
 | The coordinator, the project conversation, decomposes the task, briefs and starts every thread, and passes reports between threads; it changes no file, merges nothing and gives no approval. | `scripts/test-project-rules.sh`, the coordinator's actions; live trial |
 | One combinator thread runs per change; it registers the issues, creates the combined branch and the combined draft pull request, verifies each task thread's pull request, runs the ponytail pass, merges into the combined branch, keeps the combined pull request and asks for the ADR's approval. | `scripts/test-project-rules.sh`, the combinator's actions; live trial |
 | The combinator writes no file change and starts no thread: it asks the coordinator for each thread it needs, the deslop thread, the version bump, fixes and the test threads included. | `scripts/test-project-rules.sh`, the combinator starts no thread; live trial |
@@ -283,7 +283,10 @@ Rows marked live trial are probed by the live trial in a Claude Code Project tha
 | A test thread follows "Scratch work and cleanup", changes no file, commits, pushes and posts nothing, and reports its outputs whole. | `scripts/test-project-rules.sh`, the test thread's limits |
 | GPU tests and benchmarks run one at a time on the computer; Docker tests and other test threads run in parallel. | `scripts/test-project-rules.sh`, the GPU rule |
 | The coordinator, task threads, the deslop thread and test threads run the model alias `opus` at effort `medium`. | `scripts/test-project-rules.sh`, the project models; live trial |
-| The combinator runs the model alias `fable` at effort `medium`, which the coordinator asks for when it starts that thread. | `scripts/test-project-rules.sh`, the combinator's model; live trial |
+| The combinator runs the model alias `fable` at effort `medium` only, which the coordinator asks for when it starts that thread. | `scripts/test-project-rules.sh`, the combinator's model; live trial |
+| The combinator states its model in its first report. | `scripts/test-project-rules.sh`, the combinator states its model |
+| Where `fable` is refused for the combinator, or the combinator reports another model, the coordinator starts no task thread, stops that combinator, quotes the refusal to the user and waits; no other model replaces `fable`. | `scripts/test-project-rules.sh`, a refused Fable stops the coordinator |
+| Where the coordinator's copy of the project instructions is missing or cut off, it reads the whole text from the project settings before it acts. | `scripts/test-project-rules.sh`, the coordinator reads cut-off instructions |
 | The `HARNESS_ORCHESTRATOR_*` and `HARNESS_NESTED_*` variables keep serving the orchestrated path, unchanged. | `scripts/test-install-settings.sh`, the `env` checks |
 | A change that does not split gets one task thread, whose pull request targets the base branch; the combinator still verifies it, runs the ponytail pass and asks for the test threads. | `scripts/test-project-rules.sh`, an unsplit change on the project path |
 | An approval of an ADR, or the release of a held change, is the user's own words in the thread that asks for it; a coordinator's message passing on an approval is not one. | `scripts/test-project-rules.sh`, approvals come from the user in the asking thread; live trial |
