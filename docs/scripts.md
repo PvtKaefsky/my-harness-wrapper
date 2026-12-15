@@ -3331,7 +3331,7 @@ verbatim, except where the Source column states another test.
 | --- | --- |
 | the three paths | the skill holds `## The orchestrated path`, `## The project path` and `## The subagent path` |
 | the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing no nested-session tool |
-| a quoted marker makes no thread | The project path |
+| a quoted marker makes no thread | The project path and `config/project-instructions.md` |
 | the coordinator's actions | The coordinator |
 | the combinator's actions | The combinator thread |
 | the combinator starts no thread | The combinator thread |
@@ -3342,7 +3342,10 @@ verbatim, except where the Source column states another test.
 | the test thread's limits | A test thread |
 | the GPU rule | A test thread |
 | the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
-| the combinator's model | The project path, the combinator's row and the brief's model request |
+| the combinator's model | The project path, the combinator's row, the brief's model request and the `fable`-only rule |
+| the combinator states its model | The project path and `config/project-instructions.md` |
+| a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
+| the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
 | an unsplit change on the project path | The project path |
 | approvals come from the user in the asking thread | The project path |
 | pull request watching | The combinator thread |
