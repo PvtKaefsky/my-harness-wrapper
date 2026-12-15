@@ -1047,6 +1047,66 @@ where no probe runs, steps 10 to 12 apply to the standalone ADR and its pull
 request. On the subagent path, the session does the work those steps give the
 orchestrator and the nested session.
 
+In a Claude Code Project, the project conversation is the coordinator, which
+decomposes and starts every thread, and the combinator thread does the
+orchestrator's other steps above. A task thread stands in a nested session's
+place. `config/project-instructions.md` and the project path of the
+`my-harness:task-delegation` skill hold the roles.
+
+## Setting up a Claude Code Project
+
+A Project runs the project path: the coordinator in the project conversation,
+cloud threads for the combinator, the task threads and the deslop thread, and
+test threads on the PC. `docs/environment.md`, "Claude Code Projects", holds
+the documented facts these steps rest on and the questions the live trial has
+yet to answer.
+
+1. At claude.ai/code or in the desktop app's Code tab, select **Projects**,
+   then **New project**, with **Project coordinator** on. Add the repositories
+   the work needs under **Context**, or later in **Project settings >
+   Environment**. Each is on github.com, with the Claude GitHub App installed
+   on it and push access from the connected GitHub account.
+2. In **Project settings > General**, set **Coordinator** to Opus, and
+   **Threads** to Opus at effort `medium`. The coordinator asks for `fable` at
+   `medium` in the combinator thread's brief.
+3. Paste the whole of `config/project-instructions.md`, read from `main`, into
+   **Project settings > General > Project instructions**. Paste it again after
+   each change to the file merges. The field takes up to 16,000 characters,
+   and `scripts/test-project-rules.sh` checks the file's size.
+4. In **Project settings > Environment**, pick the cloud environment whose
+   setup script is `env/setup.sh`, kept under "Deploying a change".
+5. On the PC, in the desktop app's **Settings > Code**, turn on **Let your
+   phone and claude.ai start sessions here**, list each repository folder
+   under it with **Worktree** on in the folder's options, and turn on **Keep
+   this computer awake for Remote Control**. In a terminal instead, run
+   `claude remote-control --spawn worktree` in each repository folder and
+   leave it running. Claude Code on the PC is v2.1.302 or later. Where the
+   organization requires Trusted Devices, Remote Control is unavailable while
+   `DISABLE_TELEMETRY` or `DO_NOT_TRACK` is set; the harness sets neither.
+6. In the project conversation, send the task: the issue or the change, the
+   repository, and the base branch where it is not `main`.
+7. It worked where the coordinator's reply carries
+   `decomposition -> nested: <count>, base <base branch>`, the combinator
+   thread opens with `combinator-thread -> base: <base branch>` as its brief's
+   first line, and the combinator reports the combined branch and its draft
+   pull request, or the base branch for a change that does not split.
+8. Answer in the thread that asks. An ADR approval or the release of a held
+   change is your own words in the combinator thread, and a permission prompt
+   waits inside its own thread. A message to the coordinator answers neither.
+
+### Trying a branch before it merges
+
+1. Create a separate cloud environment for the trial, and paste
+   `env/setup.sh` into its setup script with the `HARNESS_REF` line set to the
+   branch.
+2. Create a Project for the trial under the steps above, with that
+   environment in step 4 and the branch's own `config/project-instructions.md`
+   in step 3.
+3. Delete the trial environment when the trial ends.
+
+The normal environment is not edited for a trial, and `env/setup.sh` in the
+repository does not change.
+
 ## Before every commit
 
 Hand-run `scripts/bootstrap.sh`, `scripts/verify.sh` and
@@ -1103,6 +1163,7 @@ the second. Each exits 0 only where every check passes.
 | `plugins/my-harness/hooks/governance-guard.sh` or `hooks.json` beside it, or `permissions.deny` in `config/settings.json` | `scripts/test-governance-guard.sh` |
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
 | `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
+| `config/project-instructions.md`, `config/CLAUDE.md`'s Harness section, or the `task-delegation` skill | `scripts/test-project-rules.sh` |
 
 Run `scripts/test-session-check.sh` before
 committing a change to `scripts/session-check.sh`, to
