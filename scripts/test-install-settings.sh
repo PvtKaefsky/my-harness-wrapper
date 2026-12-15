@@ -65,6 +65,31 @@ check 'a live file with no permissions gains the payload entries' jq -e -s '.[0]
 jq -s --arg h /deploy --arg w no --arg v "" "[{}] + . | $MERGE" "$PAYLOAD" > "$WORK/none-out.json"
 check 'no live file gives the payload entries' jq -e -s '.[0].permissions == .[1].permissions' "$WORK/none-out.json" "$PAYLOAD"
 
+for var in DISABLE_TELEMETRY DO_NOT_TRACK; do
+  check "the payload does not set $var" jq -e --arg k "$var" '.env | has($k) | not' "$PAYLOAD"
+done
+check 'a live file without env still merges' jq -e '.env | has("HARNESS_DIR")' "$WORK/bare-out.json"
+TEL_BEFORE=$(grep -E '^  (TEL_PRIOR=|\[ -n "\$TEL_PRIOR" \])' "$INSTALL")
+TEL_AFTER=$(grep -E '^  (TEL_BACK=|echo "jq -r \.env\.DISABLE_TELEMETRY)' "$INSTALL")
+tel_log() {
+  local DST_SETTINGS=$1 TEL_PRIOR TEL_BACK
+  eval "$TEL_BEFORE"
+  merge "$DST_SETTINGS" "$WORK/tel-merged.json" && mv "$WORK/tel-merged.json" "$DST_SETTINGS"
+  eval "$TEL_AFTER"
+}
+printf '%s\n' '{"env":{"DISABLE_TELEMETRY":"1","DO_NOT_TRACK":"1","OTHER":"1"}}' > "$WORK/tel-one.json"
+TEL_LOG=$(tel_log "$WORK/tel-one.json")
+check 'a live "1" of DISABLE_TELEMETRY and DO_NOT_TRACK is removed' jq -e '.env | (has("DISABLE_TELEMETRY") or has("DO_NOT_TRACK") | not) and .OTHER == "1"' "$WORK/tel-one.json"
+check 'the log names both variables removed' [ "${TEL_LOG##* -> }" = 'removed=["DISABLE_TELEMETRY","DO_NOT_TRACK"]' ]
+cp "$WORK/tel-one.json" "$WORK/tel-again.json"
+TEL_LOG=$(tel_log "$WORK/tel-again.json")
+tel_same() { cmp -s <(jq -S . "$WORK/tel-one.json") <(jq -S . "$WORK/tel-again.json"); }
+check 'a second install removes nothing more' tel_same
+check 'the log of a second install names nothing removed' [ "${TEL_LOG##* -> }" = 'removed=[]' ]
+printf '%s\n' '{"env":{"DISABLE_TELEMETRY":"0","DO_NOT_TRACK":1}}' > "$WORK/tel-other.json"
+merge "$WORK/tel-other.json" "$WORK/tel-other-out.json"
+check 'a live value other than "1" is kept' jq -e '.env.DISABLE_TELEMETRY == "0" and .env.DO_NOT_TRACK == 1' "$WORK/tel-other-out.json"
+
 rejects() { ! merge "$1" "$WORK/rejected.json" 2>/dev/null && ! cloud "$1" "$WORK/rejected.json" 2>/dev/null; }
 for key in allow deny; do
   printf '{"permissions":{"%s":"Bash(ls:*)"}}\n' "$key" > "$WORK/string.json"
