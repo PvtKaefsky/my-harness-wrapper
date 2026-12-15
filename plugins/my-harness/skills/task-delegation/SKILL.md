@@ -871,8 +871,9 @@ Step numbers name the orchestrated path's steps.
    change that does not split, it reports the task label and the base branch
    instead.
 3. The coordinator briefs and starts each task thread under steps 3 and 4,
-   with the combined branch as its base, a dependent one after the merge it
-   depends on.
+   except the combined ADR's, which the combinator asks for, with the
+   combined branch as its base, a dependent one after the merge it depends
+   on.
 4. The coordinator passes each task thread's report to the combinator thread,
    which does steps 5 to 10.
 5. Each thread the combinator needs, it asks the coordinator for, and the
@@ -887,7 +888,9 @@ asks for the test threads.
 It does steps 1, 3 and 4: it decomposes the task, briefs each thread and
 starts it, and passes reports between threads. It changes no file, merges
 nothing, registers no issue, runs no ponytail pass, and gives no approval or
-release. Its scratch work follows "Scratch work and cleanup".
+release. Its scratch work follows "Scratch work and cleanup". A task that
+changes no file it answers itself, under "A question", and starts no thread
+for it, except a test thread for a check only the user's computer can run.
 
 A brief to a task thread or the deslop thread is the step 3 brief, with that
 thread's marker as its first line. A brief to a test thread is the brief "A
@@ -908,12 +911,12 @@ branch, keeps the combined pull request and asks the user to approve the ADR.
 It runs `scripts/adr-check.sh` under "Decision records" itself.
 
 It does not decompose the task, writes no file change and starts no thread.
-It asks the coordinator for each thread it needs: the deslop thread, the
-version bump, each fix, the status-only commit, and each test thread,
-including the A/B probe and each acceptance check that needs the user's
-computer. Its report to the coordinator names, for each thread it asks for,
-the role, the marker line, the goal, the owned files, or the ref for a test
-thread, and the acceptance check.
+It asks the coordinator for each thread it needs: the combined ADR's task
+thread, the deslop thread, the version bump, each fix, the status-only
+commit, and each test thread, including the A/B probe and each acceptance
+check that needs the user's computer. Its report to the coordinator names,
+for each thread it asks for, the role, the marker line, the goal, the owned
+files, or the ref for a test thread, and the acceptance check.
 
 It watches the combined pull request under `my-harness:pull-request-comments`,
 and asks the coordinator for a task thread for each change a comment or a
