@@ -50,7 +50,7 @@ printf 'ignored/\n' > .gitignore
 printf 'one\ntwo\n' | tee CLAUDE.md a/b/AGENTS.md .claude/skills/s/SKILL.md > /dev/null
 printf '{}\n' > .mcp.json
 printf 'a%sb\n' "$RLO" | tee README.md ignored/AGENTS.md a/NOTAGENTS.md .claude/notes.txt > /dev/null
-TOP=$(git rev-parse --show-toplevel)
+TOP=$(printf '%s' "$(git rev-parse --show-toplevel)" | LC_ALL=C tr '\000-\037\177-\377' '?')
 expect 'clean repository, U+202E only in ignored and unscanned files' 0 '' \
   "hidden-character scan $TOP -> git ls-files exit=0 files=4 bytes=27 notes=0"
 
@@ -64,7 +64,7 @@ expect 'the same repository from its subdirectory' 1 '' 'NOTE hidden character U
 repo 'a&b'
 mkdir "x${RLO}y"
 printf 'a%sb\n' "$RLO" > "x${RLO}y/AGENTS.md"
-TOP=$(git rev-parse --show-toplevel)
+TOP=$(printf '%s' "$(git rev-parse --show-toplevel)" | LC_ALL=C tr '\000-\037\177-\377' '?')
 expect 'an ampersand in the repository path and U+202E in a directory name' 1 '' \
   'NOTE hidden character U+202E at x???y/AGENTS.md:1' \
   "hidden-character scan $TOP -> git ls-files exit=0 files=1 bytes=6 notes=1"
