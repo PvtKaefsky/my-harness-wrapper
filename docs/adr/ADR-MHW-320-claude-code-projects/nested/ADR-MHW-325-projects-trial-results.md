@@ -1,6 +1,6 @@
 # ADR-MHW-325: правила проектного пути по итогам живого испытания Claude Code Projects
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-16
 - Pull request: [#325](https://github.com/PvtKaefsky/my-harness-wrapper/pull/325)
 - Задачи: #317
