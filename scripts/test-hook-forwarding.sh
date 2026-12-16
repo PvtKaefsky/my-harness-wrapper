@@ -120,6 +120,8 @@ msg_case M3 'AI-assisted: Claude' refused
 msg_case M4 'Written-by: an Anthropic model' refused
 msg_case M5 'Assisted-by: Copilot' accepted
 msg_case M6 'the Assisted-by trailer is optional' accepted
+msg_case M7 '_Requested by **Name** · [project thread](https://claude.ai/code/project/proj_01AbCdEf)_' refused
+msg_case M8 'The thread wrote a header, `Requested by Name · [project thread](link)`, into the body.' accepted
 
 RLO='\342\200\256'; LRI='\342\201\246'; TAG='\363\240\200\201'; NUL='\000'
 ZWSP='\342\200\213'; WJ='\342\201\240'; BOM='\357\273\277'
