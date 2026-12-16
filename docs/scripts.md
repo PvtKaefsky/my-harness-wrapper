@@ -3345,6 +3345,9 @@ verbatim, except where the Source column states another test.
 | the deslop thread | The deslop thread |
 | the test thread's work | A test thread |
 | the test thread's limits | A test thread |
+| the test thread's brief names its repository | A test thread and `config/project-instructions.md` |
+| a test thread works in the repository under test | A test thread and `config/project-instructions.md` |
+| a Docker test keeps line endings | A test thread and `config/project-instructions.md` |
 | the GPU rule | A test thread |
 | the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
 | the combinator's model | The project path, the combinator's row and the brief's model request |
