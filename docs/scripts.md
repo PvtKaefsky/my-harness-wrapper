@@ -2838,7 +2838,7 @@ whole.
 | A repository in a directory named `a&b`, U+202E in `AGENTS.md` under a directory whose name carries U+202E | One `NOTE`, the directory printed as `x???y`. |
 | That repository with `core.fsmonitor` naming a `touch` command | One `NOTE`, and the file the command would create is absent. |
 | 60 distinct tag characters in `CLAUDE.md`, U+202E in `z/CLAUDE.md` | 50 `NOTE` lines for `CLAUDE.md` and the `50 NOTE lines` cap `NOTE`. |
-| That repository with `SESSION_CHECK_HIDDEN_TIMEOUT=0.001` | The `NOTE` reading `stopped at the cap of 0.001s`, with `exit=124` or `exit=137`, and fewer than 51 `NOTE` lines. |
+| That repository with `SESSION_CHECK_HIDDEN_TIMEOUT=0.001`, and first on `PATH` a `stat` stub that sleeps 5 seconds before it runs the real `stat` | The `NOTE` reading `stopped at the cap of 0.001s`, with `exit=124` or `exit=137`, and fewer than 51 `NOTE` lines. |
 | U+202E in an indexed `CLAUDE.md` and in `a/CLAUDE.md` beside U+2066, U+200B in `.claude/agents/r.md`, U+0000 in `.mcp.json` | Five `NOTE` lines, the U+200B one reading `zero-width character`. |
 | 201 `AGENTS.md` files, U+202E in the 51st, the 200th and the 201st | One `NOTE` each for the 51st and the 200th, and the `200 files` cap `NOTE` naming the 201st. |
 | That repository through a copy of the script whose `hidden_scan` appends a line to a file on each run | The same `NOTE` lines, and 2 runs. |
