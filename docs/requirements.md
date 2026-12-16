@@ -675,6 +675,7 @@ These lines govern coding sessions; a Cowork chat follows its Project instructio
 | `scripts/ab-probe.sh` puts both labels on the image it builds. | `scripts/test-ab-probe.sh` |
 | `scripts/deslop-run.sh` builds its declared cache image with no `harness.*` label. | `scripts/test-deslop-run.sh` |
 | A harness script's `mktemp` folder is removed by its exit trap: `scripts/ab-probe.sh` and `scripts/deslop-run.sh` leave no temporary folder after a normal run or after an interrupted run. | `scripts/test-ab-probe.sh`; `scripts/test-deslop-run.sh` |
+| Each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names is tracked with mode `100755`. | `scripts/test-cleanup-rules.sh`, one check per script those files name |
 | `scripts/leftovers.sh --task <combined branch>` removes the containers, volumes and networks carrying that task label, the task's images, and the worktrees marked for that task, and prints each item it removed. | `scripts/test-leftovers.sh` |
 | `scripts/leftovers.sh --session <id>` removes the containers, images, volumes and networks carrying that session label and the worktrees marked for that session, and prints each item it removed. | `scripts/test-leftovers.sh` |
 | Removal never removes a container, volume, network or worktree without its own label or marker, nor an image carrying another task's label. | `scripts/test-leftovers.sh` |
