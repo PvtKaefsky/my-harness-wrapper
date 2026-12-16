@@ -3640,6 +3640,10 @@ incomplete, and an incomplete scan refuses every label.
 The scan does not read workflows on the `label` event, which fires when a label
 is created or edited, so a `sync` can start one.
 
+The scan and the refusals match workflow text, label names and descriptions in
+bash and run no `grep`, so a failing `grep` clears no label. A workflow listing
+that `jq` cannot read leaves the scan incomplete.
+
 ### Output and exit status
 
 | Line | Meaning |
@@ -3660,7 +3664,7 @@ is created or edited, so a `sync` can start one.
 | --- | --- |
 | 0 | Every requested label was handled. |
 | 1 | At least one label was refused or a `gh` call failed, each on its own line. |
-| 2 | Not run. A usage error prints the usage on standard error. A missing `git`, `jq` or `gh`, a bad label file or a failed `gh` read prints its line and then `labels -> not run`. |
+| 2 | Not run. A usage error prints the usage on standard error. A bash older than 4, a label pattern that fails its self-check, a missing `git`, `jq` or `gh`, a bad label file or a failed `gh` read prints its line and then `labels -> not run`. |
 
 `jq` output is stripped of carriage returns, since `jq` in Git Bash on Windows
 prints CRLF.
@@ -3686,6 +3690,9 @@ lines and logged `gh` calls.
 | `apply refuses attribution, never-apply and unlisted labels` | `agent/reviewed`, `wontfix` and an unlisted label are refused, and `type/feat` is added |
 | `apply refuses every label while a head workflow triggers on labeled` | a head workflow on `labeled` refuses both labels, with no edit |
 | `apply refuses only the label a workflow tests, matching its name case-insensitively` | a `contains(...)` test of `TYPE/FEAT` refuses `type/feat` alone |
+| `apply refuses the label a workflow tests, never-apply and attribution labels while every grep exits 134` | with a `grep` stub that exits 134 first on `PATH`, the same workflow still refuses `type/feat`, `wontfix` and `agent/reviewed` are refused, and `size/L` is added |
+| `apply matches the label [<label>] only to itself while a workflow tests size/L`, two cases | `size/[L]` and `size/*` are added while a workflow tests `size/L` |
+| `apply refuses nothing while no workflow names a label` | a workflow that names no label leaves `size/L` added |
 | `apply refuses every label while a workflow tests label names other than by a literal compare` | a `startsWith(...)` test refuses every label |
 | `apply refuses every label while a labeled workflow tests [<condition>]`, four cases | a `!=`, a negated `contains`, an `\|\| true` and a `github.event['label']` condition each refuse every label |
 | `apply refuses a label a base-branch workflow triggers on` | a `pull_request_target` workflow on `labeled` at the base branch refuses the label |

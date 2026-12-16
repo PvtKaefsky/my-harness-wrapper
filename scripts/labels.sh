@@ -5,6 +5,11 @@ NEVER='duplicate|invalid|wontfix|question|good first issue|help wanted'
 ATTRIB='(^|[^a-z0-9])(ai|a\.i\.|agents?|agentic|claude|anthropic|models?|llms?|gpt|chatgpt|copilot|bots?)([^a-z0-9]|$)'
 LABEL_REF="github\.event\.label|github\.event *\[|\.labels|\[ *'labels?' *\]"
 IFLINE="^[[:space:]]*if:[[:space:]]*(\\\$\\{\\{[[:space:]]*)?(github\.event\.label\.name *== *'[^']*'|'[^']*' *== *github\.event\.label\.name|contains\( *github\.event\.(pull_request|issue)\.labels\.\*\.name *, *'[^']*' *\))([[:space:]]*\\}\\})?[[:space:]]*\$"
+LABELED='(^|[^A-Za-z0-9_])(un)?labeled([^A-Za-z0-9_]|$)'
+ISSUES='(^|[^A-Za-z0-9_.])issues([^A-Za-z0-9_]|$)'
+QUOTED="'([^']*)'"
+
+nocase() { local rc; shopt -s nocasematch; [[ $1 =~ $2 ]]; rc=$?; shopt -u nocasematch; return "$rc"; }
 
 usage() {
   echo "usage: labels.sh sync [--file FILE] [--repo OWNER/REPO]" >&2
@@ -18,6 +23,11 @@ notrun() {
   echo "labels -> not run"
   exit 2
 }
+
+((BASH_VERSINFO[0] >= 4)) || notrun "bash $BASH_VERSION -> bash 4 or later is needed"
+nocase "if: github.event.label.name == 'a'" "$IFLINE" && nocase x.labels "$LABEL_REF" && [[ 'x labeled' =~ $LABELED ]] &&
+  [[ 'x issues' =~ $ISSUES ]] && nocase wontfix "^($NEVER)\$" && nocase 'a claude' "$ATTRIB" && [[ "'a'" =~ $QUOTED ]] ||
+  notrun "bash regex self-check -> a label pattern does not match its sample"
 
 jqr() { jq "$@" | tr -d '\r'; }
 
@@ -87,9 +97,9 @@ refusal() {
   r=$(badname "$1")
   if [ -n "$r" ]; then
     echo "$r"
-  elif grep -qixE "$NEVER" <<<"$1"; then
+  elif nocase "$1" "^($NEVER)\$"; then
     echo "on the never-apply list"
-  elif grep -qiE "$ATTRIB" <<<"$1"$'\n'"$2"; then
+  elif nocase "$1"$'\n'"$2" "$ATTRIB"; then
     echo "name or description refers to AI, an agent, Claude or a model"
   fi
 }
@@ -168,31 +178,36 @@ fi
 
 TRIG_ALL=0 TRIG_NAMES=
 triggered_labels() {
-  local ref=$1 list path text trig test
+  local ref=$1 list paths path text line trig test
   ghout api "repos/{owner}/{repo}/commits/$ref" >/dev/null || { echo "commit $ref -> not found: $(gherr)"; return 1; }
   if ! list=$(ghout api "repos/{owner}/{repo}/contents/.github/workflows?ref=$ref"); then
-    grep -q 'HTTP 404' "$ERR" && { echo "workflows at $ref -> none"; return 0; }
+    [[ $(<"$ERR") == *'HTTP 404'* ]] && { echo "workflows at $ref -> none"; return 0; }
     echo "workflows at $ref -> gh api failed: $(gherr)"
     return 1
   fi
   jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 || { echo "workflows at $ref -> listing is not a JSON array"; return 1; }
+  paths=$(jqr -r '.[] | select(.type == "file") | .path' <<<"$list") || { echo "workflows at $ref -> listing could not be read"; return 1; }
   while IFS= read -r path; do
+    [ -n "$path" ] || continue
     [[ $path =~ ^\.github/workflows/[A-Za-z0-9._-]+$ ]] || { echo "workflow $path at $ref -> unexpected path"; return 1; }
     text=$(ghout api -H 'Accept: application/vnd.github.raw' "repos/{owner}/{repo}/contents/$path?ref=$ref") ||
       { echo "workflow $path at $ref -> not readable"; return 1; }
     trig=0 test=0
-    grep -qE '(^|[^A-Za-z0-9_])(un)?labeled([^A-Za-z0-9_]|$)' <<<"$text" && trig=1
-    [ "$KIND" = issue ] && grep -qE '(^|[^A-Za-z0-9_.])issues([^A-Za-z0-9_]|$)' <<<"$text" && trig=1
-    grep -qiE "$LABEL_REF" <<<"$text" && test=1
-    if [ "$trig" = 1 ] || grep -qiE "$LABEL_REF" <<<"$(grep -viE "$IFLINE" <<<"$text")"; then
-      TRIG_ALL=1
-    fi
-    TRIG_NAMES+=$(grep -iE "$IFLINE" <<<"$text" | grep -oE "'[^']*'" | tr -d "'")$'\n'
+    while IFS= read -r line; do
+      [[ $line =~ $LABELED ]] && trig=1
+      [ "$KIND" = issue ] && [[ $line =~ $ISSUES ]] && trig=1
+      nocase "$line" "$LABEL_REF" || continue
+      test=1
+      if nocase "$line" "$IFLINE" && [[ $line =~ $QUOTED ]]; then TRIG_NAMES+=${BASH_REMATCH[1]}$'\n'; else TRIG_ALL=1; fi
+    done <<<"$text"
+    [ "$trig" = 0 ] || TRIG_ALL=1
     echo "workflow $path at $ref -> label trigger=$trig, label test=$test"
-  done < <(jqr -r '.[] | select(.type == "file") | .path' <<<"$list")
+  done <<<"$paths"
 }
 
-triggered() { [ "$TRIG_ALL" = 1 ] || grep -qxF -- "${1,,}" <<<"${TRIG_NAMES,,}" || grep -qxF -- "${1^^}" <<<"${TRIG_NAMES^^}"; }
+triggered() {
+  [ "$TRIG_ALL" = 1 ] || [[ $'\n'${TRIG_NAMES,,} == *$'\n'"${1,,}"$'\n'* ]] || [[ $'\n'${TRIG_NAMES^^} == *$'\n'"${1^^}"$'\n'* ]]
+}
 
 SCAN_OK=0
 repo_json=$(ghout api 'repos/{owner}/{repo}')
