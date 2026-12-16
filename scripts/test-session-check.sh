@@ -83,7 +83,9 @@ expect '60 distinct tag characters in one file, U+202E in a later file' 51 '' \
   'NOTE hidden character U+E0040 at CLAUDE.md:1' \
   'NOTE hidden character U+E0071 at CLAUDE.md:50' \
   'NOTE hidden-character scan stopped at the cap of 50 NOTE lines, in CLAUDE.md'
-out=$(SESSION_CHECK_HIDDEN_TIMEOUT=0.001 run_check); got=$?
+mkdir -p "$WORK/slow"
+printf '#!/bin/bash\nsleep 5\nexec %q "$@"\n' "$(command -v stat)" > "$WORK/slow/stat" && chmod +x "$WORK/slow/stat"
+out=$(PATH="$WORK/slow:$PATH" SESSION_CHECK_HIDDEN_TIMEOUT=0.001 run_check); got=$?
 notes=$(printf '%s\n' "$out" | grep -a -c '^NOTE ')
 verdict=pass
 if [ "$got" -ne 0 ] || [ "$notes" -ge 51 ] || ! grep -a -q -x -E 'NOTE hidden-character scan stopped at the cap of 0\.001s \(exit=(124|137)\)' <<<"$out"; then verdict=FAIL; fails=$((fails + 1)); fi
