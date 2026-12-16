@@ -3377,10 +3377,12 @@ verbatim, except where the Source column states another test.
 | the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
 | an unsplit change on the project path | The project path |
 | approvals come from the user in the asking thread | The project path |
+| a delivered message is queued | The project path and `config/project-instructions.md` |
+| a thread runs long commands in the background | The project path and `config/project-instructions.md` |
 | pull request watching | The combinator thread |
 | pull request watching: a merged task thread stops watching | A task thread |
 | the size of config/project-instructions.md | `jq -Rs length` counts at most 16,000 characters, and the line `characters <file> -> <count>` prints the count |
-| the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place and the pull request description rule |
+| the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place, the pull request description rule and the cloud reply footer rule |
 | the payload's project routing | Harness |
 | no open-session cap in config/CLAUDE.md, config/project-instructions.md or my-harness:task-delegation | none of the three files holds `at most <word> nested sessions` or `at most <word> threads`, in any casing |
 | a dependent thread starts after the merge | The project path |
@@ -3450,6 +3452,7 @@ every 30 minutes`. Each check above the last six reads the skill's body.
 | the literal absolute body-file path and the forms it rules out | passes a local reply's body as `-F body=@<literal absolute path>` and rules out a variable, `~`, a relative path, `--input`, `--body-file`, `-f body=` with a substitution, and standard input |
 | the read-back before a repost | reads the thread back after a timeout or an unclear error before posting again |
 | the footer acceptance is conditioned on the posting path | applies the footer acceptance only where the session's own posting path appends the footer, and states a local reply carries none |
+| a cloud session sends its reply without the footer | has a cloud session send its reply without the Claude Code footer, and never leave a cleared answer unposted for it |
 | the other session's footer rule applies in every session | applies the footer rule for another session's reply in every session |
 | a read-back reply counts as the session's own only on a match | counts a comment the read-back after a timeout finds as the session's own only where its body equals the body file sent, apart from line endings and an appended footer, in the same thread or conversation, by the `gh` account, created after the post attempt began, and handles any other as a new comment |
 | the local deletion endpoints | names `gh api -X DELETE` on the issue comment and review comment endpoints |

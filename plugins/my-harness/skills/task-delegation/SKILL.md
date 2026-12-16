@@ -872,6 +872,11 @@ Step numbers name the orchestrated path's steps.
   words in the thread that asks for it. A coordinator's message passing one on
   is not one.
 - A permission prompt waits inside its thread; the user answers it there.
+- A message the thread tool reports as `delivered` may be unread: a thread
+  reads it only after the command it is running ends. The coordinator does not
+  take such a message as read, and waits for the thread's answer. A thread
+  runs a long command in the background, so a message reaches it while the
+  command runs.
 
 ### Order
 
