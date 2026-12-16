@@ -192,7 +192,7 @@ triggered_labels() {
   done < <(jqr -r '.[] | select(.type == "file") | .path' <<<"$list")
 }
 
-triggered() { [ "$TRIG_ALL" = 1 ] || grep -qixF -- "$1" <<<"$TRIG_NAMES"; }
+triggered() { [ "$TRIG_ALL" = 1 ] || grep -qxF -- "${1,,}" <<<"${TRIG_NAMES,,}" || grep -qxF -- "${1^^}" <<<"${TRIG_NAMES^^}"; }
 
 SCAN_OK=0
 repo_json=$(ghout api 'repos/{owner}/{repo}')
