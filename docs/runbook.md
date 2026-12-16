@@ -1068,9 +1068,15 @@ yet to answer.
    on it and push access from the connected GitHub account.
 2. In **Project settings > General**, set **Coordinator** to Opus, and
    **Threads** to Opus at effort `medium`. The coordinator asks for `fable` at
-   `medium` in the combinator thread's brief.
+   `medium` in the combinator thread's brief, asks again by the full Fable id
+   where the thread tool refuses the alias, and stops where it accepts no
+   Fable model.
 3. Paste the whole of `config/project-instructions.md`, read from `main`, into
-   **Project settings > General > Project instructions**. Paste it again after
+   **Project settings > General > Project instructions**, before the project
+   conversation's first message. In the live trial, instructions set after it
+   reached the coordinator cut off; whether instructions set before it arrive
+   whole is not shown, and a coordinator with a cut-off copy reads the whole
+   text from the project settings. Paste it again after
    each change to the file merges. The field takes up to 16,000 characters,
    and `scripts/test-project-rules.sh` checks the file's size.
 4. In **Project settings > Environment**, pick the cloud environment whose
@@ -1083,13 +1089,19 @@ yet to answer.
    leave it running. Claude Code on the PC is v2.1.302 or later. Where the
    organization requires Trusted Devices, Remote Control is unavailable while
    `DISABLE_TELEMETRY` or `DO_NOT_TRACK` is set; the harness sets neither.
+   In the live trial, the coordinator reported that Claude Code on the PC
+   refused a test thread while both were set. A PC whose installed harness set
+   them runs `scripts/install-local.sh` once this
+   change has merged, before its first test thread, and the desktop app is
+   restarted.
 6. In the project conversation, send the task: the issue or the change, the
    repository, and the base branch where it is not `main`.
-7. It worked where the coordinator's reply carries
-   `decomposition -> nested: <count>, base <base branch>`, the combinator
-   thread opens with `combinator-thread -> base: <base branch>` as its brief's
-   first line, and the combinator reports the combined branch and its draft
-   pull request, or the base branch for a change that does not split.
+7. It worked where the combinator thread's brief opens with
+   `combinator-thread -> base: <base branch>`, the combinator's first report
+   names its model and the code facts, the coordinator's reply then carries
+   `decomposition -> nested: <count>, base <base branch>`, and the combinator
+   reports the combined branch and its draft pull request, or the base branch
+   for a change that does not split.
 8. Answer in the thread that asks. An ADR approval or the release of a held
    change is your own words in the combinator thread, and a permission prompt
    waits inside its own thread. A message to the coordinator answers neither.
@@ -1106,6 +1118,14 @@ yet to answer.
 
 The normal environment is not edited for a trial, and `env/setup.sh` in the
 repository does not change.
+
+A trial tests the branch's payload and pasted instructions. The plugin comes
+from the default branch, since `scripts/bootstrap.sh` adds the marketplace
+`PvtKaefsky/my-harness-wrapper`, so a trial does not show the branch's skills
+live. In the live trial, `verify.sh` printed two lines this setup causes:
+`FAIL plugin contents: … differing=4`, since the plugin comes from `main`, and
+`FAIL deployed copy branch: expected [refs/heads/main] …, actual [refs/heads/release/claude-code-projects]`,
+since the deployed copy is on the branch.
 
 ## Before every commit
 
