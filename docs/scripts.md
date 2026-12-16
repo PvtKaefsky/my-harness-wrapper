@@ -4125,6 +4125,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 | `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
 | `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its ten skills, pull request comments and pictures among them, and its two agents. |
+| `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. |
 
 ## config/settings.json
 
