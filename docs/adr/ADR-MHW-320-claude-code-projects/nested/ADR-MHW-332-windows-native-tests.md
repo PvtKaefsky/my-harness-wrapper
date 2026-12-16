@@ -1,6 +1,6 @@
 # ADR-MHW-332: четыре тестовых скрипта проходят в Git Bash на Windows
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-16
 - Pull request: [#332](https://github.com/PvtKaefsky/my-harness-wrapper/pull/332)
 - Задачи: #331

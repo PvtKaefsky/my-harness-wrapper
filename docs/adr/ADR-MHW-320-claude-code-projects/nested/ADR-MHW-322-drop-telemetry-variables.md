@@ -1,6 +1,6 @@
 # ADR-MHW-322: отказ от доставки DISABLE_TELEMETRY и DO_NOT_TRACK и их удаление при локальной установке
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-15
 - Pull request: [#322](https://github.com/PvtKaefsky/my-harness-wrapper/pull/322)
 - Задачи: #319
