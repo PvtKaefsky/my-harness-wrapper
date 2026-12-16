@@ -3333,6 +3333,11 @@ verbatim, except where the Source column states another test.
 | the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing no nested-session tool |
 | a quoted marker makes no thread | The project path and `config/project-instructions.md` |
 | the coordinator's actions | The coordinator |
+| the combinator starts first | The project path's Order and `config/project-instructions.md` |
+| the combinator reports the code facts | The combinator thread and `config/project-instructions.md` |
+| the coordinator decomposes from the combinator's facts | The project path's Order and `config/project-instructions.md` |
+| the coordinator asks for code facts | The coordinator and `config/project-instructions.md` |
+| the combinator without Docker | The combinator thread and `config/project-instructions.md` |
 | the combinator's actions | The combinator thread |
 | the combinator starts no thread | The combinator thread |
 | a task thread keeps the nested session's rules | A task thread |
@@ -3342,9 +3347,11 @@ verbatim, except where the Source column states another test.
 | the test thread's limits | A test thread |
 | the GPU rule | A test thread |
 | the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
-| the combinator's model | The project path, the combinator's row, the brief's model request and the `fable`-only rule |
+| the combinator's model | The project path, the combinator's row and the brief's model request |
+| a refused alias falls back to the full id | The project path and `config/project-instructions.md` |
 | the combinator states its model | The project path and `config/project-instructions.md` |
 | a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
+| a refused family stops the coordinator | The project path and `config/project-instructions.md` |
 | the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
 | an unsplit change on the project path | The project path |
 | approvals come from the user in the asking thread | The project path |
