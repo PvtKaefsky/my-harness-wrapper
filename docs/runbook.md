@@ -1114,10 +1114,11 @@ yet to answer.
 1. Create a separate cloud environment for the trial, and paste
    `env/setup.sh` into its setup script with the `HARNESS_REF` line set to the
    branch.
-2. Append these lines to that setup script, after the `scripts/bootstrap.sh`
-   call. They copy the deployed clone, give its `my-harness` a version with a
-   trial suffix, replace the marketplace `my-harness-wrapper` with the copy,
-   and install `my-harness` and `deslop-please` from it:
+2. Add these lines to that setup script after the `scripts/bootstrap.sh` call
+   and before its final `exit 0`, since lines after `exit 0` never run. They
+   copy the deployed clone, give its `my-harness` a version with a trial suffix,
+   replace the marketplace `my-harness-wrapper` with the copy, and install
+   `my-harness` and `deslop-please` from it:
 
    ```bash
    TRIAL_PLUGIN=/opt/my-harness-trial-plugin
@@ -1130,6 +1131,9 @@ yet to answer.
    claude plugin marketplace add "$TRIAL_PLUGIN"
    for p in my-harness deslop-please; do claude plugin install "$p@my-harness-wrapper" --scope user --yes; done
    ```
+
+   A cloud thread's session-start check then prints the `FAIL plugin version`
+   line of the table below.
 
 3. Create a Project for the trial under the steps above, with that
    environment in step 4 and the branch's own `config/project-instructions.md`
