@@ -51,7 +51,7 @@ block() {
   printf 'attribution-guard: matched line -> %s\n' "$(sanitize "$1")" >&2
   printf 'attribution-guard: remove that attribution line from the body, then retry.\n' >&2
   if [ "$CLOUD_REPLY" = yes ] && printf '%s\n' "$1" | grep -a -q -i -E 'Generated (with|by)'; then
-    printf 'attribution-guard: end a cloud reply with the plain footer %s as its last line, then retry.\n' "$PLAIN_FOOTER" >&2
+    printf 'attribution-guard: end a cloud reply with the plain footer %s as its last line, with an empty line before the footer or before a --- line above it, then retry.\n' "$PLAIN_FOOTER" >&2
   fi
   deny attribution "$SRC"
   exit 2
