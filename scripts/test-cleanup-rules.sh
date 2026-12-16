@@ -86,5 +86,14 @@ check 'an analysis-only subagent session runs no cleanup' in_section TD 'An anal
 check 'the session-start check names no leftovers' not_in_section SESSIONCHECK 'leftovers'
 check 'the session-start check runs no docker ps' not_in_section SESSIONCHECK 'docker ps'
 
+tracked_executable() { [ "$(git -C "$ROOT" ls-files -s -- "$1" | cut -d' ' -f1)" = 100755 ]; }
+named=0
+while read -r name; do
+  [ -f "$ROOT/scripts/$name" ] || continue
+  named=$((named + 1))
+  check "scripts/$name, named in a rule text, is tracked with mode 100755" tracked_executable "scripts/$name"
+done < <(cat "$ROOT/config/CLAUDE.md" "$ROOT/config/project-instructions.md" "$ROOT"/plugins/*/skills/*/SKILL.md | grep -oE '\b[a-z0-9-]+\.sh\b' | sort -u)
+check 'the rule texts name a harness script' test "$named" -gt 0
+
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
