@@ -1086,6 +1086,8 @@ with a line saying the message was not checked.
 | `^[[:space:]]*Co-Authored-By:.*@([[:alnum:]-]+\.)*anthropic\.com([^[:alnum:].-]\|$)` | A `Co-Authored-By:` line with an `anthropic.com` address. |
 | `^[[:space:]]*Claude-Session:` | Any `Claude-Session:` line. |
 | `^[[:space:]]*(Assisted-by\|Generated-by\|AI-assisted\|Written-by):(.*[^[:alnum:]_-])?(Claude\|Anthropic)([^[:alnum:]_]\|$)` | An `Assisted-by:`, `Generated-by:`, `AI-assisted:` or `Written-by:` line whose text after the colon carries the word `Claude` or `Anthropic` not preceded by a hyphen. |
+| `claude\.ai/code/project/` | A link to a Claude Code Project. |
+| `^[[:space:]]*[_*]*[[:space:]]*Requested[[:space:]]+by[[:space:]].*\[project[[:space:]]+thread\]\(` | The header a Project task thread writes atop a pull request body: a line starting, after whitespace, `_` or `*`, with `Requested by` and holding a Markdown link whose text is `project thread`, whatever its target. |
 
 A `Co-Authored-By:` line naming anyone else passes, a hyphenated name such as
 `Jean-Claude` among them. An `Assisted-by:`, `Generated-by:`, `AI-assisted:` or

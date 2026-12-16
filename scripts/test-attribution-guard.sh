@@ -183,6 +183,35 @@ for neighbour in \
 
 $neighbour")"
 done
+PROJ_LINK='https://claude.ai/code/project/proj_01AbCdEf'
+HEADER="_Requested by **Name** · [project thread]($PROJ_LINK)_"
+printf '%s\n\n%s\n' "$HEADER" "$CLEAN" > header.md
+printf '%s\n\n%s\n' "$CLEAN" "$PROJ_LINK" > project-link.md
+run_case 'pull request tool body, project thread header' 2 "$(tool_in "$HEADER
+
+$CLEAN")"
+run_case 'pull request tool body, bold project thread header linking elsewhere' 2 "$(tool_in "  **Requested by Name · [Project Thread](https://example.com/t/1)**
+
+$CLEAN")"
+run_case 'pull request tool body, project link' 2 "$(tool_in "$CLEAN
+
+$PROJ_LINK")"
+run_case 'create response with a body carrying the project thread header' 2 "$(post_in "$(jq -n --arg b "$HEADER
+
+$CLEAN" '{number:3,html_url:"https://github.com/o/r/pull/3",body:$b}')")" "$RESEND"
+run_case 'create response with a body carrying the project link' 2 "$(post_in "$(jq -n --arg b "$CLEAN
+
+$PROJ_LINK" '{number:3,html_url:"https://github.com/o/r/pull/3",body:$b}')")" "$RESEND"
+run_case 'gh pr create --body-file header.md' 2 "$(bash_in 'gh pr create --title t --body-file header.md')"
+run_case 'gh pr edit --body-file project-link.md' 2 "$(bash_in 'gh pr edit 1 --body-file project-link.md')"
+for neighbour in \
+  'The thread wrote a header, `Requested by Name · [project thread](link)`, into the body.' \
+  'Requested by Name · project thread' \
+  'See https://docs.claude.com/en/docs/claude-code/projects for Projects.'; do
+  run_case "pull request tool body, $neighbour" 0 "$(tool_in "$CLEAN
+
+$neighbour")"
+done
 mkdir -p "$WORK/bare/scripts" && cp "$GUARD" "$WORK/bare/scripts/attribution-guard.sh"
 run_case 'pull request tool body, pattern file absent' 2 "$(tool_in "$CLEAN")" 'so the body was not checked' run_bare
 run_case 'gh pr create --body, clean' 0 "$(bash_in "gh pr create --title t --body \"$CLEAN\"")"
