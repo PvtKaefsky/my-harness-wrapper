@@ -1114,21 +1114,42 @@ yet to answer.
 1. Create a separate cloud environment for the trial, and paste
    `env/setup.sh` into its setup script with the `HARNESS_REF` line set to the
    branch.
-2. Create a Project for the trial under the steps above, with that
+2. Append these lines to that setup script, after the `scripts/bootstrap.sh`
+   call. They copy the deployed clone, give its `my-harness` a version with a
+   trial suffix, replace the marketplace `my-harness-wrapper` with the copy,
+   and install `my-harness` and `deslop-please` from it:
+
+   ```bash
+   TRIAL_PLUGIN=/opt/my-harness-trial-plugin
+   MANIFEST=plugins/my-harness/.claude-plugin/plugin.json
+   cp -a "$HARNESS_DIR" "$TRIAL_PLUGIN"
+   TRIAL_VERSION="$(jq -r .version "$TRIAL_PLUGIN/$MANIFEST")-trial.1"
+   jq --arg v "$TRIAL_VERSION" '.version = $v' "$TRIAL_PLUGIN/$MANIFEST" > /tmp/trial-manifest.json && cp /tmp/trial-manifest.json "$TRIAL_PLUGIN/$MANIFEST"
+   claude plugin uninstall my-harness@my-harness-wrapper --scope user --yes
+   claude plugin marketplace remove my-harness-wrapper
+   claude plugin marketplace add "$TRIAL_PLUGIN"
+   for p in my-harness deslop-please; do claude plugin install "$p@my-harness-wrapper" --scope user --yes; done
+   ```
+
+3. Create a Project for the trial under the steps above, with that
    environment in step 4 and the branch's own `config/project-instructions.md`
    in step 3.
-3. Delete the trial environment when the trial ends.
+4. Delete the trial environment when the trial ends.
 
 The normal environment is not edited for a trial, and `env/setup.sh` in the
-repository does not change.
+repository does not change. Raise the trial suffix for each new trial.
 
-A trial tests the branch's payload and pasted instructions. The plugin comes
-from the default branch, since `scripts/bootstrap.sh` adds the marketplace
-`PvtKaefsky/my-harness-wrapper`, so a trial does not show the branch's skills
-live. In the live trial, `verify.sh` printed two lines this setup causes:
-`FAIL plugin contents: … differing=4`, since the plugin comes from `main`, and
-`FAIL deployed copy branch: expected [refs/heads/main] …, actual [refs/heads/release/claude-code-projects]`,
-since the deployed copy is on the branch.
+A trial tests the branch's payload, pasted instructions and skills. A thread
+loads the installed trial plugin in place of the claude.ai account's copy. The
+coordinator's skills come from the account, so a trial does not show the
+branch's skills in the coordinator. `verify.sh` prints three lines this setup
+causes:
+
+| Line | Cause |
+| --- | --- |
+| `FAIL plugin version: expected my-harness@my-harness-wrapper installed at version [<version>] …, actual [<version>-trial.<n>]` | the trial suffix |
+| `FAIL plugin contents: expected the files under the installPath of …` | the changed `plugin.json` |
+| `FAIL deployed copy branch: expected [refs/heads/main] …, actual [refs/heads/<branch>]` | the deployed copy is on the branch |
 
 ## Before every commit
 
