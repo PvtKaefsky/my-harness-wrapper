@@ -3348,8 +3348,13 @@ verbatim, except where the Source column states another test.
 | --- | --- |
 | the three paths | the skill holds `## The orchestrated path`, `## The project path` and `## The subagent path` |
 | the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing no nested-session tool |
-| a quoted marker makes no thread | The project path |
+| a quoted marker makes no thread | The project path and `config/project-instructions.md` |
 | the coordinator's actions | The coordinator |
+| the combinator starts first | The project path's Order and `config/project-instructions.md` |
+| the combinator reports the code facts | The combinator thread and `config/project-instructions.md` |
+| the coordinator decomposes from the combinator's facts | The project path's Order and `config/project-instructions.md` |
+| the coordinator asks for code facts | The coordinator and `config/project-instructions.md` |
+| the combinator without Docker | The combinator thread and `config/project-instructions.md` |
 | the combinator's actions | The combinator thread |
 | the combinator starts no thread | The combinator thread |
 | a task thread keeps the nested session's rules | A task thread |
@@ -3357,15 +3362,23 @@ verbatim, except where the Source column states another test.
 | the deslop thread | The deslop thread |
 | the test thread's work | A test thread |
 | the test thread's limits | A test thread |
+| the test thread's brief names its repository | A test thread and `config/project-instructions.md` |
+| a test thread works in the repository under test | A test thread and `config/project-instructions.md` |
+| a Docker test keeps line endings | A test thread and `config/project-instructions.md` |
 | the GPU rule | A test thread |
 | the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
 | the combinator's model | The project path, the combinator's row and the brief's model request |
+| a refused alias falls back to the full id | The project path and `config/project-instructions.md` |
+| the combinator states its model | The project path and `config/project-instructions.md` |
+| a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
+| a refused family stops the coordinator | The project path and `config/project-instructions.md` |
+| the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
 | an unsplit change on the project path | The project path |
 | approvals come from the user in the asking thread | The project path |
 | pull request watching | The combinator thread |
 | pull request watching: a merged task thread stops watching | A task thread |
 | the size of config/project-instructions.md | `jq -Rs length` counts at most 16,000 characters, and the line `characters <file> -> <count>` prints the count |
-| the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions and the combined ADR's place |
+| the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place and the pull request description rule |
 | the payload's project routing | Harness |
 | no open-session cap in config/CLAUDE.md, config/project-instructions.md or my-harness:task-delegation | none of the three files holds `at most <word> nested sessions` or `at most <word> threads`, in any casing |
 | a dependent thread starts after the merge | The project path |
