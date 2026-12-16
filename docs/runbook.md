@@ -1082,8 +1082,9 @@ yet to answer.
 4. In **Project settings > Environment**, pick the cloud environment whose
    setup script is `env/setup.sh`, kept under "Deploying a change".
 5. On the PC, in the desktop app's **Settings > Code**, turn on **Let your
-   phone and claude.ai start sessions here**, list each repository folder
-   under it with **Worktree** on in the folder's options, and turn on **Keep
+   phone and claude.ai start sessions here**, list under it the folder of
+   every repository the Project tests, not only the harness's, with
+   **Worktree** on in each folder's options, and turn on **Keep
    this computer awake for Remote Control**. In a terminal instead, run
    `claude remote-control --spawn worktree` in each repository folder and
    leave it running. Claude Code on the PC is v2.1.302 or later. Where the
@@ -1091,9 +1092,11 @@ yet to answer.
    `DISABLE_TELEMETRY` or `DO_NOT_TRACK` is set; the harness sets neither.
    In the live trial, the coordinator reported that Claude Code on the PC
    refused a test thread while both were set. A PC whose installed harness set
-   them runs `scripts/install-local.sh` once this
-   change has merged, before its first test thread, and the desktop app is
-   restarted.
+   them runs `scripts/install-local.sh` once this change has merged, before
+   its first test thread. In the trial, the test thread started once both were
+   removed, without a restart of the desktop app. A test thread's Docker test
+   clones the ref inside the container or with `core.autocrlf=false`: a
+   Windows checkout's CRLF endings broke scripts in the Linux container.
 6. In the project conversation, send the task: the issue or the change, the
    repository, and the base branch where it is not `main`.
 7. It worked where the combinator thread's brief opens with
