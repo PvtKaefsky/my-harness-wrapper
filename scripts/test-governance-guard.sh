@@ -163,7 +163,7 @@ check 'hooks.json keeps the web-gate entries' \
   jq -e '([.hooks.PreToolUse[], .hooks.PostToolUse[] | select(any(.hooks[]; .command | contains("web-guidance-gate.sh"))) | .matcher] == ["Skill|Bash","Skill"]) and ([.hooks[][] | .hooks[] | select(.command | contains("governance-guard.sh")) | .timeout == 10] == [true])' "$HOOKS"
 
 mkdir -p only
-ln -s "$(command -v bash)" only/bash && ln -s "$(command -v jq)" only/jq
+ln -s "$(command -v bash)" only/bash && ln -s "$(realpath "$(command -v jq)")" only/jq
 RUNNER=(env PATH="$WORK/only" "$BASH" "$GUARD")
 check 'PATH with only bash and jq: deny cat ~/.netrc' denied "$(pre Bash command 'cat ~/.netrc')" B1
 check 'PATH with only bash and jq: ask Edit .claude/settings.json' asks "$(pre Edit file_path .claude/settings.json)"

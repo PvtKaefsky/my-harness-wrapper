@@ -31,6 +31,8 @@ run_check() {
   PATH="$WORK/os:$PATH" CLAUDE_CONFIG_DIR="$WORK/config" HARNESS_DIR="$WORK/harness" GIT_CEILING_DIRECTORIES="$WORK" bash "${1:-$CHECK}" 2>&1
 }
 
+masked() { printf '%s' "$1" | LC_ALL=C tr '\000-\037\177-\377' '?'; }
+
 expect() {
   local label=$1 want=$2 out got notes verdict=pass line
   out=$(run_check "${3:-}"); got=$?
@@ -50,7 +52,7 @@ printf 'ignored/\n' > .gitignore
 printf 'one\ntwo\n' | tee CLAUDE.md a/b/AGENTS.md .claude/skills/s/SKILL.md > /dev/null
 printf '{}\n' > .mcp.json
 printf 'a%sb\n' "$RLO" | tee README.md ignored/AGENTS.md a/NOTAGENTS.md .claude/notes.txt > /dev/null
-TOP=$(git rev-parse --show-toplevel)
+TOP=$(masked "$(git rev-parse --show-toplevel)")
 expect 'clean repository, U+202E only in ignored and unscanned files' 0 '' \
   "hidden-character scan $TOP -> git ls-files exit=0 files=4 bytes=27 notes=0"
 
@@ -64,7 +66,7 @@ expect 'the same repository from its subdirectory' 1 '' 'NOTE hidden character U
 repo 'a&b'
 mkdir "x${RLO}y"
 printf 'a%sb\n' "$RLO" > "x${RLO}y/AGENTS.md"
-TOP=$(git rev-parse --show-toplevel)
+TOP=$(masked "$(git rev-parse --show-toplevel)")
 expect 'an ampersand in the repository path and U+202E in a directory name' 1 '' \
   'NOTE hidden character U+202E at x???y/AGENTS.md:1' \
   "hidden-character scan $TOP -> git ls-files exit=0 files=1 bytes=6 notes=1"
@@ -83,7 +85,9 @@ expect '60 distinct tag characters in one file, U+202E in a later file' 51 '' \
   'NOTE hidden character U+E0040 at CLAUDE.md:1' \
   'NOTE hidden character U+E0071 at CLAUDE.md:50' \
   'NOTE hidden-character scan stopped at the cap of 50 NOTE lines, in CLAUDE.md'
-out=$(SESSION_CHECK_HIDDEN_TIMEOUT=0.001 run_check); got=$?
+mkdir -p "$WORK/slow"
+printf '#!/bin/bash\nsleep 5\nexec %q "$@"\n' "$(command -v stat)" > "$WORK/slow/stat" && chmod +x "$WORK/slow/stat"
+out=$(PATH="$WORK/slow:$PATH" SESSION_CHECK_HIDDEN_TIMEOUT=0.001 run_check); got=$?
 notes=$(printf '%s\n' "$out" | grep -a -c '^NOTE ')
 verdict=pass
 if [ "$got" -ne 0 ] || [ "$notes" -ge 51 ] || ! grep -a -q -x -E 'NOTE hidden-character scan stopped at the cap of 0\.001s \(exit=(124|137)\)' <<<"$out"; then verdict=FAIL; fails=$((fails + 1)); fi
@@ -148,7 +152,7 @@ expect 'a 5 MiB file after a 6-byte one' 2 '' \
 mkdir -p "$WORK/plain" && cd "$WORK/plain" || exit 1
 printf 'a%sb\n' "$RLO" > AGENTS.md
 expect 'a directory outside a git repository' 0 '' \
-  "git -C $PWD rev-parse --show-toplevel -> exit=128, hidden-character scan not run"
+  "git -C $(masked "$PWD") rev-parse --show-toplevel -> exit=128, hidden-character scan not run"
 
 D_URL=https://github.com/Bor4brn/deslop-please
 D_REV=cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0
@@ -160,7 +164,7 @@ printf '#!/bin/bash\necho 0.5.2\n' > "$WORK/stubs/scip-typescript"
 printf '#!/bin/bash\n' > "$WORK/stubs/deslop-please"
 chmod +x "$WORK/stubs/"*
 STUB_LIST="deslop-please v0.1.6 ($D_URL?rev=$D_REV#cfabfb9e):" PATH="$WORK/stubs:$PATH" expect 'deslop-please installed at the pin, scip-python --version exiting 1' 0 '' \
-  "command -v deslop-please -> $WORK/stubs/deslop-please" \
+  "command -v deslop-please -> $(masked "$WORK/stubs/deslop-please")" \
   "cargo install --list -> exit=0 line=[deslop-please v0.1.6 ($D_URL?rev=$D_REV#cfabfb9e):]" \
   "cargo install --list names $D_URL?rev=$D_REV -> yes" \
   'scip-python --version -> exit=1 value=[SyntaxError: Invalid regular expression]' \
@@ -192,10 +196,10 @@ rm -rf "$WORK/harness/config"
 mkdir -p "$WORK/copy/scripts" && cp "$CHECK" "$WORK/copy/scripts/session-check.sh"
 cd "$WORK/nested" || exit 1
 expect 'hidden-chars.sh absent beside the script' 0 "$WORK/copy/scripts/session-check.sh" \
-  "hidden-character scan -> not run, $WORK/copy/scripts/../git-hooks/lib/hidden-chars.sh could not be read"
+  "hidden-character scan -> not run, $(masked "$WORK/copy/scripts/../git-hooks/lib/hidden-chars.sh") could not be read"
 mkdir -p "$WORK/copy/git-hooks/lib" && cp "$(dirname "$CHECK")/../git-hooks/lib/hidden-chars.sh" "$WORK/copy/git-hooks/lib/"
 expect 'hidden-chars.tsv absent beside the script' 0 "$WORK/copy/scripts/session-check.sh" \
-  "hidden-character scan -> not run, $WORK/copy/scripts/../git-hooks/lib/hidden-chars.tsv could not be applied"
+  "hidden-character scan -> not run, $(masked "$WORK/copy/scripts/../git-hooks/lib/hidden-chars.tsv") could not be applied"
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
