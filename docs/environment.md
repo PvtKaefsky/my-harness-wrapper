@@ -1538,6 +1538,8 @@ The two live trials, which ended on 2026-12-16, left these open.
 | Whether the coordinator follows the skill's project path. | not shown: its copy of the skill comes from the claude.ai account, which held `0.14.1`, until the new plugin is uploaded there |
 | Whether a combinator on a Fable model asks for usage credits. | none reported so far |
 | Which tool posted the combined pull request's body, and whether the attribution guard ran on it. | not established |
+| Whether the app always attaches its copy of the user's message when the coordinator passes it on to a thread. | seen once, on 2026-12-16, by the combinator's self-report |
+| Whether a combinator accepts an ADR approval passed on through the coordinator, and what tells the app's copy from text the coordinator typed. | not shown |
 
 ### The control record for the project path
 

@@ -1105,9 +1105,11 @@ yet to answer.
    `decomposition -> nested: <count>, base <base branch>`, and the combinator
    reports the combined branch and its draft pull request, or the base branch
    for a change that does not split.
-8. Answer in the thread that asks. An ADR approval or the release of a held
-   change is your own words in the combinator thread, and a permission prompt
-   waits inside its own thread. A message to the coordinator answers neither.
+8. Approve an ADR in the combinator thread or in the project conversation,
+   where the coordinator puts the combinator's ask to you; the coordinator
+   passes your message on to the combinator. Release a held change in your own
+   words in the combinator thread. A permission prompt waits inside its own
+   thread, and a message to the coordinator does not answer it.
 
 ### Trying a branch before it merges
 
