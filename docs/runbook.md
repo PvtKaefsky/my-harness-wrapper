@@ -1077,8 +1077,10 @@ yet to answer.
    reached the coordinator cut off; whether instructions set before it arrive
    whole is not shown, and a coordinator with a cut-off copy reads the whole
    text from the project settings. Paste it again after
-   each change to the file merges. The field takes up to 16,000 characters,
-   and `scripts/test-project-rules.sh` checks the file's size.
+   each change to the file merges. The field takes up to 32,768 characters
+   by the report of 2026-12-17 in `docs/environment.md`, while the Projects
+   page states 16,000, and `scripts/test-project-rules.sh` checks the file's
+   size against 32,768.
 4. In **Project settings > Environment**, pick the cloud environment whose
    setup script is `env/setup.sh`, kept under "Deploying a change".
 5. On the PC, in the desktop app's **Settings > Code**, turn on **Let your

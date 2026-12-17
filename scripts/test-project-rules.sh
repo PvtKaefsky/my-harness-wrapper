@@ -71,7 +71,7 @@ size_ok() {
   local n
   n=$(jq -Rs length "$INSTRUCTIONS" 2>/dev/null)
   echo "  characters $INSTRUCTIONS -> ${n:-unreadable}"
-  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -le 16000 ]
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -le 32768 ]
 }
 
 check 'the three paths' has TD '## The orchestrated path' '## The project path' '## The subagent path'
