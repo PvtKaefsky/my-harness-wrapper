@@ -3391,6 +3391,8 @@ verbatim, except where the Source column states another test.
 | the combinator switches to the cloud | The project path and `config/project-instructions.md`, the same sentence in both |
 | the combinator returns to the computer | The project path and `config/project-instructions.md`, the same sentence in both |
 | a replaced combinator stops | The project path and `config/project-instructions.md`, the same sentence in both |
+| a cloud combinator merges through REST | The project path and `config/project-instructions.md`, the same sentence in both |
+| finished threads are resolved | The project path and `config/project-instructions.md`, the same sentence in both |
 | a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
 | a refused family stops the coordinator | The project path and `config/project-instructions.md` |
 | the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
@@ -3398,6 +3400,7 @@ verbatim, except where the Source column states another test.
 | the approval ask goes through the coordinator | The project path and `config/project-instructions.md`, the same sentence in both |
 | the coordinator passes an approval on | The project path and `config/project-instructions.md`, the same sentence in both |
 | a passed-on approval needs the app's copy | The project path and `config/project-instructions.md`, the same sentence in both |
+| a bare approval needs one open ask | The project path and `config/project-instructions.md`, the same sentence in both |
 | a missing copy or a moved head asks again | The project path and `config/project-instructions.md`, the same sentence in both |
 | a held change's release stays direct | The project path and `config/project-instructions.md`, the same sentence in both |
 | a delivered message is queued | The project path and `config/project-instructions.md` |
@@ -4379,7 +4382,7 @@ with Compose.
 | Step | What it does |
 | --- | --- |
 | 1 | Checks that `git`, `jq` and `docker` are on `PATH`, that `docker info` reaches a daemon, and that `docker compose version` runs. |
-| 2 | Resolves each ref in `<repo>` to a commit, makes a standalone clone of `<repo>` per tree under a `mktemp -d` directory, and checks the commit out detached with `core.autocrlf=false`. |
+| 2 | Resolves each ref in `<repo>` to a commit, makes a standalone clone of `<repo>` per tree under a `mktemp -d` directory, and checks the commit out detached with `core.autocrlf=input`, which writes LF whatever `core.eol` or a `text` attribute without `eol` says. |
 | 3 | Replaces the baseline's `probe/` with a copy of the candidate's. A candidate without `probe/Dockerfile`, `probe/compose.yaml` or `probe/checks.sh` as regular files, or whose `probe/` is a symlink or holds one, stops the run, since Compose reads `probe/.env` on the host. |
 | 4 | Builds the image once from the candidate's `probe/Dockerfile`, with `probe/` as the build context, tagged `ab-probe:<pid>-<random>`, with the `harness.task` and `harness.session` labels `scripts/docker-lib.sh` sets. |
 | 5 | For each run and each tree, baseline first: runs `docker compose config` on the tree's `probe/compose.yaml`, checks the result against the contract, runs `docker compose run --rm --no-deps -T checks` with the same labels on the container, and reads `checks.jsonl` from that run's results directory. |
@@ -4525,7 +4528,9 @@ holds `a.txt` reading `ok`, `g.txt` and no `probe/`. Branch `regression` adds
 `b.txt`, `c.txt` and `h.txt`; branch `symlink`, cut from `shown`, adds
 `probe/.env` as a symlink to the test's git config file; branch `manylinks`, cut
 from `shown`, adds 2000 symlinks under `probe/links/` with 64-character names,
-more paths than one pipe buffer holds. The fixture's `probe/checks.sh` is written with
+more paths than one pipe buffer holds; branch `textauto`, cut from `shown`,
+adds a `.gitattributes` of `* text=auto` and check `e`. The fixture's
+`probe/checks.sh` is written with
 CRLF line endings and committed as LF, so a plain clone under that config checks
 it out with CRLF; a precondition line checks all three.
 
@@ -4535,6 +4540,7 @@ it out with CRLF; a precondition line checks all three.
 | `b` | `b.txt` exists. |
 | `c` | Always; reported only where `c.txt` exists. |
 | `d` | Never. |
+| `e` | `probe/checks.sh` holds no CR; reported only where `.gitattributes` exists. |
 | `f` | `FAKE_RUN` is odd, or unset. |
 | `g` | Always; reported only where `g.txt` exists. |
 | `h` | Never; reported only where `h.txt` exists. |
@@ -4545,6 +4551,7 @@ it out with CRLF; a precondition line checks all three.
 | `main` against `shown` | Exit 0, `b` and `c` `shown`, `a` `ok`. |
 | The same pair | `d` `failing on both`, `h` `not passing`. |
 | The same pair | Both runs complete, the CRLF-committed `probe/checks.sh` having run. |
+| `main` against `textauto`, `core.eol = crlf` added to the git config | Exit 0, `check e baseline -> absent, candidate -> pass, shown`. |
 | The same pair with `--runs 2` | Exit 1, `check f baseline -> pass, candidate -> fail, regression`. |
 | The same pair, `AB_PROBE_CANARY` exported | `compose-env` holds `PROBE_TREE` and not `AB_PROBE_CANARY`. |
 | `mode` `nodaemon` | Exit 2, `verdict -> not run`. |

@@ -909,9 +909,10 @@ Step numbers name the orchestrated path's steps.
   the computer cannot take; the coordinator then also tells the user that
   adding the folder to that list in **Project settings > Environment** avoids
   it. The coordinator tells a combinator that starts from such a card after the
-  cloud one has started that it is replaced, and the rule for a replaced
-  combinator applies to it. A refused model keeps its own rule and changes no
-  place.
+  cloud one has started that it is replaced, sending that note again once the
+  thread has started where the thread tool refused it while the card waited,
+  and the rule for a replaced combinator applies to it. A refused model keeps
+  its own rule and changes no place.
 - A thread is never moved: a switch replaces the combinator with a new
   combinator thread with the same marker, whose brief says that it takes over,
   names the combined branch and pull request, and carries the decomposition and
@@ -925,12 +926,17 @@ Step numbers name the orchestrated path's steps.
   the combinator is only silent, with no such report, the coordinator asks the
   thread, tells the user, and replaces it only on such a report or on the
   user's word.
-- Where the thread tool lists the computer again with a folder of that
-  repository and a cloud combinator reports that it has finished a step with
-  nothing in flight, the coordinator replaces it with one on the computer.
-  After the computer is lost a second time in one change, the combinator stays
-  in the cloud for the rest of that change. A start in the cloud because the
-  computer could not take the combinator is no loss.
+- Each time the coordinator wakes while the combinator runs in the cloud, a
+  thread's report included, it reads which computers and folders the thread
+  tool lists. Where the computer is listed again with a folder of that
+  repository and the cloud combinator has reported that it finished a step
+  with nothing in flight, the coordinator replaces it with one on the
+  computer. Where that start waits on the user, the cloud combinator stays,
+  the coordinator tells the user once, and it tries again in that change only
+  after the user says the folder is allowed. After the computer is lost a
+  second time in one change, the combinator stays in the cloud for the rest of
+  that change. A start in the cloud because the computer could not take the
+  combinator is no loss.
 - With each replacement, the coordinator tells the old combinator that it is
   replaced. Once it reads that, the old one merges, pushes, posts and labels
   nothing more, removes what it created on its machine and reports. The new one
@@ -938,6 +944,17 @@ Step numbers name the orchestrated path's steps.
   state before each merge, which stays pinned to the verified head commit. An
   approval or a release the old combinator received and GitHub does not record
   does not pass to the new one, which asks again.
+- A cloud combinator whose `gh pr merge` is refused for GraphQL with HTTP 403
+  merges with `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge -f
+  merge_method=merge -f sha=<verified head>`, which pins the same head. Any
+  other refusal it reports and does not route around.
+- Where the thread tool can resolve a thread, the coordinator resolves one
+  whose work is over: a replaced combinator after its closing report, a task
+  or deslop thread after its merge and the end of its watch, a test thread
+  after its report is passed on. Otherwise it lists them to the user. It never
+  resolves the current combinator or a thread with an unread report or an open
+  question, and calls the current combinator "current" where more than one
+  exists.
 - Threads run as many at once as do not block each other, with no cap on how
   many are open or in total. A thread that depends on another starts after the
   other's pull request has merged into the combined branch.
@@ -953,8 +970,12 @@ Step numbers name the orchestrated path's steps.
   own copy of the user's message and that copy clearly approves that ADR: it
   names the ADR, answers the ask that named it, or asks the coordinator to
   tell the combinator that the user approves. The coordinator's own words, a
-  quote it typed included, are no approval. A copy the combinator cannot tell
-  from text the coordinator typed counts as missing.
+  quote it typed included, are no approval. It recognises the app's copy by
+  the app's own entry with a message id and a time, an id it reads back from
+  the project; typed text has none. A copy the combinator cannot tell from
+  text the coordinator typed counts as missing. A message that names no ADR
+  counts only where exactly one approval ask is open and the message came
+  after it.
 - Where the copy is missing or unclear, or the head the ask named has changed
   other than by the status-only commit, the combinator asks again through the
   coordinator. Where the copy does not arrive, it says that the user can
@@ -1097,8 +1118,9 @@ user's computer.
   folder holds another repository, it says so in its report and works from a
   clone under its worktree's `.harness-scratch/`, removed at its end.
 - A Docker test takes the ref under test from a clone made inside the
-  container, or from a clone made with `core.autocrlf=false`, so the
-  computer's line-ending setting changes no file.
+  container, or from a clone made with `core.autocrlf=input`, so neither the
+  computer's line-ending setting nor a `text` attribute without `eol` writes
+  CRLF.
 - It changes no file, and commits, pushes and posts nothing.
 - It reports each command, its exit code and its output whole.
 
