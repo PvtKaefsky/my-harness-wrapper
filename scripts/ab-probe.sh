@@ -53,8 +53,8 @@ trap cleanup EXIT
 clone() {
   local name=$1 ref=$2 sha
   sha=$(git -C "$REPO" rev-parse --verify --quiet "$ref^{commit}") || notrun "git rev-parse $ref -> not a commit, probe not run"
-  git clone -q --no-checkout -c core.autocrlf=false "$REPO" "$SCRATCH/$name" 2>&1 || notrun "git clone $REPO -> exit=$?, probe not run"
-  git -C "$SCRATCH/$name" -c core.autocrlf=false checkout -q --detach "$sha" 2>&1 || notrun "git checkout $sha -> exit=$?, probe not run"
+  git clone -q --no-checkout -c core.autocrlf=input "$REPO" "$SCRATCH/$name" 2>&1 || notrun "git clone $REPO -> exit=$?, probe not run"
+  git -C "$SCRATCH/$name" -c core.autocrlf=input checkout -q --detach "$sha" 2>&1 || notrun "git checkout $sha -> exit=$?, probe not run"
   echo "$name -> $ref at $sha"
 }
 

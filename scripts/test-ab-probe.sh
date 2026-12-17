@@ -136,6 +136,10 @@ git checkout -q -b manylinks shown
 long=$(printf 'x%.0s' $(seq 60))
 for i in $(seq 2000); do printf '120000 %s\tprobe/links/%s%04d\n' "$link" "$long" "$i"; done | git update-index --index-info
 git commit -q -m manylinks
+git checkout -q -b textauto shown
+printf '* text=auto\n' > .gitattributes
+printf '%s\r\n' 'if [ -f .gitattributes ]; then check e test -z "$(tr -cd '"'"'\r'"'"' < probe/checks.sh)"; fi' >> probe/checks.sh
+git add .gitattributes probe/checks.sh && git commit -q -m textauto
 git checkout -q shown
 
 cr=$'\r'
@@ -184,6 +188,10 @@ expect 'a check failing on both trees, and one absent on the baseline and failin
 expect 'the CRLF-checked-out probe/checks.sh runs' 0 "$R" main shown -- \
   'run baseline 1 -> exit=0, checks=5' \
   'run candidate 1 -> exit=0, checks=7'
+
+printf '[core]\n\tautocrlf = true\n\teol = crlf\n' > "$WORK/gitconfig-eol"
+GIT_CONFIG_GLOBAL="$WORK/gitconfig-eol" expect 'a probe/checks.sh under * text=auto and core.eol=crlf checks out with LF' 0 "$R" main textauto -- \
+  'check e baseline -> absent, candidate -> pass, shown'
 
 expect '--runs 2, a check passing once and failing once on each tree' 1 "$R" main shown --runs 2 -- \
   'check f baseline -> pass, candidate -> fail, regression' \
