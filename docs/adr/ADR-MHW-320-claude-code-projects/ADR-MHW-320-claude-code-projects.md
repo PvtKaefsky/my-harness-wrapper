@@ -3,14 +3,14 @@
 - Статус: На рассмотрении
 - Дата: 2026-12-16
 - Pull request: [#320](https://github.com/PvtKaefsky/my-harness-wrapper/pull/320)
-- Задачи: #317, #318, #319, #326, #328, #329, #331
+- Задачи: #317, #318, #319, #326, #328, #329, #331, #336
 - Ответственный: PvtKaefsky
 
 ## Постановка задачи
 
 Изменение ставило три цели:
 
-- [#317](https://github.com/PvtKaefsky/my-harness-wrapper/issues/317): добавить в правила делегирования путь через Claude Code Project, где беседа проекта, координатор, запускает потоки в облаке или на компьютере `PvtKaefsky` через Remote Control. Вложенную сессию запускает только `mcp__ccd_session__start_session` приложения для рабочего стола и только по словам, набранным в этой сессии, поэтому работа с телефона или другого компьютера её не запускает.
+- [#317](https://github.com/PvtKaefsky/my-harness-wrapper/issues/317): добавить в правила делегирования путь через Claude Code Project, где беседа проекта, координатор, запускает потоки в облаке или на компьютере `PvtKaefsky` через Remote Control. Вложенную сессию запускает только `mcp__ccd_session__start_session` приложения для рабочего стола, и только в ходе, который открыло сообщение `PvtKaefsky` в этой сессии. Такой ход открывает и сообщение, пришедшее через Remote Control, если выполнены условия приложения, записанные в [ADR-MHW-337](nested/ADR-MHW-337-session-start-conditions.md).
 - [#318](https://github.com/PvtKaefsky/my-harness-wrapper/issues/318): снять предел в четыре открытые вложенные сессии, на котором ждут независимые части.
 - [#319](https://github.com/PvtKaefsky/my-harness-wrapper/issues/319): перестать доставлять `DISABLE_TELEMETRY` и `DO_NOT_TRACK`, из-за которых сессии не подключаются к Remote Control по умолчанию.
 
@@ -51,6 +51,7 @@
 - Шесть скриптов, которые правила вызывают без `bash`, хранятся с режимом `100755`, и `scripts/test-cleanup-rules.sh` это закрепляет ([ADR-MHW-327](nested/ADR-MHW-327-executable-scripts.md)).
 - Страж атрибуции блокирует заголовок `Requested by … project thread` и ссылку на Project. Облачная сессия отправляет ответ на комментарий без подвала, потому что путь публикации добавляет его сам; при блокировке по строке `Generated` страж подсказывает именно это ([ADR-MHW-330](nested/ADR-MHW-330-project-thread-header.md), [ADR-MHW-333](nested/ADR-MHW-333-second-trial-results.md)).
 - Сообщение потоку, для которого инструмент вернул `delivered`, ещё не прочитано: поток читает его после конца текущей команды, а долгие команды запускает в фоне ([ADR-MHW-333](nested/ADR-MHW-333-second-trial-results.md)).
+- Оркестратор на рабочем столе до первого запуска вложенной сессии проверяет условия приложения: без `cwd` для собственной папки проекта; через Remote Control без `cwd`, `host`, `preset` и `environment`, без своего запланированного задания и только в ходе, который открыло сообщение `PvtKaefsky`. После отказа он одним сообщением называет `PvtKaefsky` всё, что осталось сделать ([ADR-MHW-337](nested/ADR-MHW-337-session-start-conditions.md)).
 - `scripts/labels.sh` сопоставляет текст в bash без `grep`, а четыре теста больше не зависят от особенностей Git Bash ([ADR-MHW-332](nested/ADR-MHW-332-windows-native-tests.md)).
 - `docs/runbook.md` описывает настройку Project и пробу ветки до слияния, `docs/environment.md` хранит факты, ответы испытаний и запись контроля проектного пути ([ADR-MHW-324](nested/ADR-MHW-324-document-claude-code-projects.md), [ADR-MHW-333](nested/ADR-MHW-333-second-trial-results.md)).
 
@@ -86,6 +87,7 @@
 | Границы расширены двумя дефектами стража атрибуции из первого испытания | [#330](https://github.com/PvtKaefsky/my-harness-wrapper/pull/330) исправляет [#328](https://github.com/PvtKaefsky/my-harness-wrapper/issues/328) и [#329](https://github.com/PvtKaefsky/my-harness-wrapper/issues/329) |
 | Второе испытание с плагином ветки: облачные ответы идут через `gh api`, сообщения потоку ставятся в очередь | [#333](https://github.com/PvtKaefsky/my-harness-wrapper/pull/333) меняет решения #325 и #330: одна подсказка стража, ответ без подвала, правило о `delivered`, установка плагина ветки в пробную среду |
 | Границы расширены падениями четырёх тестов на Windows | [#332](https://github.com/PvtKaefsky/my-harness-wrapper/pull/332) исправляет [#331](https://github.com/PvtKaefsky/my-harness-wrapper/issues/331) |
+| Границы расширены условиями запуска вложенной сессии, которые оркестратор узнавал по одному отказу | [#337](https://github.com/PvtKaefsky/my-harness-wrapper/pull/337) исправляет [#336](https://github.com/PvtKaefsky/my-harness-wrapper/issues/336) и уточняет постановку [#317](https://github.com/PvtKaefsky/my-harness-wrapper/issues/317): вложенную сессию запускает и сообщение `PvtKaefsky`, пришедшее через Remote Control |
 
 ## Итоги
 
@@ -134,3 +136,4 @@
 | [ADR-MHW-330](nested/ADR-MHW-330-project-thread-header.md) | [#330](https://github.com/PvtKaefsky/my-harness-wrapper/pull/330) | Страж блокирует заголовок потока Project и пропускает облачный ответ |
 | [ADR-MHW-332](nested/ADR-MHW-332-windows-native-tests.md) | [#332](https://github.com/PvtKaefsky/my-harness-wrapper/pull/332) | Четыре теста проходят в Git Bash на Windows |
 | [ADR-MHW-333](nested/ADR-MHW-333-second-trial-results.md) | [#333](https://github.com/PvtKaefsky/my-harness-wrapper/pull/333) | Второе испытание, одна подсказка о подвале и очередь сообщений потокам |
+| [ADR-MHW-337](nested/ADR-MHW-337-session-start-conditions.md) | [#337](https://github.com/PvtKaefsky/my-harness-wrapper/pull/337) | Условия запуска вложенной сессии в приложении для рабочего стола |
