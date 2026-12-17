@@ -908,7 +908,10 @@ Step numbers name the orchestrated path's steps.
   card for a folder outside **Folders Claude can use without asking**, is one
   the computer cannot take; the coordinator then also tells the user that
   adding the folder to that list in **Project settings > Environment** avoids
-  it. A refused model keeps its own rule and changes no place.
+  it. The coordinator tells a combinator that starts from such a card after the
+  cloud one has started that it is replaced, and the rule for a replaced
+  combinator applies to it. A refused model keeps its own rule and changes no
+  place.
 - A thread is never moved: a switch replaces the combinator with a new
   combinator thread with the same marker, whose brief says that it takes over,
   names the combined branch and pull request, and carries the decomposition and
