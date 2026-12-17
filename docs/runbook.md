@@ -1093,8 +1093,10 @@ yet to answer.
    In **Project settings > Environment**, add the same folders to **Folders
    Claude can use without asking**: a start in any other folder waits on an
    **Allow Claude to work in a folder on your computer** card, and the
-   coordinator then starts the combinator in the cloud. A thread on the PC
-   loads the harness installed there, so a PC whose install is older than the
+   coordinator then starts the combinator in the cloud. A combinator in the
+   cloud moves back to the PC only when a thread's report or a message wakes
+   the coordinator; with nothing reporting, no timer moves it. A thread on the
+   PC loads the harness installed there, so a PC whose install is older than the
    pasted instructions follows the instructions for what its skill lacks; run
    `scripts/install-local.sh` after each merge. In a terminal instead, run
    `claude remote-control --spawn worktree` in each repository folder and
@@ -1108,9 +1110,7 @@ yet to answer.
    removed, without a restart of the desktop app. A test thread's Docker test
    clones the ref inside the container or with `core.autocrlf=input`: a
    Windows checkout's CRLF endings broke scripts in the Linux container, and
-   `core.autocrlf=false` still writes CRLF under a `text` attribute. A
-   combinator in the cloud moves back to the PC only when a thread's report or
-   a message wakes the coordinator; with nothing reporting, no timer moves it.
+   `core.autocrlf=false` still writes CRLF under a `text` attribute.
 6. In the project conversation, send the task: the issue or the change, the
    repository, and the base branch where it is not `main`.
 7. It worked where the combinator thread's brief opens with `combinator-thread
