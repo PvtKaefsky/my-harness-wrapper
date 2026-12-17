@@ -3323,6 +3323,18 @@ names, verbatim, except where the Source column states another test.
 | a missing ponytail skips the pass | Git workflow |
 | the orchestrator sends comment changes to a nested session | `my-harness:pull-request-comments` |
 | the fallback names the subagent path | Harness |
+| the start conditions are checked together | `my-harness:task-delegation` |
+| the folder argument checks: no cwd for the project folder | `my-harness:task-delegation` |
+| the folder argument checks: none over Remote Control | `my-harness:task-delegation` |
+| the folder argument checks: another repository goes in the brief | `my-harness:task-delegation` |
+| the folder argument checks: none on a proposal card | `my-harness:task-delegation` |
+| the scheduled job checks: a job blocks every start | `my-harness:task-delegation` |
+| the scheduled job checks: an agreed job is deleted before a start | `my-harness:task-delegation` |
+| the scheduled job checks: another job is deleted on the user's word | `my-harness:task-delegation` |
+| the turn checks: a start needs a turn the user opened | `my-harness:task-delegation` |
+| the turn checks: not in the turn that deleted the job | `my-harness:task-delegation` |
+| a refusal leads to one message | `my-harness:task-delegation` |
+| a later part goes as a message | `my-harness:task-delegation` |
 | the subagent path checks: references/routing.md is absent | no `skills/task-delegation/references/routing.md` in the plugin |
 | the subagent path checks: no routing table is named | no file under the plugin's `skills/task-delegation/`, `agents/` or `evals/` holds `routing table`, `routing.md`, `coding table` or `analysis table`, in any casing |
 | the subagent path checks: a subtask goes to the general agent for its kind | `my-harness:task-delegation` |
