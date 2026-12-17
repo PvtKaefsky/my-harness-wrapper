@@ -79,6 +79,18 @@ check 'the ponytail decline grounds' in_section GIT 'A finding is declined only 
 check 'a missing ponytail skips the pass' in_section GIT 'Where the skill cannot be invoked, the pass is skipped, the merge goes ahead on the reviewers'"'"' approval alone, and the report names each branch whose pass was skipped.'
 check 'the orchestrator sends comment changes to a nested session' in_section PRC 'a change a comment or a failed CI check asks for, once clear or released, goes to a nested session'
 check 'the fallback names the subagent path' in_section HARNESS 'it does each part through the subagents the subagent path of the skill names, and says so in its first reply.'
+check 'the start conditions are checked together' in_section TD 'The orchestrator checks all of them in one pass, before its first start call, and does not learn them from refusals.'
+check 'the folder argument checks: no cwd for the project folder' in_section TD 'A start passes no `cwd` for the project'"'"'s own folder: `source_branch` and `use_worktree` give its worktree.'
+check 'the folder argument checks: none over Remote Control' in_section TD 'Over Remote Control a start passes no `cwd`, `host`, `preset` or `environment`.'
+check 'the folder argument checks: another repository goes in the brief' in_section TD 'For a part in another repository, the brief names that repository and its folder, and the nested session makes its worktree there.'
+check 'the folder argument checks: none on a proposal card' in_section TD 'A proposal card carries none of `cwd`, `host`, `preset` or `environment`.'
+check 'the scheduled job checks: a job blocks every start' in_section TD 'Over Remote Control, a scheduled job or `/loop` in the orchestrator'"'"'s session blocks every start. The orchestrator creates none on its own.'
+check 'the scheduled job checks: an agreed job is deleted before a start' in_section TD 'Where the user asks for one, the orchestrator tells the user so, and that it deletes the job once no nested session is running or before a start is needed.'
+check 'the scheduled job checks: another job is deleted on the user'"'"'s word' in_section TD 'A job it has no such agreement for is deleted only when the user says so.'
+check 'the turn checks: a start needs a turn the user opened' in_section TD 'Over Remote Control, a start needs a turn a user'"'"'s message opened.'
+check 'the turn checks: not in the turn that deleted the job' in_section TD 'Deleting the job in that turn does not help: a start is accepted only in a later turn.'
+check 'a refusal leads to one message' in_section TD 'It checks the remaining start conditions, removes those it may remove without the user'"'"'s word, and proposes the session with the same brief where the tool offers a proposal. It tells the user in one message everything left to do, the one new message that starts the sessions included'
+check 'a later part goes as a message' in_section TD 'A later part of the same task may go, in a brief of the same form, as a message to an open nested session whose pull request has merged, which needs no start. That session fetches the base branch and cuts a new branch. Such a message is no way round a refused start for work the user did not ask for.'
 no_routing_file() { [ ! -e "$PLUGIN/skills/task-delegation/references/routing.md" ]; }
 no_routing_table() { ! grep -r -i -l -E 'routing table|routing\.md|coding table|analysis table' "$PLUGIN/skills/task-delegation" "$PLUGIN/agents" "$PLUGIN/evals" 2>/dev/null; }
 check 'the subagent path checks: references/routing.md is absent' no_routing_file

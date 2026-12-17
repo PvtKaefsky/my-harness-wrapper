@@ -1425,6 +1425,16 @@ descriptions an orchestrator session listed and from its own calls.
 | Where absent | Cloud sessions and the terminal CLI list no such tool. |
 | Start refused in an event turn | On 2026-11-24, a call with `initiation: "user_asked"` in a turn a started session's notice opened was refused with "Start sessions only on the user's own words to you here; this turn runs an automated event, another session's message, or the task another session gave you. Propose the session instead (initiation "own_initiative"), or start it once the user asks you here." |
 | A proposed session | On 2026-11-24, the same brief with `initiation: "own_initiative"` became a card the user starts, and the result stated "branch_name / source_branch don't apply to a card and were dropped". |
+| A card carrying `cwd` | On 2026-12-16, refused with "A proposal card cannot carry a host, folder, environment or preset yet: propose it for this project (drop those arguments), or start it there when the user asks you to". |
+| A start passing `cwd` over Remote Control | On 2026-12-17 at 00:17 UTC, in a turn the user's message opened, calls passing `cwd` were refused with "Not started: The user is working over Remote Control, and a session in another folder, on an SSH connection or in a saved environment can't be started that way yet. Don't try again on this turn." One of them named the project's own folder, and the caller ran in a worktree of it. A `CronCreate` job was active in the session; the refusal did not name it. |
+| A start with a scheduled job active | At 10:47 UTC, a call passing no `cwd`, with that `CronCreate` job active, was refused with "a /loop or scheduled job is active in this session, so the app can't tell their messages from the job's (leave the job running unless they ask)". |
+| A start in the turn that deleted the job | The user's next message, at 10:47:48 UTC, opened a new turn. In it the job was deleted at 10:47:50, and a call at 10:48:35 was refused with "this turn didn't begin with a message from them (theirs joined work already under way, or the turn began by itself)". The session log marks the message that opened that turn as the user's. The cause of this refusal is not established. |
+| A start in the next turn | At 10:49 UTC, in the next turn, which the user's message "start both" opened, both starts, passing no `cwd`, were accepted. |
+| Starts passing `cwd` on 2026-12-16 | Accepted. The session log does not show whether Remote Control was in use then. |
+
+The rows dated 2026-12-16 and 2026-12-17 come from one orchestrator session's
+log, with desktop app 19.9903.1.0 and Claude Code 2.1.345 on Windows 11, and
+that orchestrator checked them in the log.
 
 Not probed: whether a `model` id above the caller's is refused or silently
 ignored.

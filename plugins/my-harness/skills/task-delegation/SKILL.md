@@ -562,10 +562,39 @@ and waits.
 - A nested session that depends on another is started only after that
   session's pull request is merged into the combined branch.
 - Where the nested-session tool refuses a start, the orchestrator does not
-  retry it in that turn. It proposes the session with the same brief where the
-  tool offers a proposal, tells the user that the session waits on them, and
-  carries on with the work that does not depend on it.
+  retry it in that turn. It checks the remaining start conditions, removes
+  those it may remove without the user's word, and proposes the session with
+  the same brief where the tool offers a proposal. It tells the user in one
+  message everything left to do, the one new message that starts the sessions
+  included, and carries on with the work that does not depend on it.
+- A later part of the same task may go, in a brief of the same form, as a
+  message to an open nested session whose pull request has merged, which needs
+  no start. That session fetches the base branch and cuts a new branch. Such a
+  message is no way round a refused start for work the user did not ask for.
 - Wait for each nested session on its notice, never on a timer.
+
+#### Start conditions
+
+The desktop app sets these conditions on a start. The orchestrator checks
+all of them in one pass, before its first start call, and does not learn them
+from refusals. `docs/environment.md` of the harness repository records each
+refusal.
+
+- A start passes no `cwd` for the project's own folder: `source_branch` and
+  `use_worktree` give its worktree.
+- Over Remote Control a start passes no `cwd`, `host`, `preset` or
+  `environment`. For a part in another repository, the brief names that
+  repository and its folder, and the nested session makes its worktree there.
+- A proposal card carries none of `cwd`, `host`, `preset` or `environment`.
+- Over Remote Control, a scheduled job or `/loop` in the orchestrator's session
+  blocks every start. The orchestrator creates none on its own. Where the user
+  asks for one, the orchestrator tells the user so, and that it deletes the job
+  once no nested session is running or before a start is needed. A job it has
+  no such agreement for is deleted only when the user says so.
+- Over Remote Control, a start needs a turn a user's message opened. Deleting
+  the job in that turn does not help: a start is accepted only in a later turn.
+- The timed checks of `my-harness:pull-request-comments` run on a schedule
+  only in cloud sessions, which list no nested-session tool.
 
 ### 5. Verify each nested pull request
 
