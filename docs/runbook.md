@@ -1106,8 +1106,11 @@ yet to answer.
    them runs `scripts/install-local.sh` once this change has merged, before
    its first test thread. In the trial, the test thread started once both were
    removed, without a restart of the desktop app. A test thread's Docker test
-   clones the ref inside the container or with `core.autocrlf=false`: a
-   Windows checkout's CRLF endings broke scripts in the Linux container.
+   clones the ref inside the container or with `core.autocrlf=input`: a
+   Windows checkout's CRLF endings broke scripts in the Linux container, and
+   `core.autocrlf=false` still writes CRLF under a `text` attribute. A
+   combinator in the cloud moves back to the PC only when a thread's report or
+   a message wakes the coordinator; with nothing reporting, no timer moves it.
 6. In the project conversation, send the task: the issue or the change, the
    repository, and the base branch where it is not `main`.
 7. It worked where the combinator thread's brief opens with `combinator-thread

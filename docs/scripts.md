@@ -3391,6 +3391,8 @@ verbatim, except where the Source column states another test.
 | the combinator switches to the cloud | The project path and `config/project-instructions.md`, the same sentence in both |
 | the combinator returns to the computer | The project path and `config/project-instructions.md`, the same sentence in both |
 | a replaced combinator stops | The project path and `config/project-instructions.md`, the same sentence in both |
+| a cloud combinator merges through REST | The project path and `config/project-instructions.md`, the same sentence in both |
+| finished threads are resolved | The project path and `config/project-instructions.md`, the same sentence in both |
 | a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
 | a refused family stops the coordinator | The project path and `config/project-instructions.md` |
 | the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
@@ -3398,6 +3400,7 @@ verbatim, except where the Source column states another test.
 | the approval ask goes through the coordinator | The project path and `config/project-instructions.md`, the same sentence in both |
 | the coordinator passes an approval on | The project path and `config/project-instructions.md`, the same sentence in both |
 | a passed-on approval needs the app's copy | The project path and `config/project-instructions.md`, the same sentence in both |
+| a bare approval needs one open ask | The project path and `config/project-instructions.md`, the same sentence in both |
 | a missing copy or a moved head asks again | The project path and `config/project-instructions.md`, the same sentence in both |
 | a held change's release stays direct | The project path and `config/project-instructions.md`, the same sentence in both |
 | a delivered message is queued | The project path and `config/project-instructions.md` |
