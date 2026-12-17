@@ -866,7 +866,7 @@ Step numbers name the orchestrated path's steps.
 | Role | Started by | First line of its brief | Model | Effort | Runs |
 | --- | --- | --- | --- | --- | --- |
 | The coordinator | the user | none: it starts with the project instructions | `opus` | `medium` | the Project's conversation |
-| The combinator thread, one per change | the coordinator | `combinator-thread -> base: <base branch>` | `fable` | `medium` | a cloud thread |
+| The combinator thread, one per change | the coordinator | `combinator-thread -> base: <base branch>` | `fable` | `medium` | the user's computer, through Remote Control, or a cloud thread |
 | A task thread | the coordinator | `task-thread -> base: <base branch>` | `opus` | `medium` | a cloud thread |
 | The deslop thread | the coordinator | `deslop-thread -> base: <branch under test>` | `opus` | `medium` | a cloud thread |
 | A test thread | the coordinator | `test-thread -> ref: <ref under test>` | `opus` | `medium` | the user's computer, through Remote Control |
@@ -882,18 +882,62 @@ Step numbers name the orchestrated path's steps.
   `medium`. Where the thread tool refuses the alias, it asks again with the
   full id of the highest version of that family the tool accepts. It uses no
   model of another family.
-- The combinator states its model in its first report. Where the thread tool
-  accepts no Fable model, or the thread reports a model of another family, the
-  coordinator starts no task thread, stops that combinator, quotes the refusal
-  to the user and waits.
+- Every combinator states its model and where it runs in its first report.
+  Where the thread tool accepts no Fable model, or the thread reports a model of
+  another family, the coordinator starts no task thread, stops that combinator,
+  quotes the refusal to the user and waits.
 - Where the thread tool accepts no model of the family for another role, the
   coordinator quotes the refusal to the user and waits.
 - A cloud thread runs in the cloud environment whose setup script is the
   harness's `env/setup.sh`. It starts from the repository's default branch, so
   its brief names the branch to cut from.
-- A test thread runs on the user's computer, started through the desktop app's
-  **Let your phone and claude.ai start sessions here** with **Worktree** on, or
-  through `claude remote-control --spawn worktree`.
+- A test thread runs on the user's computer, started through the desktop app
+  with the Remote Control dropdown at **Continue and start new sessions** or
+  **Only start new sessions**, the repository's folder in the app's **Folders**
+  list and **Worktree** on, or through `claude remote-control --spawn
+  worktree`.
+- The coordinator asks for the combinator thread on the user's computer,
+  started as a test thread is, in the folder of the repository the change is
+  in, with its own worktree. The combinator fetches the default branch before
+  it cuts the combined branch from it.
+- Where the computer cannot take it, because no computer is connected, no
+  folder of that repository is listed or the thread tool refuses the place, the
+  coordinator starts the combinator as a cloud thread at once, without waiting
+  for the user, and tells the user where it runs and why. A start that waits on
+  the user, such as an **Allow Claude to work in a folder on your computer**
+  card for a folder outside **Folders Claude can use without asking**, is one
+  the computer cannot take; the coordinator then also tells the user that
+  adding the folder to that list in **Project settings > Environment** avoids
+  it. The coordinator tells a combinator that starts from such a card after the
+  cloud one has started that it is replaced, and the rule for a replaced
+  combinator applies to it. A refused model keeps its own rule and changes no
+  place.
+- A thread is never moved: a switch replaces the combinator with a new
+  combinator thread with the same marker, whose brief says that it takes over,
+  names the combined branch and pull request, and carries the decomposition and
+  the reports the coordinator has received. The new one continues from what
+  GitHub holds, the combined branch, the pull requests with their bodies and
+  labels, and the issues, and redoes each verification GitHub does not show as
+  finished.
+- Where the thread tool reports a combinator on the computer disconnected,
+  unreachable, or stopped other than by the coordinator or the user, the
+  coordinator replaces it with a cloud one at once and tells the user. Where
+  the combinator is only silent, with no such report, the coordinator asks the
+  thread, tells the user, and replaces it only on such a report or on the
+  user's word.
+- Where the thread tool lists the computer again with a folder of that
+  repository and a cloud combinator reports that it has finished a step with
+  nothing in flight, the coordinator replaces it with one on the computer.
+  After the computer is lost a second time in one change, the combinator stays
+  in the cloud for the rest of that change. A start in the cloud because the
+  computer could not take the combinator is no loss.
+- With each replacement, the coordinator tells the old combinator that it is
+  replaced. Once it reads that, the old one merges, pushes, posts and labels
+  nothing more, removes what it created on its machine and reports. The new one
+  waits for no answer from an unreachable old one, and reads the pull requests'
+  state before each merge, which stays pinned to the verified head commit. An
+  approval or a release the old combinator received and GitHub does not record
+  does not pass to the new one, which asks again.
 - Threads run as many at once as do not block each other, with no cap on how
   many are open or in total. A thread that depends on another starts after the
   other's pull request has merged into the combined branch.
@@ -1006,11 +1050,15 @@ It watches the combined pull request under `my-harness:pull-request-comments`,
 and asks the coordinator for a task thread for each change a comment or a
 failed check asks for. Only the combined pull request is watched.
 
-Its cleanup is the orchestrator's under "Scratch work and cleanup", for what
-it creates. In a cloud thread with no reachable Docker daemon, it records no
-image baseline and says so in its report, and it asks the coordinator for a
-test thread for each check that needs Docker. It reports in the form of the
-orchestrated path's "Report".
+Its cleanup is the orchestrator's under "Scratch work and cleanup", for what it
+creates. With no reachable Docker daemon, it records no image baseline and says
+so in its report, and it asks the coordinator for a test thread for each check
+that needs Docker. With Docker reachable, it runs the Docker tests its
+verification needs itself. The A/B probe, GPU tests and benchmarks go to test
+threads wherever it runs. A combinator on the computer whose folder holds
+another repository says so in its first report and works from a clone under its
+worktree's `.harness-scratch/`, as a test thread does. It reports in the form
+of the orchestrated path's "Report".
 
 ### A task thread
 

@@ -3361,7 +3361,7 @@ verbatim, except where the Source column states another test.
 | Check | Source |
 | --- | --- |
 | the three paths | the skill holds `## The orchestrated path`, `## The project path` and `## The subagent path` |
-| the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing no nested-session tool |
+| the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing a nested-session tool |
 | a quoted marker makes no thread | The project path and `config/project-instructions.md` |
 | the coordinator's actions | The coordinator |
 | the combinator starts first | The project path's Order and `config/project-instructions.md` |
@@ -3369,6 +3369,8 @@ verbatim, except where the Source column states another test.
 | the coordinator decomposes from the combinator's facts | The project path's Order and `config/project-instructions.md` |
 | the coordinator asks for code facts | The coordinator and `config/project-instructions.md` |
 | the combinator without Docker | The combinator thread and `config/project-instructions.md` |
+| the combinator with Docker | The combinator thread and `config/project-instructions.md` |
+| a combinator works in the repository of the change | The combinator thread and `config/project-instructions.md` |
 | the combinator's actions | The combinator thread |
 | the combinator starts no thread | The combinator thread |
 | a task thread keeps the nested session's rules | A task thread |
@@ -3384,6 +3386,11 @@ verbatim, except where the Source column states another test.
 | the combinator's model | The project path, the combinator's row and the brief's model request |
 | a refused alias falls back to the full id | The project path and `config/project-instructions.md` |
 | the combinator states its model | The project path and `config/project-instructions.md` |
+| the combinator starts on the computer | The project path and `config/project-instructions.md`, the same sentence in both |
+| the combinator falls back to a cloud thread | The project path and `config/project-instructions.md`, the same sentence in both |
+| the combinator switches to the cloud | The project path and `config/project-instructions.md`, the same sentence in both |
+| the combinator returns to the computer | The project path and `config/project-instructions.md`, the same sentence in both |
+| a replaced combinator stops | The project path and `config/project-instructions.md`, the same sentence in both |
 | a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
 | a refused family stops the coordinator | The project path and `config/project-instructions.md` |
 | the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
@@ -3397,7 +3404,7 @@ verbatim, except where the Source column states another test.
 | a thread runs long commands in the background | The project path and `config/project-instructions.md` |
 | pull request watching | The combinator thread |
 | pull request watching: a merged task thread stops watching | A task thread |
-| the size of config/project-instructions.md | `jq -Rs length` counts at most 16,000 characters, and the line `characters <file> -> <count>` prints the count |
+| the size of config/project-instructions.md | `jq -Rs length` counts at most 32,768 characters, and the line `characters <file> -> <count>` prints the count |
 | the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place, the pull request description rule and the cloud reply footer rule |
 | the payload's project routing | Harness |
 | no open-session cap in config/CLAUDE.md, config/project-instructions.md or my-harness:task-delegation | none of the three files holds `at most <word> nested sessions` or `at most <word> threads`, in any casing |

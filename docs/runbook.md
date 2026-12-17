@@ -1056,8 +1056,9 @@ place. `config/project-instructions.md` and the project path of the
 ## Setting up a Claude Code Project
 
 A Project runs the project path: the coordinator in the project conversation,
-cloud threads for the combinator, the task threads and the deslop thread, and
-test threads on the PC. `docs/environment.md`, "Claude Code Projects", holds
+the combinator on the PC, or in the cloud where the PC cannot take it, cloud
+threads for the task threads and the deslop thread, and test threads on the
+PC. `docs/environment.md`, "Claude Code Projects", holds
 the documented facts these steps rest on and the questions the live trial has
 yet to answer.
 
@@ -1077,15 +1078,25 @@ yet to answer.
    reached the coordinator cut off; whether instructions set before it arrive
    whole is not shown, and a coordinator with a cut-off copy reads the whole
    text from the project settings. Paste it again after
-   each change to the file merges. The field takes up to 16,000 characters,
-   and `scripts/test-project-rules.sh` checks the file's size.
+   each change to the file merges. The field takes up to 32,768 characters
+   by the report of 2026-12-17 in `docs/environment.md`, while the Projects
+   page states 16,000, and `scripts/test-project-rules.sh` checks the file's
+   size against 32,768.
 4. In **Project settings > Environment**, pick the cloud environment whose
    setup script is `env/setup.sh`, kept under "Deploying a change".
-5. On the PC, in the desktop app's **Settings > Code**, turn on **Let your
-   phone and claude.ai start sessions here**, list under it the folder of
-   every repository the Project tests, not only the harness's, with
-   **Worktree** on in each folder's options, and turn on **Keep
-   this computer awake for Remote Control**. In a terminal instead, run
+5. On the PC, in the desktop app, set the Remote Control dropdown to
+   **Continue and start new sessions** or **Only start new sessions**, add to
+   the app's **Folders** list the folder of every repository the Project
+   changes or tests, not only the harness's, with **Worktree** on in each
+   folder's options, and set **Keep computer awake for Claude Code** to
+   **While Remote Control is on** in **Settings > Code**. Keep the app open.
+   In **Project settings > Environment**, add the same folders to **Folders
+   Claude can use without asking**: a start in any other folder waits on an
+   **Allow Claude to work in a folder on your computer** card, and the
+   coordinator then starts the combinator in the cloud. A thread on the PC
+   loads the harness installed there, so a PC whose install is older than the
+   pasted instructions follows the instructions for what its skill lacks; run
+   `scripts/install-local.sh` after each merge. In a terminal instead, run
    `claude remote-control --spawn worktree` in each repository folder and
    leave it running. Claude Code on the PC is v2.1.302 or later. Where the
    organization requires Trusted Devices, Remote Control is unavailable while
@@ -1099,12 +1110,12 @@ yet to answer.
    Windows checkout's CRLF endings broke scripts in the Linux container.
 6. In the project conversation, send the task: the issue or the change, the
    repository, and the base branch where it is not `main`.
-7. It worked where the combinator thread's brief opens with
-   `combinator-thread -> base: <base branch>`, the combinator's first report
-   names its model and the code facts, the coordinator's reply then carries
-   `decomposition -> nested: <count>, base <base branch>`, and the combinator
-   reports the combined branch and its draft pull request, or the base branch
-   for a change that does not split.
+7. It worked where the combinator thread's brief opens with `combinator-thread
+   -> base: <base branch>`, the combinator's first report names its model,
+   where it runs and the code facts, the coordinator's reply then carries
+   `decomposition -> nested: <count>, base <base branch>`, and the
+   combinator reports the combined branch and its draft pull request, or the
+   base branch for a change that does not split.
 8. Approve an ADR in the combinator thread or in the project conversation,
    where the coordinator puts the combinator's ask to you; the coordinator
    passes your message on to the combinator. Release a held change in your own
