@@ -3388,7 +3388,11 @@ verbatim, except where the Source column states another test.
 | a refused family stops the coordinator | The project path and `config/project-instructions.md` |
 | the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
 | an unsplit change on the project path | The project path |
-| approvals come from the user in the asking thread | The project path |
+| the approval ask goes through the coordinator | The project path and `config/project-instructions.md`, the same sentence in both |
+| the coordinator passes an approval on | The project path and `config/project-instructions.md`, the same sentence in both |
+| a passed-on approval needs the app's copy | The project path and `config/project-instructions.md`, the same sentence in both |
+| a missing copy or a moved head asks again | The project path and `config/project-instructions.md`, the same sentence in both |
+| a held change's release stays direct | The project path and `config/project-instructions.md`, the same sentence in both |
 | a delivered message is queued | The project path and `config/project-instructions.md` |
 | a thread runs long commands in the background | The project path and `config/project-instructions.md` |
 | pull request watching | The combinator thread |

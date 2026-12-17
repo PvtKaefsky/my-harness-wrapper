@@ -897,9 +897,25 @@ Step numbers name the orchestrated path's steps.
 - Threads run as many at once as do not block each other, with no cap on how
   many are open or in total. A thread that depends on another starts after the
   other's pull request has merged into the combined branch.
-- An approval of an ADR, or the release of a held change, is the user's own
-  words in the thread that asks for it. A coordinator's message passing one on
-  is not one.
+- The combinator asks for an ADR's approval in its own thread and in its
+  report to the coordinator, naming the ADR, the pull request, the head commit
+  and the link to the ADR at that head. The coordinator puts that ask to the
+  user in the project conversation unchanged, link included, and answers none
+  of it itself.
+- The user may approve in either place. The coordinator passes the user's
+  message on to the combinator at once, and does not approve, summarise or
+  interpret it in the message's place.
+- The combinator accepts a passed-on approval only where the app attached its
+  own copy of the user's message and that copy clearly approves that ADR: it
+  names the ADR, answers the ask that named it, or asks the coordinator to
+  tell the combinator that the user approves. The coordinator's own words, a
+  quote it typed included, are no approval.
+- Where the copy is missing or unclear, or the head the ask named has changed
+  other than by the status-only commit, the combinator asks again through the
+  coordinator. Where the copy does not arrive, it says that the user can
+  approve in its thread.
+- The release of a held change is the user's own words in the thread that asks
+  for it. A coordinator's message passing one on is not one.
 - A permission prompt waits inside its thread; the user answers it there.
 - A message the thread tool reports as `delivered` may be unread: a thread
   reads it only after the command it is running ends. The coordinator does not
