@@ -1314,8 +1314,7 @@ describes what it selects.
 | Local branches | `scripts/leftovers.sh` removes no branch. |
 | An item printed as `left ->` | Docker refused it, as for an image a container uses, or git refused a worktree holding uncommitted or untracked files. |
 | Objects of another running task or session | They carry another label or marker. |
-| Unlabelled containers, volumes, networks and worktrees | Removal needs the object's own label or marker. |
-| Unlabelled images present when the task's baseline was taken, or every unlabelled image where no baseline was taken | The baseline file holds their IDs, or there is no baseline to compare with. |
+| Unlabelled containers, images, volumes, networks and worktrees | Removal needs the object's own label or marker. |
 
 ### Reading leftovers.jsonl
 

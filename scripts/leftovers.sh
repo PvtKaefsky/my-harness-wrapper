@@ -6,7 +6,7 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CACHES="$SELF_DIR/../config/declared-caches.txt"
 
 usage() {
-  echo "usage: leftovers.sh [--check | --baseline | --mark <worktree>] [--task <label>] [--session <id>]" >&2
+  echo "usage: leftovers.sh [--check | --mark <worktree>] [--task <label>] [--session <id>]" >&2
   exit 2
 }
 
@@ -16,17 +16,13 @@ while [ $# -gt 0 ]; do
     --task) [ $# -ge 2 ] || usage; TASK=$2; shift ;;
     --session) [ $# -ge 2 ] || usage; SESSION=$2; shift ;;
     --check) MODE=check ;;
-    --baseline) MODE=baseline ;;
     --mark) [ $# -ge 2 ] || usage; MODE=mark MARK=$2; shift ;;
     *) usage ;;
   esac
   shift
 done
 [ -n "$TASK$SESSION" ] || usage
-[ "$MODE" != baseline ] || [ -n "$TASK" ] || usage
 case "$TASK$SESSION" in *[$'|\n\r']*) usage ;; esac
-
-BASEFILE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/baseline-$(printf '%s' "$TASK" | od -An -tx1 | tr -d ' \n').txt"
 
 if [ "$MODE" = mark ]; then
   dir=$(git -C "$MARK" rev-parse --absolute-git-dir) || exit 2
@@ -38,9 +34,8 @@ fi
 ls_() { dk "$@" | tr -d '\r'; }
 mine() { { [ -n "$TASK" ] && [ "$1" = "$TASK" ]; } || { [ -n "$SESSION" ] && [ "$2" = "$SESSION" ]; }; }
 one() { [[ $1 != *'|'* ]] && mine "$2" "$3"; }
-has() { [ -n "$2" ] && grep -qxF "$1" <<< "$2"; }
 label() { grep -o "\"${1//./\\.}\":\"[^\"]*\"" <<< "$2" | head -n 1 | sed 's/^"[^"]*":"//; s/"$//; s/|/_/g'; }
-partial=0 forced=""
+partial=0
 
 docker_ok=0
 if ! command -v docker >/dev/null 2>&1; then
@@ -49,14 +44,6 @@ elif ! dk info >/dev/null 2>&1; then
   echo "docker info -> failed, skipped containers, images, volumes and networks"
 else
   docker_ok=1
-fi
-
-if [ "$MODE" = baseline ]; then
-  [ "$docker_ok" = 1 ] || exit 0
-  ids=$(ls_ image ls -q --no-trunc | sort -u) && mkdir -p "${BASEFILE%/*}" &&
-    printf '%s\n' "$ids" > "$BASEFILE.new" && mv -f "$BASEFILE.new" "$BASEFILE" || { rm -f "$BASEFILE.new"; exit 2; }
-  echo "baseline -> $BASEFILE"
-  exit 0
 fi
 
 found=()
@@ -72,7 +59,7 @@ if [ "$docker_ok" = 1 ]; then
   }
   labelled container ps -a --format "{{.ID}}|$L|{{.Names}}"
 
-  ours_t="" ours_s="" keep="" base="" has_base=0
+  ours_t="" ours_s="" keep=""
   other=""
   if rows=$(ls_ image ls --no-trunc --format '{{.ID}}|{{.CreatedAt}}|{{.Repository}}:{{.Tag}}') &&
     { [ -z "$TASK" ] || other=$(ls_ image ls -q --no-trunc --filter label=harness.task); } &&
@@ -84,23 +71,20 @@ if [ "$docker_ok" = 1 ]; then
     images=0 partial=1
     echo "images -> skipped, a listing or $CACHES failed"
   fi
-  [ -n "$TASK" ] && [ -f "$BASEFILE" ] && { base=$(tr -d '\r' < "$BASEFILE"); has_base=1; }
   while IFS= read -r cache; do
     [ -n "$cache" ] || continue
     keep+=$(printf '%s\n' "$rows" | awk -F'|' -v n="$cache:" 'index($3, n) == 1 { print $2 "|" $1 }' |
       sort | tail -n 1 | cut -d'|' -f2)$'\n'
   done <<< "${caches:-}"
-  [ "$images" = 1 ] && while IFS='|' read -r id name own; do
-    [ "$own" = 1 ] && forced+="$id"$'\n'
+  [ "$images" = 1 ] && while IFS='|' read -r id name; do
     j=$(ls_ image inspect --format '{{json .Config}}' "$id")
     add image "$(label harness.task "$j")" "$(label harness.session "$j")" "$id" "$name"
-  done < <({ for s in K:"$keep" T:"$ours_t" S:"$ours_s" O:"$other" B:"$base"; do sed "s/^/${s%%:*}|/" <<< "${s#*:}"; done
-    sed 's/^/R|/' <<< "$rows"; } | awk -F'|' -v hb="$has_base" -v ht="${TASK:+1}" '
+  done < <({ for s in K:"$keep" T:"$ours_t" S:"$ours_s" O:"$other"; do sed "s/^/${s%%:*}|/" <<< "${s#*:}"; done
+    sed 's/^/R|/' <<< "$rows"; } | awk -F'|' -v ht="${TASK:+1}" '
     $1 != "R" { if ($2 != "") set[$1, $2] = 1; next }
     $2 == "" || seen[$2]++ || (("K", $2) in set) { next }
     ht && !(("T", $2) in set) && (("O", $2) in set) { next }
-    (("T", $2) in set) || (("S", $2) in set) { print $2 "|" $4 "|1"; next }
-    hb == 1 && !(("B", $2) in set) { print $2 "|" $4 "|0" }')
+    (("T", $2) in set) || (("S", $2) in set) { print $2 "|" $4 }')
 
   labelled volume volume ls --format "{{.Name}}|$L|{{.Name}}"
   labelled network network ls --format "{{.ID}}|$L|{{.Name}}"
@@ -132,7 +116,7 @@ for item in "${found[@]}"; do
   fi
   case $kind in
     container) dk rm -f "$id" ;;
-    image) if has "$id" "$forced"; then dk image rm -f "$id"; else dk image rm "$id"; fi ;;
+    image) dk image rm -f "$id" ;;
     volume) dk volume rm "$id" ;;
     network) dk network rm "$id" ;;
     worktree) git worktree remove "$name" ;;
@@ -142,6 +126,5 @@ done
 if [ "$MODE" = remove ]; then
   [ -n "$common" ] && git worktree prune
   [ "$partial" = 0 ] || left=1
-  [ -n "$TASK" ] && [ "$docker_ok" = 1 ] && [ "$left" = 0 ] && rm -f "$BASEFILE"
 fi
 exit "$left"

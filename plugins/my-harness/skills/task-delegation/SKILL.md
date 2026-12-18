@@ -111,9 +111,9 @@ The orchestrator's actions are limited to:
 
 - reading code to decompose the task;
 - scratch work for analysis, under "Scratch work and cleanup";
-- recording the image baseline at the task's start, removing each nested
-  session's worktree once its pull request has merged or closed, and running
-  `leftovers.sh --task` at the task's end, under "Scratch work and cleanup";
+- removing each nested session's worktree once its pull request has merged or
+  closed, and running `leftovers.sh --task` at the task's end, under "Scratch
+  work and cleanup";
 - registering issues;
 - creating the combined branch, with one empty commit, and the worktrees;
 - starting and briefing nested sessions;
@@ -188,22 +188,19 @@ follows its Project instruction.
 
 | When | Who | Step |
 | --- | --- | --- |
-| The task's start, before the first brief | the orchestrator | `leftovers.sh --baseline --task <task label>`, which records the image IDs present |
 | A nested pull request merged or closed | the orchestrator | removes that nested session's worktree |
 | Before it reports, or when it stops early or fails | each nested session | `leftovers.sh --session <its session id>`; its report carries the output |
 | The task's end | the orchestrator | reads `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`, runs `leftovers.sh --task <task label>`, and reports what is left |
 
 Cleanup runs once at each session's end and once at the task's end.
 
-`leftovers.sh --task` removes what carries the task label, the worktrees
-marked for the task, and every image new since the baseline that carries no
-other running task's label and is not a declared cache. `--session` removes
+`leftovers.sh --task` removes what carries the task label and the worktrees
+marked for the task. `--session` removes
 what carries the session label and the worktrees marked for the session.
 `--check` with either lists without removing. Removal of containers,
-volumes, networks and worktrees acts only on what carries the session's own
+images, volumes, networks and worktrees acts only on what carries the session's own
 label or marker, and never touches another running task's objects
-or the user's own; image removal by `--task` also takes an image the user
-pulled during the task, and the report lists each image removed. `leftovers.jsonl` holds one line per
+or the user's own. `leftovers.jsonl` holds one line per
 object a session left when it ended, written by the `SessionEnd` hook; the
 orchestrator removes the lines' objects that carry its task label through
 `--task`, and reports the rest without removing them.
@@ -1072,9 +1069,8 @@ and asks the coordinator for a task thread for each change a comment or a
 failed check asks for. Only the combined pull request is watched.
 
 Its cleanup is the orchestrator's under "Scratch work and cleanup", for what it
-creates. With no reachable Docker daemon, it records no image baseline and says
-so in its report, and it asks the coordinator for a test thread for each check
-that needs Docker. With Docker reachable, it runs the Docker tests its
+creates. With no reachable Docker daemon, it asks the coordinator for a test thread for
+each check that needs Docker. With Docker reachable, it runs the Docker tests its
 verification needs itself. The A/B probe, GPU tests and benchmarks go to test
 threads wherever it runs. A combinator on the computer whose folder holds
 another repository says so in its first report and works from a clone under its
