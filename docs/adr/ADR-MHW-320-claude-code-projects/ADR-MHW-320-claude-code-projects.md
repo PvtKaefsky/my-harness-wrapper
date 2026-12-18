@@ -1,6 +1,6 @@
 # ADR-MHW-320: харнесс в Claude Code Projects через координатора и потоки
 
-- Статус: Принято
+- Статус: На рассмотрении
 - Дата: 2026-12-16
 - Pull request: [#320](https://github.com/PvtKaefsky/my-harness-wrapper/pull/320)
 - Задачи: #317, #318, #319, #326, #328, #329, #331, #336
@@ -50,6 +50,7 @@
 - Предела в четыре открытые вложенные сессии нет: одновременно работает столько сессий и потоков, сколько не мешают друг другу ([ADR-MHW-323](nested/ADR-MHW-323-project-path-rules.md)).
 - `config/settings.json` не задаёт `DISABLE_TELEMETRY` и `DO_NOT_TRACK`. `scripts/install-local.sh` удаляет обе из живого `settings.json`, если значение равно строке `"1"`, и сохраняет любое другое ([ADR-MHW-322](nested/ADR-MHW-322-drop-telemetry-variables.md)).
 - Шесть скриптов, которые правила вызывают без `bash`, хранятся с режимом `100755`, и `scripts/test-cleanup-rules.sh` это закрепляет ([ADR-MHW-327](nested/ADR-MHW-327-executable-scripts.md)).
+- `scripts/leftovers.sh` выводит и удаляет только образы с меткой `harness.task` этой задачи или `harness.session` этой сессии; образ без этих меток он не выводит и не удаляет. Базового снимка образов и режима `--baseline` нет ([ADR-MHW-344](nested/ADR-MHW-344-leftovers-labelled-images.md)).
 - Страж атрибуции блокирует заголовок `Requested by … project thread` и ссылку на Project. Облачная сессия отправляет ответ на комментарий без подвала, потому что путь публикации добавляет его сам; при блокировке по строке `Generated` страж подсказывает именно это ([ADR-MHW-330](nested/ADR-MHW-330-project-thread-header.md), [ADR-MHW-333](nested/ADR-MHW-333-second-trial-results.md)).
 - Сообщение потоку, для которого инструмент вернул `delivered`, ещё не прочитано: поток читает его после конца текущей команды, а долгие команды запускает в фоне ([ADR-MHW-333](nested/ADR-MHW-333-second-trial-results.md)).
 - Оркестратор на рабочем столе до первого запуска вложенной сессии проверяет условия приложения: без `cwd` для собственной папки проекта; через Remote Control без `cwd`, `host`, `preset` и `environment`, без своего запланированного задания и только в ходе, который открыло сообщение `PvtKaefsky`. После отказа он одним сообщением называет `PvtKaefsky` всё, что осталось сделать ([ADR-MHW-337](nested/ADR-MHW-337-session-start-conditions.md)).
@@ -96,6 +97,7 @@
 | Одобрение ADR через координатора по решению, принятому в ходе работы | [#338](https://github.com/PvtKaefsky/my-harness-wrapper/pull/338) меняет решения [#321](https://github.com/PvtKaefsky/my-harness-wrapper/pull/321) и [#323](https://github.com/PvtKaefsky/my-harness-wrapper/pull/323): одобрение принимается и через координатора при копии сообщения от приложения; разблокировка удержанного изменения остаётся прежней |
 | Комбинатор на компьютере и предел инструкций по решениям, принятым в ходе работы | [#339](https://github.com/PvtKaefsky/my-harness-wrapper/pull/339) меняет решения [#321](https://github.com/PvtKaefsky/my-harness-wrapper/pull/321) и [#323](https://github.com/PvtKaefsky/my-harness-wrapper/pull/323): комбинатор работает на компьютере и меняет место заменой, предел инструкций 32 768 символов |
 | Третье испытание с комбинатором на компьютере: возвращение ждало сообщения, карточка папки, отказ GraphQL при слиянии, голое одобрение, CRLF при атрибуте `text` | [#340](https://github.com/PvtKaefsky/my-harness-wrapper/pull/340) меняет решения [#325](https://github.com/PvtKaefsky/my-harness-wrapper/pull/325) и [#339](https://github.com/PvtKaefsky/my-harness-wrapper/pull/339): проверка возвращения при каждом пробуждении координатора, повтор записки о замене, закрытие завершённых потоков, слияние через REST, один открытый запрос для голого одобрения, клон с `core.autocrlf=input` |
+| Границы расширены дефектом `leftovers.sh`, который выбирал для удаления чужие образы без меток, по решению, принятому в ходе работы | [#344](https://github.com/PvtKaefsky/my-harness-wrapper/pull/344) исправляет [#343](https://github.com/PvtKaefsky/my-harness-wrapper/issues/343): образы выбираются только по метке задачи или сессии, базовый снимок образов убран |
 
 ## Итоги
 
@@ -156,3 +158,4 @@
 | [ADR-MHW-338](nested/ADR-MHW-338-coordinator-adr-approval.md) | [#338](https://github.com/PvtKaefsky/my-harness-wrapper/pull/338) | Одобрение ADR через координатора |
 | [ADR-MHW-339](nested/ADR-MHW-339-local-combinator-thread.md) | [#339](https://github.com/PvtKaefsky/my-harness-wrapper/pull/339) | Комбинатор на компьютере с заменой в облаке и предел инструкций 32 768 символов |
 | [ADR-MHW-340](nested/ADR-MHW-340-third-trial-rules.md) | [#340](https://github.com/PvtKaefsky/my-harness-wrapper/pull/340) | Правила по итогам третьего испытания |
+| [ADR-MHW-344](nested/ADR-MHW-344-leftovers-labelled-images.md) | [#344](https://github.com/PvtKaefsky/my-harness-wrapper/pull/344) | `leftovers.sh` удаляет только образы с меткой задачи или сессии |
