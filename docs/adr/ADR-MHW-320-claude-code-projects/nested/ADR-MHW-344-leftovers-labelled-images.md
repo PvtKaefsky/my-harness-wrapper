@@ -1,6 +1,6 @@
 # ADR-MHW-344: `leftovers.sh` удаляет только образы с меткой задачи или сессии
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-18
 - Pull request: [#344](https://github.com/PvtKaefsky/my-harness-wrapper/pull/344)
 - Задачи: #343, #317

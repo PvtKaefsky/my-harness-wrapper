@@ -1,6 +1,6 @@
 # ADR-MHW-320: харнесс в Claude Code Projects через координатора и потоки
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-16
 - Pull request: [#320](https://github.com/PvtKaefsky/my-harness-wrapper/pull/320)
 - Задачи: #317, #318, #319, #326, #328, #329, #331, #336
