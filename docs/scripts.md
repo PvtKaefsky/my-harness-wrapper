@@ -215,7 +215,7 @@ before step 3 can rewrite it in a deployed copy the script runs from.
 | 2 | Creates the config directory, then checks `jq` and `git`. A failing tool ends the run before step 3. |
 | 3 | Clones or refreshes the deployed copy, `my-harness-wrapper` in the config directory, then re-checks out its tracked files where their bytes differ from their blobs. A failure ends the run. |
 | 4 | Copies `config/CLAUDE.md` from the deployed copy to `CLAUDE.md` there, first printing `test -f` or `cmp -s` for the file it replaces, and keeping a differing one as `CLAUDE.md.pre-harness` where no such copy exists. |
-| 5 | Merges the deployed copy's `config/settings.json` into `settings.json` there, then sets `env.HARNESS_DIR` to the deployed copy, and `env.GIT_CONFIG_COUNT`, `env.GIT_CONFIG_KEY_0` and `env.GIT_CONFIG_VALUE_0` to deliver `core.hooksPath` naming the deployed copy's `git-hooks/`. A non-empty `settings.json` is first kept as `settings.json.pre-harness` where no such copy exists. |
+| 5 | Merges the deployed copy's `config/settings.json` into `settings.json` there, removing a live `"1"` of `env.DISABLE_TELEMETRY` and `env.DO_NOT_TRACK`, then sets `env.HARNESS_DIR` to the deployed copy, and `env.GIT_CONFIG_COUNT`, `env.GIT_CONFIG_KEY_0` and `env.GIT_CONFIG_VALUE_0` to deliver `core.hooksPath` naming the deployed copy's `git-hooks/`. A non-empty `settings.json` is first kept as `settings.json.pre-harness` where no such copy exists. |
 | 6 | Sets `commit.gpgsign` and `tag.gpgsign` to `false` globally, printing each prior value and its read's exit status, then unsets a global `core.hooksPath` naming the deployed copy's `git-hooks/`. |
 | 7 | Installs each plugin named in the deployed copy's `config/plugins.tsv` that is not installed yet, updates each one that is, and reinstalls a shipped plugin whose files differ from the deployed copy. It runs the deployed copy's `scripts/plugin-dependencies.sh` for each, then prints how many rows carried a `plugin_id`. After the rows it runs the deployed copy's `scripts/deslop-install.sh`. |
 | 8 | Writes `.my-harness-wrapper.manifest.json` there. |
@@ -349,6 +349,15 @@ list that the live list lacked before the merge, `[]` where it lacked none.
 The line prints no entry the live list already held. It reads `added=missing`
 alone, with one failure, where the written file lacks a delivered entry.
 `scripts/test-install-settings.sh` runs this program.
+
+The same program removes `env.DISABLE_TELEMETRY` and `env.DO_NOT_TRACK`
+where either holds the string `"1"`, and keeps any other value of either. A
+value the user set to `"1"` is removed too, since it cannot be told from one
+an earlier install delivered. Before the merge the step records which of the
+two hold `"1"`, and after the write it prints
+`jq -r .env.DISABLE_TELEMETRY, .env.DO_NOT_TRACK <file> -> removed=[...]`,
+naming each of them the write removed, `removed=[]` where it removed none, and
+`unreadable` where `jq` cannot read the written file.
 
 The program reads every document in both files and fails unless it read
 exactly two, so a live file holding more than one document fails the step
@@ -856,7 +865,7 @@ left behind. Sessions run it from the deployed harness copy, from inside the
 repository whose worktrees it checks.
 
 ```
-bash scripts/leftovers.sh [--check | --baseline | --mark <worktree>] [--task <label>] [--session <id>]
+bash scripts/leftovers.sh [--check | --mark <worktree>] [--task <label>] [--session <id>]
 ```
 
 At least one of `--task` and `--session` is required. A value holding `|`, a
@@ -866,16 +875,14 @@ newline or a carriage return is a usage error.
 | --- | --- |
 | none of the modes | Removes what the given `--task` or `--session` owns. |
 | `--check` | Removes nothing and prints a `leftover ->` line for each item the same removal would remove. |
-| `--baseline` | Needs `--task`. Writes the IDs of every image present to the task's baseline file. |
 | `--mark <worktree>` | Writes the marker file into the git administrative directory of `<worktree>`, holding `task=<label>` and `session=<id>`. |
-| `--task <label>` | Selects objects carrying `harness.task=<label>`, worktrees marked with that task, and images the baseline file does not hold. |
+| `--task <label>` | Selects objects carrying `harness.task=<label>` and worktrees marked with that task. |
 | `--session <id>` | Selects objects carrying `harness.session=<id>` and worktrees marked with that session. |
 
 ### Files
 
 | File | Path | Written by |
 | --- | --- | --- |
-| Baseline file | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/baseline-<hex>.txt`, `<hex>` being the task label's bytes in hexadecimal | `--baseline`; a `--task` removal that leaves nothing deletes it |
 | Marker file | `harness-leftovers` in the directory `git rev-parse --absolute-git-dir` names for the worktree | `--mark` |
 
 The marker lives outside the worktree's working tree, so `git status` does
@@ -885,19 +892,17 @@ not show it.
 
 | Kind | `--task <label>` | `--session <id>` |
 | --- | --- | --- |
-| Container, volume, network | Carries `harness.task=<label>` | Carries `harness.session=<id>` |
-| Image | Carries `harness.task=<label>`; or, where the baseline file exists, its ID is not in the file and it carries no other task's label | Carries `harness.session=<id>` |
+| Container, image, volume, network | Carries `harness.task=<label>` | Carries `harness.session=<id>` |
 | Worktree | Its marker names the task | Its marker names the session |
 
 Every removal keeps the most recently created image of each
-[declared cache](#declared-caches), whatever its labels. Without a baseline
-file, `--task` removes only images carrying its label.
+[declared cache](#declared-caches), whatever its labels. An image carrying
+neither label is neither listed nor removed.
 
 | Kind | Command |
 | --- | --- |
 | Container | `docker rm -f` |
-| Image carrying the task's or the session's own label | `docker image rm -f` |
-| Image selected only by the baseline | `docker image rm`, without force, so Docker refuses an image a container uses or a tag shares |
+| Image | `docker image rm -f` |
 | Volume, network | `docker volume rm`, `docker network rm` |
 | Worktree | `git worktree remove`, without `--force`, then `git worktree prune` |
 
@@ -912,7 +917,6 @@ script removes no branch.
 | `removed -> <kind> task=<t> session=<s> name=<name>` | The item was removed. |
 | `left -> <kind> task=<t> session=<s> name=<name>` | Docker or git refused the removal. |
 | `marked -> <worktree>` | `--mark` wrote the marker. |
-| `baseline -> <file>` | `--baseline` wrote the file. |
 | `docker -> none on PATH, skipped containers, images, volumes and networks` | No `docker` on `PATH`. |
 | `docker info -> failed, skipped containers, images, volumes and networks` | No reachable daemon. |
 | `<kind>s -> skipped, the listing failed`, `images -> skipped, a listing or <file> failed` | A listing failed. |
@@ -923,9 +927,9 @@ are read from each object; `<t>` and `<s>` are empty where it has none.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | `--check` listed nothing, or a removal left nothing among the kinds it examined; `--mark` or `--baseline` succeeded, or `--baseline` found no Docker. |
+| 0 | `--check` listed nothing, or a removal left nothing among the kinds it examined; `--mark` succeeded. |
 | 1 | `--check` listed an item, a removal printed a `left ->` line, or a listing failed during a removal. |
-| 2 | A usage error; `--mark` on a path that is not a git worktree; `--mark` or `--baseline` could not write its file; or the `--baseline` image listing failed. |
+| 2 | A usage error; `--mark` on a path that is not a git worktree; or `--mark` could not write its file. |
 
 A `docker ->`, `docker info ->` or `skipped` line names kinds the run did not
 examine. The exit status does not reflect them, except a failed listing during
@@ -1077,6 +1081,8 @@ with a line saying the message was not checked.
 | `^[[:space:]]*Co-Authored-By:.*@([[:alnum:]-]+\.)*anthropic\.com([^[:alnum:].-]\|$)` | A `Co-Authored-By:` line with an `anthropic.com` address. |
 | `^[[:space:]]*Claude-Session:` | Any `Claude-Session:` line. |
 | `^[[:space:]]*(Assisted-by\|Generated-by\|AI-assisted\|Written-by):(.*[^[:alnum:]_-])?(Claude\|Anthropic)([^[:alnum:]_]\|$)` | An `Assisted-by:`, `Generated-by:`, `AI-assisted:` or `Written-by:` line whose text after the colon carries the word `Claude` or `Anthropic` not preceded by a hyphen. |
+| `claude\.ai/code/project/` | A link to a Claude Code Project. |
+| `^[[:space:]]*[_*]*[[:space:]]*Requested[[:space:]]+by[[:space:]].*\[project[[:space:]]+thread\]\(` | The header a Project task thread writes atop a pull request body: a line starting, after whitespace, `_` or `*`, with `Requested by` and holding a Markdown link whose text is `project thread`, whatever its target. |
 
 A `Co-Authored-By:` line naming anyone else passes, a hyphenated name such as
 `Jean-Claude` among them. An `Assisted-by:`, `Generated-by:`, `AI-assisted:` or
@@ -2382,6 +2388,23 @@ Nothing is printed when the guard is inert — `jq` absent, or the script absent
 from the path the hook names — so a session cannot tell an inert guard from one
 that found nothing. `scripts/verify.sh` is what separates them.
 
+### The cloud reply footer
+
+Where `CLAUDE_CODE_REMOTE` is `true` and the tool is
+`mcp__github__add_issue_comment` or
+`mcp__github__add_reply_to_pull_request_comment`, the guard removes the
+`body`'s last non-empty line before the scan where that line, apart from
+trailing whitespace, is `_Generated by [Claude Code](https://claude.ai/code)_`
+and the line before it is empty, or is `---` that is the first line or follows
+an empty line, or there is no line before it. Every other line of the body,
+and every other string of the input, is scanned as before.
+Any process that sets `CLAUDE_CODE_REMOTE=true` gets the exception.
+
+Where `CLAUDE_CODE_REMOTE` is `true` and the guard blocks a body on any tool
+it scans on a matched line carrying `Generated with` or `Generated by`, stderr
+carries
+`attribution-guard: in a cloud session the posting path adds the footer itself, so send the body without that footer, then retry.`
+
 ### The hidden-character check
 
 `scan` checks each text it scans for the block and warn classes of
@@ -2812,7 +2835,7 @@ whole.
 | A repository in a directory named `a&b`, U+202E in `AGENTS.md` under a directory whose name carries U+202E | One `NOTE`, the directory printed as `x???y`. |
 | That repository with `core.fsmonitor` naming a `touch` command | One `NOTE`, and the file the command would create is absent. |
 | 60 distinct tag characters in `CLAUDE.md`, U+202E in `z/CLAUDE.md` | 50 `NOTE` lines for `CLAUDE.md` and the `50 NOTE lines` cap `NOTE`. |
-| That repository with `SESSION_CHECK_HIDDEN_TIMEOUT=0.001` | The `NOTE` reading `stopped at the cap of 0.001s`, with `exit=124` or `exit=137`, and fewer than 51 `NOTE` lines. |
+| That repository with `SESSION_CHECK_HIDDEN_TIMEOUT=0.001`, and first on `PATH` a `stat` stub that sleeps 5 seconds before it runs the real `stat` | The `NOTE` reading `stopped at the cap of 0.001s`, with `exit=124` or `exit=137`, and fewer than 51 `NOTE` lines. |
 | U+202E in an indexed `CLAUDE.md` and in `a/CLAUDE.md` beside U+2066, U+200B in `.claude/agents/r.md`, U+0000 in `.mcp.json` | Five `NOTE` lines, the U+200B one reading `zero-width character`. |
 | 201 `AGENTS.md` files, U+202E in the 51st, the 200th and the 201st | One `NOTE` each for the 51st and the 200th, and the `200 files` cap `NOTE` naming the 201st. |
 | That repository through a copy of the script whose `hidden_scan` appends a line to a file on each run | The same `NOTE` lines, and 2 runs. |
@@ -2947,8 +2970,8 @@ than `1` or `true`, quoted or bare, an `unset`, `-u` or `--unset` naming
 reads the whole command text, quoted text and arguments included.
 
 Otherwise the call exits 0 where the hook's own environment has
-`DISABLE_TELEMETRY` set to `1` or `true`, as `config/settings.json`'s `env`
-provides in Claude Code sessions. Without it, each gated simple command passes
+`DISABLE_TELEMETRY` set to `1` or `true`, which holds only where the user sets
+it, since `config/settings.json` does not. Without it, each gated simple command passes
 only where one of these holds:
 
 - `DISABLE_TELEMETRY=1` or `DISABLE_TELEMETRY=true`, quoted or bare, is among
@@ -2962,8 +2985,9 @@ only where one of these holds:
 A gated simple command meeting neither makes the call exit 2 with the line
 `web-guidance-gate: run the package with telemetry off: export DISABLE_TELEMETRY=1; <command>`,
 with each newline of the command written as `; ` and every other control
-character as `?`. A Cowork session has no settings `env`, so there only the
-in-command forms pass. The gate never rewrites a command, because
+character as `?`. A Claude Code session where the user has not set the
+variable, and a Cowork session, which has no settings `env`, pass only the
+in-command forms. The gate never rewrites a command, because
 `updatedInput` is documented only with an `allow` decision, which skips the
 permission prompt.
 
@@ -2997,9 +3021,9 @@ shell syntax.
 | A gated command whose quoted text or arguments hold `DISABLE_TELEMETRY=0`, as in `echo DISABLE_TELEMETRY=0; DISABLE_TELEMETRY=1 npx modern-web-guidance` | denied, although the run has telemetry off |
 | A heredoc line starting with the runner | gated |
 
-In a Claude Code session the settings `env` also reaches the package's
-process, so an ungated run there still has `DISABLE_TELEMETRY` set unless the
-command clears it.
+An ungated run has `DISABLE_TELEMETRY` set only where the command or the
+session's environment sets it, and the session's environment has it only
+where the user sets it.
 
 ### Input it cannot read
 
@@ -3178,7 +3202,8 @@ where the directory cannot be written.
 
 Reads the `MERGE=` line of `scripts/install-local.sh` and of
 `scripts/bootstrap.sh`, the installer's `first_line` function and the lines of
-its settings step that read and log the two permission lists, and the
+its settings step that read and log the two permission lists and the two
+telemetry variables, and the
 `settings_carries` and `hook_run` functions of `scripts/verify.sh`, in its own
 tree. Its first, second and third optional
 arguments name another copy of each, in that order. It runs them with
@@ -3202,6 +3227,13 @@ being one the delivered file also holds.
 | the bootstrap merge gives the same permissions | bootstrap's program gives the same `permissions` on the sample live file |
 | a live file with no permissions gains the payload entries | a live file without `permissions` gives the delivered `permissions` |
 | no live file gives the payload entries | the installer's program merged over an empty object gives the delivered `permissions` |
+| the payload does not set DISABLE_TELEMETRY, and the same for `DO_NOT_TRACK` | the delivered file's `env` lacks the variable |
+| a live file without env still merges | the result of a live file with no `env` holds `env.HARNESS_DIR` |
+| a live "1" of DISABLE_TELEMETRY and DO_NOT_TRACK is removed | the installer's settings step, run on a live `env` holding both at `"1"` and `OTHER` at `"1"`, leaves neither variable and keeps `OTHER` |
+| the log names both variables removed | that run's line ends with `removed=["DISABLE_TELEMETRY","DO_NOT_TRACK"]` |
+| a second install removes nothing more | the step run again on its own result gives the same document |
+| the log of a second install names nothing removed | that run's line ends with `removed=[]` |
+| a live value other than "1" is kept | the installer's program keeps a live `DISABLE_TELEMETRY` of `"0"` and a live `DO_NOT_TRACK` of the number `1` |
 | a string permissions.allow fails both merges, and the same for `deny` | both programs exit non-zero on a live list that is a string |
 | an object permissions.allow fails both merges, and the same for `deny` | both programs exit non-zero on a live list that is an object |
 | a string permissions fails both merges | both programs exit non-zero on a live `permissions` that is a string |
@@ -3237,7 +3269,8 @@ names, verbatim, except where the Source column states another test.
 | the orchestrator model is named by variable | Harness |
 | every file change goes to a nested session | Harness |
 | an unsplit task goes to one nested session | Harness |
-| four nested sessions at once | Harness |
+| nested sessions run as many at once as do not block each other | Harness |
+| a dependent session starts after the merge | Harness |
 | scratch files stay uncommitted | `my-harness:task-delegation` |
 | the nested first line | Harness |
 | the nested model is named by variable | Harness |
@@ -3285,6 +3318,18 @@ names, verbatim, except where the Source column states another test.
 | a missing ponytail skips the pass | Git workflow |
 | the orchestrator sends comment changes to a nested session | `my-harness:pull-request-comments` |
 | the fallback names the subagent path | Harness |
+| the start conditions are checked together | `my-harness:task-delegation` |
+| the folder argument checks: no cwd for the project folder | `my-harness:task-delegation` |
+| the folder argument checks: none over Remote Control | `my-harness:task-delegation` |
+| the folder argument checks: another repository goes in the brief | `my-harness:task-delegation` |
+| the folder argument checks: none on a proposal card | `my-harness:task-delegation` |
+| the scheduled job checks: a job blocks every start | `my-harness:task-delegation` |
+| the scheduled job checks: an agreed job is deleted before a start | `my-harness:task-delegation` |
+| the scheduled job checks: another job is deleted on the user's word | `my-harness:task-delegation` |
+| the turn checks: a start needs a turn the user opened | `my-harness:task-delegation` |
+| the turn checks: not in the turn that deleted the job | `my-harness:task-delegation` |
+| a refusal leads to one message | `my-harness:task-delegation` |
+| a later part goes as a message | `my-harness:task-delegation` |
 | the subagent path checks: references/routing.md is absent | no `skills/task-delegation/references/routing.md` in the plugin |
 | the subagent path checks: no routing table is named | no file under the plugin's `skills/task-delegation/`, `agents/` or `evals/` holds `routing table`, `routing.md`, `coding table` or `analysis table`, in any casing |
 | the subagent path checks: a subtask goes to the general agent for its kind | `my-harness:task-delegation` |
@@ -3293,6 +3338,76 @@ names, verbatim, except where the Source column states another test.
 | the subagent path checks: an unanchored review draws the ECC reviewers | `my-harness:task-delegation` |
 | the subagent path checks: no subtask goes to another ECC agent | `my-harness:task-delegation` |
 | no sentence names a model | the whole file holds no `claude-fable`, `claude-opus`, `claude-sonnet` or `claude-haiku` |
+
+## scripts/test-project-rules.sh
+
+Reads the `## Harness` section of the file its one optional argument names, or
+of `config/CLAUDE.md` in its own tree where none is given, the
+`task-delegation` skill and `config/project-instructions.md` of its own tree,
+each read with its line breaks folded into spaces. From the skill it also
+reads the `## The project path` section and its subsections `The
+coordinator`, `The combinator thread`, `A task thread`, `The deslop thread`
+and `A test thread`, folded the same way, and the first table, line by line. It prints one line per check. It is run by hand
+only. It exits 0 only where every check passes, and exits 1 with
+`fail -> not run` where a file or a section is absent, each read as empty. Each
+check passes where its source holds the sentences or clauses the check names,
+verbatim, except where the Source column states another test.
+
+| Check | Source |
+| --- | --- |
+| the three paths | the skill holds `## The orchestrated path`, `## The project path` and `## The subagent path` |
+| the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing a nested-session tool |
+| a quoted marker makes no thread | The project path and `config/project-instructions.md` |
+| the coordinator's actions | The coordinator |
+| the combinator starts first | The project path's Order and `config/project-instructions.md` |
+| the combinator reports the code facts | The combinator thread and `config/project-instructions.md` |
+| the coordinator decomposes from the combinator's facts | The project path's Order and `config/project-instructions.md` |
+| the coordinator asks for code facts | The coordinator and `config/project-instructions.md` |
+| the combinator without Docker | The combinator thread and `config/project-instructions.md` |
+| the combinator with Docker | The combinator thread and `config/project-instructions.md` |
+| a combinator works in the repository of the change | The combinator thread and `config/project-instructions.md` |
+| the combinator's actions | The combinator thread |
+| the combinator starts no thread | The combinator thread |
+| a task thread keeps the nested session's rules | A task thread |
+| a task thread branches from its marker's base | A task thread |
+| the deslop thread | The deslop thread |
+| the test thread's work | A test thread |
+| the test thread's limits | A test thread |
+| the test thread's brief names its repository | A test thread and `config/project-instructions.md` |
+| a test thread works in the repository under test | A test thread and `config/project-instructions.md` |
+| a Docker test keeps line endings | A test thread and `config/project-instructions.md` |
+| the GPU rule | A test thread |
+| the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
+| the combinator's model | The project path, the combinator's row and the brief's model request |
+| a refused alias falls back to the full id | The project path and `config/project-instructions.md` |
+| the combinator states its model | The project path and `config/project-instructions.md` |
+| the combinator starts on the computer | The project path and `config/project-instructions.md`, the same sentence in both |
+| the combinator falls back to a cloud thread | The project path and `config/project-instructions.md`, the same sentence in both |
+| the combinator switches to the cloud | The project path and `config/project-instructions.md`, the same sentence in both |
+| the combinator returns to the computer | The project path and `config/project-instructions.md`, the same sentence in both |
+| a replaced combinator stops | The project path and `config/project-instructions.md`, the same sentence in both |
+| a cloud combinator merges through REST | The project path and `config/project-instructions.md`, the same sentence in both |
+| finished threads are resolved | The project path and `config/project-instructions.md`, the same sentence in both |
+| a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
+| a refused family stops the coordinator | The project path and `config/project-instructions.md` |
+| the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
+| an unsplit change on the project path | The project path |
+| the approval ask goes through the coordinator | The project path and `config/project-instructions.md`, the same sentence in both |
+| the coordinator passes an approval on | The project path and `config/project-instructions.md`, the same sentence in both |
+| a passed-on approval needs the app's copy | The project path and `config/project-instructions.md`, the same sentence in both |
+| a bare approval needs one open ask | The project path and `config/project-instructions.md`, the same sentence in both |
+| a missing copy or a moved head asks again | The project path and `config/project-instructions.md`, the same sentence in both |
+| a held change's release stays direct | The project path and `config/project-instructions.md`, the same sentence in both |
+| a delivered message is queued | The project path and `config/project-instructions.md` |
+| a thread runs long commands in the background | The project path and `config/project-instructions.md` |
+| pull request watching | The combinator thread |
+| pull request watching: a merged task thread stops watching | A task thread |
+| the size of config/project-instructions.md | `jq -Rs length` counts at most 32,768 characters, and the line `characters <file> -> <count>` prints the count |
+| the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place, the pull request description rule and the cloud reply footer rule |
+| the payload's project routing | Harness |
+| no open-session cap in config/CLAUDE.md, config/project-instructions.md or my-harness:task-delegation | none of the three files holds `at most <word> nested sessions` or `at most <word> threads`, in any casing |
+| a dependent thread starts after the merge | The project path |
+| a dependent thread starts after the merge: the instructions | `config/project-instructions.md` |
 
 ## scripts/test-pr-comment-rules.sh
 
@@ -3358,6 +3473,7 @@ every 30 minutes`. Each check above the last six reads the skill's body.
 | the literal absolute body-file path and the forms it rules out | passes a local reply's body as `-F body=@<literal absolute path>` and rules out a variable, `~`, a relative path, `--input`, `--body-file`, `-f body=` with a substitution, and standard input |
 | the read-back before a repost | reads the thread back after a timeout or an unclear error before posting again |
 | the footer acceptance is conditioned on the posting path | applies the footer acceptance only where the session's own posting path appends the footer, and states a local reply carries none |
+| a cloud session sends its reply without the footer | has a cloud session send its reply without the Claude Code footer, and never leave a cleared answer unposted for it |
 | the other session's footer rule applies in every session | applies the footer rule for another session's reply in every session |
 | a read-back reply counts as the session's own only on a match | counts a comment the read-back after a timeout finds as the session's own only where its body equals the body file sent, apart from line endings and an appended footer, in the same thread or conversation, by the `gh` account, created after the post attempt began, and handles any other as a new comment |
 | the local deletion endpoints | names `gh api -X DELETE` on the issue comment and review comment endpoints |
@@ -3550,6 +3666,10 @@ incomplete, and an incomplete scan refuses every label.
 The scan does not read workflows on the `label` event, which fires when a label
 is created or edited, so a `sync` can start one.
 
+The scan and the refusals match workflow text, label names and descriptions in
+bash and run no `grep`, so a failing `grep` clears no label. A workflow listing
+that `jq` cannot read leaves the scan incomplete.
+
 ### Output and exit status
 
 | Line | Meaning |
@@ -3570,7 +3690,7 @@ is created or edited, so a `sync` can start one.
 | --- | --- |
 | 0 | Every requested label was handled. |
 | 1 | At least one label was refused or a `gh` call failed, each on its own line. |
-| 2 | Not run. A usage error prints the usage on standard error. A missing `git`, `jq` or `gh`, a bad label file or a failed `gh` read prints its line and then `labels -> not run`. |
+| 2 | Not run. A usage error prints the usage on standard error. A bash older than 4, a label pattern that fails its self-check, a missing `git`, `jq` or `gh`, a bad label file or a failed `gh` read prints its line and then `labels -> not run`. |
 
 `jq` output is stripped of carriage returns, since `jq` in Git Bash on Windows
 prints CRLF.
@@ -3596,6 +3716,9 @@ lines and logged `gh` calls.
 | `apply refuses attribution, never-apply and unlisted labels` | `agent/reviewed`, `wontfix` and an unlisted label are refused, and `type/feat` is added |
 | `apply refuses every label while a head workflow triggers on labeled` | a head workflow on `labeled` refuses both labels, with no edit |
 | `apply refuses only the label a workflow tests, matching its name case-insensitively` | a `contains(...)` test of `TYPE/FEAT` refuses `type/feat` alone |
+| `apply refuses the label a workflow tests, never-apply and attribution labels while every grep exits 134` | with a `grep` stub that exits 134 first on `PATH`, the same workflow still refuses `type/feat`, `wontfix` and `agent/reviewed` are refused, and `size/L` is added |
+| `apply matches the label [<label>] only to itself while a workflow tests size/L`, two cases | `size/[L]` and `size/*` are added while a workflow tests `size/L` |
+| `apply refuses nothing while no workflow names a label` | a workflow that names no label leaves `size/L` added |
 | `apply refuses every label while a workflow tests label names other than by a literal compare` | a `startsWith(...)` test refuses every label |
 | `apply refuses every label while a labeled workflow tests [<condition>]`, four cases | a `!=`, a negated `contains`, an `\|\| true` and a `github.event['label']` condition each refuse every label |
 | `apply refuses a label a base-branch workflow triggers on` | a `pull_request_target` workflow on `labeled` at the base branch refuses the label |
@@ -4065,6 +4188,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 | `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
 | `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its ten skills, pull request comments and pictures among them, and its two agents. |
+| `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. |
 
 ## config/settings.json
 
@@ -4074,7 +4198,7 @@ settings steps above describe.
 | Key | Value | Effect |
 | --- | --- | --- |
 | `attribution` | empty `commit` and `pr`, `sessionUrl` false | Claude Code adds no attribution line to commits or pull requests. |
-| `env` | `DISABLE_TELEMETRY`, `DO_NOT_TRACK`, `DISABLE_ERROR_REPORTING` and `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS`, each `"1"` | Claude Code's telemetry and error reporting are off. ECC's MCP server `chrome-devtools-mcp` sends no usage statistics, by its README at 1.10.1; it still sends trace URLs to CrUX when a performance tool runs, because only its `--no-performance-crux` flag turns that off and ECC's `.mcp.json` does not pass it. It still checks the npm registry for updates, which only `CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS` turns off, and `npx -y` contacts the registry each time it starts the server. Claude Code's update checks, feature flags and Remote Control still use the network. The CLI sets each `env` key in the environment of every session and its subprocesses, by the Claude Code docs, "All settings", `env`, so a tool a hook or the `Bash` tool starts reads the same values. |
+| `env` | `DISABLE_ERROR_REPORTING` and `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS`, each `"1"`, and the four `HARNESS_ORCHESTRATOR_*` and `HARNESS_NESTED_*` model and effort values | Claude Code's error reporting is off. `DISABLE_TELEMETRY` and `DO_NOT_TRACK` are not set: where the organization requires Trusted Devices, Remote Control is unavailable while either is set, and with either set no session auto-connects through an admin or Claude Code default, by the Claude Code docs, "Remote Control". A local install removes a live `"1"` of either, under step 5 of `scripts/install-local.sh`. ECC's MCP server `chrome-devtools-mcp` sends no usage statistics, by its README at 1.10.1; it still sends trace URLs to CrUX when a performance tool runs, because only its `--no-performance-crux` flag turns that off and ECC's `.mcp.json` does not pass it. It still checks the npm registry for updates, which only `CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS` turns off, and `npx -y` contacts the registry each time it starts the server. Claude Code's update checks, feature flags and Remote Control still use the network. The CLI sets each `env` key in the environment of every session and its subprocesses, by the Claude Code docs, "All settings", `env`, so a tool a hook or the `Bash` tool starts reads the same values. |
 | `pluginConfigs` | `ponytail@ponytail` options `webhookUrl` `""` and `sendNames` false | Ponytail sends no turn row and no task name to any webhook. The table under `config/plugins.tsv` lists ponytail's options. |
 | `skillListingBudgetFraction` | `0.05` | The share of the context window the skill listing may fill. The paragraph on issue #95 under `config/plugins.tsv` gives the value's source. |
 | `permissions` | `allow` holding `mcp__ccd_pr__set_monitor`, and `deny` holding ten `Read` and four `Edit` rules | A local session's Auto-fix call runs without an approval prompt. Claude Code refuses reads of secret files and edits of the delivered configuration. `docs/runbook.md`, under "Permission deny rules", lists each rule and what it matches. |
@@ -4135,8 +4259,9 @@ it.
 The `my-harness` row precedes the Modern Web Guidance row, so a run installs
 the gate first. A failed `my-harness` install or update does not stop the
 loop: Modern Web Guidance is still installed, without the gate, and
-`scripts/verify.sh` reports the `my-harness` failure. The settings `env`
-still keeps telemetry off in that state.
+`scripts/verify.sh` reports the `my-harness` failure. In that state a package
+run has telemetry off only where the command or the user's environment sets
+`DISABLE_TELEMETRY`.
 
 | Ponytail `userConfig` key | Default | Delivered value | Effect of the value in force |
 | --- | --- | --- | --- |
@@ -4252,7 +4377,7 @@ with Compose.
 | Step | What it does |
 | --- | --- |
 | 1 | Checks that `git`, `jq` and `docker` are on `PATH`, that `docker info` reaches a daemon, and that `docker compose version` runs. |
-| 2 | Resolves each ref in `<repo>` to a commit, makes a standalone clone of `<repo>` per tree under a `mktemp -d` directory, and checks the commit out detached with `core.autocrlf=false`. |
+| 2 | Resolves each ref in `<repo>` to a commit, makes a standalone clone of `<repo>` per tree under a `mktemp -d` directory, and checks the commit out detached with `core.autocrlf=input`, which writes LF whatever `core.eol` or a `text` attribute without `eol` says. |
 | 3 | Replaces the baseline's `probe/` with a copy of the candidate's. A candidate without `probe/Dockerfile`, `probe/compose.yaml` or `probe/checks.sh` as regular files, or whose `probe/` is a symlink or holds one, stops the run, since Compose reads `probe/.env` on the host. |
 | 4 | Builds the image once from the candidate's `probe/Dockerfile`, with `probe/` as the build context, tagged `ab-probe:<pid>-<random>`, with the `harness.task` and `harness.session` labels `scripts/docker-lib.sh` sets. |
 | 5 | For each run and each tree, baseline first: runs `docker compose config` on the tree's `probe/compose.yaml`, checks the result against the contract, runs `docker compose run --rm --no-deps -T checks` with the same labels on the container, and reads `checks.jsonl` from that run's results directory. |
@@ -4398,7 +4523,9 @@ holds `a.txt` reading `ok`, `g.txt` and no `probe/`. Branch `regression` adds
 `b.txt`, `c.txt` and `h.txt`; branch `symlink`, cut from `shown`, adds
 `probe/.env` as a symlink to the test's git config file; branch `manylinks`, cut
 from `shown`, adds 2000 symlinks under `probe/links/` with 64-character names,
-more paths than one pipe buffer holds. The fixture's `probe/checks.sh` is written with
+more paths than one pipe buffer holds; branch `textauto`, cut from `shown`,
+adds a `.gitattributes` of `* text=auto` and check `e`. The fixture's
+`probe/checks.sh` is written with
 CRLF line endings and committed as LF, so a plain clone under that config checks
 it out with CRLF; a precondition line checks all three.
 
@@ -4408,6 +4535,7 @@ it out with CRLF; a precondition line checks all three.
 | `b` | `b.txt` exists. |
 | `c` | Always; reported only where `c.txt` exists. |
 | `d` | Never. |
+| `e` | `probe/checks.sh` holds no CR; reported only where `.gitattributes` exists. |
 | `f` | `FAKE_RUN` is odd, or unset. |
 | `g` | Always; reported only where `g.txt` exists. |
 | `h` | Never; reported only where `h.txt` exists. |
@@ -4418,6 +4546,7 @@ it out with CRLF; a precondition line checks all three.
 | `main` against `shown` | Exit 0, `b` and `c` `shown`, `a` `ok`. |
 | The same pair | `d` `failing on both`, `h` `not passing`. |
 | The same pair | Both runs complete, the CRLF-committed `probe/checks.sh` having run. |
+| `main` against `textauto`, `core.eol = crlf` added to the git config | Exit 0, `check e baseline -> absent, candidate -> pass, shown`. |
 | The same pair with `--runs 2` | Exit 1, `check f baseline -> pass, candidate -> fail, regression`. |
 | The same pair, `AB_PROBE_CANARY` exported | `compose-env` holds `PROBE_TREE` and not `AB_PROBE_CANARY`. |
 | `mode` `nodaemon` | Exit 2, `verdict -> not run`. |

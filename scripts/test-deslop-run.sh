@@ -104,8 +104,8 @@ printf 'x = 1\n' | tee "$WORK/copytree/.venv/a.py" "$WORK/copytree/venv/b.py" > 
 mkdir -p "$WORK/copytree/tools/.bin" "$WORK/copytree/pkg" "$WORK/copytree/env"
 cp "$WORK/copytree/node_modules/.bin/scip-typescript" "$WORK/copytree/tools/.bin/"
 links=no
-for l in node_modules .tool; do MSYS=winsymlinks:nativestrict ln -s ../tools "$WORK/copytree/pkg/$l" 2>/dev/null && links=yes; done
-MSYS=winsymlinks:nativestrict ln -s ../venv/pyvenv.cfg "$WORK/copytree/env/pyvenv.cfg" 2>/dev/null || links=no
+for l in node_modules .tool; do (cd "$WORK/copytree/pkg" && MSYS=winsymlinks:nativestrict ln -s ../tools "$l") 2>/dev/null && links=yes; done
+(cd "$WORK/copytree/env" && MSYS=winsymlinks:nativestrict ln -s ../venv/pyvenv.cfg pyvenv.cfg) 2>/dev/null || links=no
 [ -L "$WORK/copytree/pkg/node_modules" ] && [ -L "$WORK/copytree/pkg/.tool" ] || links=no
 repo "$WORK/copytree" && commit "$WORK/copytree" copy > /dev/null
 ctrl=no

@@ -128,7 +128,7 @@ check '--task prints each item it removed' eval 'has_line "removed -> container 
   has_line "removed -> image task=T session= name=app:task" && has_line "removed -> volume task=T session= name=v-task" &&
   has_line "removed -> network task=T session= name=net-task" && has_line "removed -> worktree task=T session= name=$GW/wt task"'
 check "it keeps another task's container, volume, network, image and worktree" kept_all c-other v-other n-other sha256:other other
-check 'it keeps unlabelled resources and, with no baseline, an unlabelled image' kept_all c-user v-user n-user sha256:user sha256:new plain
+check 'it keeps unlabelled resources and an unlabelled image' kept_all c-user v-user n-user sha256:user sha256:new plain
 check 'it keeps the newest image of a declared cache' kept_all sha256:cache-new sha256:cache-old
 check 'it removes a marked worktree' gone task
 
@@ -136,35 +136,18 @@ run --check --task T
 check '--check exits 0 once nothing is left' eval '[ "$code" -eq 0 ] && ! grep -q "^leftover -> " "$WORK/out"'
 
 state
-run --baseline --task release/249-x
-BASEFILE=$(ls -d "$WORK/cfg/my-harness/"*)
-check '--baseline writes the image IDs to one file under my-harness' eval '[ "$code" -eq 0 ] && [ -f "$BASEFILE" ] &&
-  [ "$(tr -d "" < "$BASEFILE")" = "$(cut -d"|" -f1 "$ST/images" | sort -u)" ]'
-run --baseline --task release_249-x
-check 'two task labels get two baseline files' eval '[ "$(ls "$WORK/cfg/my-harness" | wc -l)" -eq 2 ]'
-printf 'image ls -q --no-trunc' > "$ST/fail"
-run --baseline --task fresh
-check 'a failed --baseline listing exits 2 and writes no file' eval '[ "$code" -eq 2 ] && [ "$(ls -A "$WORK/cfg/my-harness" | wc -l)" -eq 2 ]'
-rm "$ST/fail"
 sed -i 's#^\([^|]*\)|T|#\1|release/249-x|#' "$ST/images" "$ST/containers" "$ST/volumes" "$ST/networks"
 printf '%s\n' 'sha256:new|||2026-12-02 10:00:00 +0000 UTC|tool:new' \
   'sha256:newer|||2026-12-02 12:00:00 +0000 UTC|deslop-please:newer' >> "$ST/images"
+mkdir -p "$WORK/cfg/my-harness" && printf 'sha256:user\n' > "$WORK/cfg/my-harness/baseline-$(printf 'release/249-x' | od -An -tx1 | tr -d ' \n').txt"
+run --check --task release/249-x
+check '--check lists the task images and, with a stale baseline file, no unlabelled image' eval '[ "$(grep "^leftover -> image " "$WORK/out" | sort)" = \
+  "$(lines "leftover -> image task=release/249-x session= name=app:task" "leftover -> image task=release/249-x session= name=deslop-please:new")" ]'
 run --task release/249-x
-check 'with a baseline it removes the task images, new unlabelled images and an older cache' eval '[ "$code" -eq 0 ] &&
-  [ "$(removals | grep "^image")" = "$(lines "image rm -f sha256:cache-new" "image rm sha256:new" "image rm -f sha256:task")" ]'
-check "with a baseline it keeps the newest cache, another task's image and a baseline image" \
-  kept_all sha256:newer sha256:cache-old sha256:other sha256:user
-check 'a removal that leaves nothing deletes the baseline file' eval '[ ! -e "$BASEFILE" ]'
-
-state
-run --baseline --task T
-printf 'sha256:used|||2026-12-02 10:00:00 +0000 UTC|used:img\n' >> "$ST/images"
-printf 'sha256:used\n' > "$ST/inuse"
-run --task T
-check 'an in-use image new since the baseline is removed without -f, stays and is printed as left' eval '[ "$code" -eq 1 ] &&
-  has_line "left -> image task= session= name=used:img" && kept_all sha256:used &&
-  [ "$(removals | grep "^image")" = "$(lines "image rm -f sha256:task" "image rm sha256:used")" ]'
-rm "$ST/inuse"
+check 'it removes the task images and an older cache and, with a stale baseline file, no unlabelled image' eval '[ "$code" -eq 0 ] &&
+  [ "$(removals | grep "^image")" = "$(lines "image rm -f sha256:cache-new" "image rm -f sha256:task")" ] && ! grep -q " session= name=tool:new" "$WORK/out"'
+check "it keeps unlabelled images, the newest cache and another task's image" \
+  kept_all sha256:new sha256:newer sha256:cache-old sha256:other sha256:user
 
 state
 printf 'c-pipe|x|S1|S9|odd\n' >> "$ST/containers"
@@ -197,17 +180,16 @@ check 'removal removes no branch' eval '[ "$(git -C "$REPO" for-each-ref --forma
   "$(lines b-dirty b-mark b-other b-plain b-sess b-stale b-task)" ]'
 
 state
-run --baseline --task T
 printf 'image ls -q --no-trunc --filter label=harness.task' > "$ST/fail"
 run --task T
-check 'a failed image listing skips images, exits 1 and keeps the baseline' eval '[ "$code" -eq 1 ] &&
+check 'a failed image listing skips images and exits 1' eval '[ "$code" -eq 1 ] &&
   has_line "images -> skipped, a listing or $SRC/scripts/../config/declared-caches.txt failed" &&
-  [ -z "$(removals | grep "^image")" ] && [ -n "$(ls -A "$WORK/cfg/my-harness")" ]'
+  [ -z "$(removals | grep "^image")" ]'
 printf '%s' 'ps -a --format {{.ID}}|{{.Label "harness.task"}}|{{.Label "harness.session"}}|{{.Names}}' > "$ST/fail"
 : > "$ST/calls"
 run --task T
-check 'a failed container listing removes no container, exits 1 and keeps the baseline' eval '[ "$code" -eq 1 ] &&
-  has_line "containers -> skipped, the listing failed" && [ -z "$(removals | grep "^rm ")" ] && [ -n "$(ls -A "$WORK/cfg/my-harness")" ]'
+check 'a failed container listing removes no container and exits 1' eval '[ "$code" -eq 1 ] &&
+  has_line "containers -> skipped, the listing failed" && [ -z "$(removals | grep "^rm ")" ]'
 rm "$ST/fail"
 
 git -C "$REPO" -c worktree.useRelativePaths=true worktree add -q -b b-rel "$WORK/wt rel" &&
@@ -234,10 +216,9 @@ greps() { : > "$ST/greps"; RUNPATH="$WORK/gbin:$BIN:$PATH" run "$@"; wc -l < "$S
 n=$(greps --check --session S1)
 check "with 50 unrelated images --session inspects only its own image and runs grep $n times, under 20" \
   eval '[ "$(inspected)" = "sha256:sess" ] && [ "$n" -lt 20 ]'
-run --baseline --task T
 : > "$ST/calls"
 n=$(greps --check --task T)
-check "with 50 unrelated images in its baseline --task inspects only its own image and runs grep $n times, under 20" \
+check "with 50 unrelated images --task inspects only its own image and runs grep $n times, under 20" \
   eval '[ "$(inspected)" = "sha256:task" ] && [ "$n" -lt 20 ]'
 
 run --check

@@ -1047,6 +1047,130 @@ where no probe runs, steps 10 to 12 apply to the standalone ADR and its pull
 request. On the subagent path, the session does the work those steps give the
 orchestrator and the nested session.
 
+In a Claude Code Project, the project conversation is the coordinator, which
+decomposes and starts every thread, and the combinator thread does the
+orchestrator's other steps above. A task thread stands in a nested session's
+place. `config/project-instructions.md` and the project path of the
+`my-harness:task-delegation` skill hold the roles.
+
+## Setting up a Claude Code Project
+
+A Project runs the project path: the coordinator in the project conversation,
+the combinator on the PC, or in the cloud where the PC cannot take it, cloud
+threads for the task threads and the deslop thread, and test threads on the
+PC. `docs/environment.md`, "Claude Code Projects", holds
+the documented facts these steps rest on and the questions the live trial has
+yet to answer.
+
+1. At claude.ai/code or in the desktop app's Code tab, select **Projects**,
+   then **New project**, with **Project coordinator** on. Add the repositories
+   the work needs under **Context**, or later in **Project settings >
+   Environment**. Each is on github.com, with the Claude GitHub App installed
+   on it and push access from the connected GitHub account.
+2. In **Project settings > General**, set **Coordinator** to Opus, and
+   **Threads** to Opus at effort `medium`. The coordinator asks for `fable` at
+   `medium` in the combinator thread's brief, asks again by the full Fable id
+   where the thread tool refuses the alias, and stops where it accepts no
+   Fable model.
+3. Paste the whole of `config/project-instructions.md`, read from `main`, into
+   **Project settings > General > Project instructions**, before the project
+   conversation's first message. In the live trial, instructions set after it
+   reached the coordinator cut off; whether instructions set before it arrive
+   whole is not shown, and a coordinator with a cut-off copy reads the whole
+   text from the project settings. Paste it again after
+   each change to the file merges. The field takes up to 32,768 characters
+   by the report of 2026-12-17 in `docs/environment.md`, while the Projects
+   page states 16,000, and `scripts/test-project-rules.sh` checks the file's
+   size against 32,768.
+4. In **Project settings > Environment**, pick the cloud environment whose
+   setup script is `env/setup.sh`, kept under "Deploying a change".
+5. On the PC, in the desktop app, set the Remote Control dropdown to
+   **Continue and start new sessions** or **Only start new sessions**, add to
+   the app's **Folders** list the folder of every repository the Project
+   changes or tests, not only the harness's, with **Worktree** on in each
+   folder's options, and set **Keep computer awake for Claude Code** to
+   **While Remote Control is on** in **Settings > Code**. Keep the app open.
+   In **Project settings > Environment**, add the same folders to **Folders
+   Claude can use without asking**: a start in any other folder waits on an
+   **Allow Claude to work in a folder on your computer** card, and the
+   coordinator then starts the combinator in the cloud. A combinator in the
+   cloud moves back to the PC only when a thread's report or a message wakes
+   the coordinator; with nothing reporting, no timer moves it. A thread on the
+   PC loads the harness installed there, so a PC whose install is older than the
+   pasted instructions follows the instructions for what its skill lacks; run
+   `scripts/install-local.sh` after each merge. In a terminal instead, run
+   `claude remote-control --spawn worktree` in each repository folder and
+   leave it running. Claude Code on the PC is v2.1.302 or later. Where the
+   organization requires Trusted Devices, Remote Control is unavailable while
+   `DISABLE_TELEMETRY` or `DO_NOT_TRACK` is set; the harness sets neither.
+   In the live trial, the coordinator reported that Claude Code on the PC
+   refused a test thread while both were set. A PC whose installed harness set
+   them runs `scripts/install-local.sh` once this change has merged, before
+   its first test thread. In the trial, the test thread started once both were
+   removed, without a restart of the desktop app. A test thread's Docker test
+   clones the ref inside the container or with `core.autocrlf=input`: a
+   Windows checkout's CRLF endings broke scripts in the Linux container, and
+   `core.autocrlf=false` still writes CRLF under a `text` attribute.
+6. In the project conversation, send the task: the issue or the change, the
+   repository, and the base branch where it is not `main`.
+7. It worked where the combinator thread's brief opens with `combinator-thread
+   -> base: <base branch>`, the combinator's first report names its model,
+   where it runs and the code facts, the coordinator's reply then carries
+   `decomposition -> nested: <count>, base <base branch>`, and the
+   combinator reports the combined branch and its draft pull request, or the
+   base branch for a change that does not split.
+8. Approve an ADR in the combinator thread or in the project conversation,
+   where the coordinator puts the combinator's ask to you; the coordinator
+   passes your message on to the combinator. Release a held change in your own
+   words in the combinator thread. A permission prompt waits inside its own
+   thread, and a message to the coordinator does not answer it.
+
+### Trying a branch before it merges
+
+1. Create a separate cloud environment for the trial, and paste
+   `env/setup.sh` into its setup script with the `HARNESS_REF` line set to the
+   branch.
+2. Add these lines to that setup script after the `scripts/bootstrap.sh` call
+   and before its final `exit 0`, since lines after `exit 0` never run. They
+   copy the deployed clone, give its `my-harness` a version with a trial suffix,
+   replace the marketplace `my-harness-wrapper` with the copy, and install
+   `my-harness` and `deslop-please` from it:
+
+   ```bash
+   TRIAL_PLUGIN=/opt/my-harness-trial-plugin
+   MANIFEST=plugins/my-harness/.claude-plugin/plugin.json
+   cp -a "$HARNESS_DIR" "$TRIAL_PLUGIN"
+   TRIAL_VERSION="$(jq -r .version "$TRIAL_PLUGIN/$MANIFEST")-trial.1"
+   jq --arg v "$TRIAL_VERSION" '.version = $v' "$TRIAL_PLUGIN/$MANIFEST" > /tmp/trial-manifest.json && cp /tmp/trial-manifest.json "$TRIAL_PLUGIN/$MANIFEST"
+   claude plugin uninstall my-harness@my-harness-wrapper --scope user --yes
+   claude plugin marketplace remove my-harness-wrapper
+   claude plugin marketplace add "$TRIAL_PLUGIN"
+   for p in my-harness deslop-please; do claude plugin install "$p@my-harness-wrapper" --scope user --yes; done
+   ```
+
+   A cloud thread's session-start check then prints the `FAIL plugin version`
+   line of the table below.
+
+3. Create a Project for the trial under the steps above, with that
+   environment in step 4 and the branch's own `config/project-instructions.md`
+   in step 3.
+4. Delete the trial environment when the trial ends.
+
+The normal environment is not edited for a trial, and `env/setup.sh` in the
+repository does not change. Raise the trial suffix for each new trial.
+
+A trial tests the branch's payload, pasted instructions and skills. A thread
+loads the installed trial plugin in place of the claude.ai account's copy. The
+coordinator's skills come from the account, so a trial does not show the
+branch's skills in the coordinator. `verify.sh` prints three lines this setup
+causes:
+
+| Line | Cause |
+| --- | --- |
+| `FAIL plugin version: expected my-harness@my-harness-wrapper installed at version [<version>] …, actual [<version>-trial.<n>]` | the trial suffix |
+| `FAIL plugin contents: expected the files under the installPath of …` | the changed `plugin.json` |
+| `FAIL deployed copy branch: expected [refs/heads/main] …, actual [refs/heads/<branch>]` | the deployed copy is on the branch |
+
 ## Before every commit
 
 Hand-run `scripts/bootstrap.sh`, `scripts/verify.sh` and
@@ -1103,6 +1227,7 @@ the second. Each exits 0 only where every check passes.
 | `plugins/my-harness/hooks/governance-guard.sh` or `hooks.json` beside it, or `permissions.deny` in `config/settings.json` | `scripts/test-governance-guard.sh` |
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
 | `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
+| `config/project-instructions.md`, `config/CLAUDE.md`'s Harness section, or the `task-delegation` skill | `scripts/test-project-rules.sh` |
 
 Run `scripts/test-session-check.sh` before
 committing a change to `scripts/session-check.sh`, to
@@ -1189,8 +1314,7 @@ describes what it selects.
 | Local branches | `scripts/leftovers.sh` removes no branch. |
 | An item printed as `left ->` | Docker refused it, as for an image a container uses, or git refused a worktree holding uncommitted or untracked files. |
 | Objects of another running task or session | They carry another label or marker. |
-| Unlabelled containers, volumes, networks and worktrees | Removal needs the object's own label or marker. |
-| Unlabelled images present when the task's baseline was taken, or every unlabelled image where no baseline was taken | The baseline file holds their IDs, or there is no baseline to compare with. |
+| Unlabelled containers, images, volumes, networks and worktrees | Removal needs the object's own label or marker. |
 
 ### Reading leftovers.jsonl
 

@@ -29,6 +29,7 @@ WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?, not run"; exit 1; }
 trap 'rm -rf -- "$WORK"' EXIT
 cd "$WORK" || { echo "cd $WORK -> failed, not run"; exit 1; }
 export CLAUDE_CONFIG_DIR="$WORK/config"
+unset CLAUDE_CODE_REMOTE
 LOG="$CLAUDE_CONFIG_DIR/my-harness/denials.jsonl"
 BLOCKED="$WORK/blocked"
 : > "$BLOCKED"
@@ -80,6 +81,8 @@ issue_in() { jq -n --arg b "$1" '{tool_name:"mcp__github__issue_write",tool_inpu
 mcp_in() { jq -n --arg t "$1" --arg b "$2" --argjson a "$3" '{hook_event_name:"PreToolUse",tool_name:$t,tool_input:($a + {body:$b})}'; }
 
 run_guard() { bash "$GUARD"; }
+run_cloud() { CLAUDE_CODE_REMOTE=true bash "$GUARD"; }
+run_remote_1() { CLAUDE_CODE_REMOTE=1 bash "$GUARD"; }
 run_bare() { bash "$WORK/bare/scripts/attribution-guard.sh"; }
 run_timed() { timeout 10 bash "$GUARD"; }
 
@@ -179,6 +182,35 @@ for neighbour in \
   'Reviewed-by: Claude' \
   'the Assisted-by trailer is optional' \
   'Use the Assisted-by: Claude trailer'; do
+  run_case "pull request tool body, $neighbour" 0 "$(tool_in "$CLEAN
+
+$neighbour")"
+done
+PROJ_LINK='https://claude.ai/code/project/proj_01AbCdEf'
+HEADER="_Requested by **Name** · [project thread]($PROJ_LINK)_"
+printf '%s\n\n%s\n' "$HEADER" "$CLEAN" > header.md
+printf '%s\n\n%s\n' "$CLEAN" "$PROJ_LINK" > project-link.md
+run_case 'pull request tool body, project thread header' 2 "$(tool_in "$HEADER
+
+$CLEAN")"
+run_case 'pull request tool body, bold project thread header linking elsewhere' 2 "$(tool_in "  **Requested by Name · [Project Thread](https://example.com/t/1)**
+
+$CLEAN")"
+run_case 'pull request tool body, project link' 2 "$(tool_in "$CLEAN
+
+$PROJ_LINK")"
+run_case 'create response with a body carrying the project thread header' 2 "$(post_in "$(jq -n --arg b "$HEADER
+
+$CLEAN" '{number:3,html_url:"https://github.com/o/r/pull/3",body:$b}')")" "$RESEND"
+run_case 'create response with a body carrying the project link' 2 "$(post_in "$(jq -n --arg b "$CLEAN
+
+$PROJ_LINK" '{number:3,html_url:"https://github.com/o/r/pull/3",body:$b}')")" "$RESEND"
+run_case 'gh pr create --body-file header.md' 2 "$(bash_in 'gh pr create --title t --body-file header.md')"
+run_case 'gh pr edit --body-file project-link.md' 2 "$(bash_in 'gh pr edit 1 --body-file project-link.md')"
+for neighbour in \
+  'The thread wrote a header, `Requested by Name · [project thread](link)`, into the body.' \
+  'Requested by Name · project thread' \
+  'See https://docs.claude.com/en/docs/claude-code/projects for Projects.'; do
   run_case "pull request tool body, $neighbour" 0 "$(tool_in "$CLEAN
 
 $neighbour")"
@@ -309,6 +341,77 @@ run_case 'mcp__github__create_or_update_file with the footer in file contents on
 
 $FOOT_BY" '{owner:"o",repo:"r",branch:"b",path:"a.md",message:"docs: quote the footer",content:$c}')")" "$MARK" run_hook
 run_case 'mcp__github__enable_pr_auto_merge with no message, through the delivered hook' 0 "$(commit_in mcp__github__enable_pr_auto_merge '{"owner":"o","repo":"r","pullNumber":1}')" "$MARK" run_hook
+CLOUD_HINT='attribution-guard: in a cloud session the posting path adds the footer itself, so send the body without that footer, then retry.'
+REPLY_ARGS='{"owner":"o","repo":"r","issue_number":1,"pullNumber":1,"commentId":1}'
+for tool in mcp__github__add_issue_comment mcp__github__add_reply_to_pull_request_comment; do
+  run_case "$tool cloud reply plain-footer case after ---" 0 "$(mcp_in "$tool" "$CLEAN
+
+---
+$FOOT_BY" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud reply plain-footer case after an empty line" 0 "$(mcp_in "$tool" "$CLEAN
+
+$FOOT_BY" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud reply footer case, CLAUDE_CODE_REMOTE unset" 2 "$(mcp_in "$tool" "$CLEAN
+
+$FOOT_BY" "$REPLY_ARGS")"
+  run_case "$tool cloud reply footer case, CLAUDE_CODE_REMOTE=1" 2 "$(mcp_in "$tool" "$CLEAN
+
+$FOOT_BY" "$REPLY_ARGS")" "$MARK" run_remote_1
+  run_case "$tool cloud reply blocked-footer case, after a > line" 2 "$(mcp_in "$tool" "> $CLEAN
+$FOOT_BY" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud footer hint case, --- under text" 2 "$(mcp_in "$tool" "$CLEAN
+---
+$FOOT_BY" "$REPLY_ARGS")" "$CLOUD_HINT" run_cloud
+  run_case "$tool cloud reply blocked-footer case, inside a block quote" 2 "$(mcp_in "$tool" "$CLEAN
+
+> $FOOT_BY" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud reply blocked-footer case, followed by text" 2 "$(mcp_in "$tool" "$CLEAN
+
+$FOOT_BY
+more" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud reply blocked-footer case, a second footer" 2 "$(mcp_in "$tool" "$CLEAN
+
+$FOOT_BY
+
+$FOOT_BY" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud reply blocked-footer case, Co-Authored-By beside the footer" 2 "$(mcp_in "$tool" "$CLEAN
+
+$TRAILER_CLAUDE
+
+$FOOT_BY" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud reply blocked-footer case, project thread header beside the footer" 2 "$(mcp_in "$tool" "$HEADER
+
+$CLEAN
+
+$FOOT_BY" "$REPLY_ARGS")" "$MARK" run_cloud
+  run_case "$tool cloud footer hint case, session-link footer" 2 "$(mcp_in "$tool" "$CLEAN
+
+---
+$FOOT_SERVER" "$REPLY_ARGS")" "$CLOUD_HINT" run_cloud
+  run_case "$tool cloud footer hint case, Generated with" 2 "$(mcp_in "$tool" "$CLEAN
+
+$FOOT_WITH" "$REPLY_ARGS")" "$CLOUD_HINT" run_cloud
+done
+run_case 'gh api -F body=@with.md cloud footer hint case' 2 "$(bash_in "gh api repos/o/r/issues/1/comments -F body=@$WORK/with.md")" "$CLOUD_HINT" run_cloud
+run_case 'gh pr create --body cloud footer hint case, Generated by' 2 "$(bash_in "gh pr create --title t --body \"$CLEAN
+
+$FOOT_BY\"")" "$CLOUD_HINT" run_cloud
+run_case 'mcp__github__create_pull_request cloud footer hint case, Generated with' 2 "$(tool_in "$CLEAN
+
+$FOOT_WITH")" "$CLOUD_HINT" run_cloud
+no_hint() {
+  local err verdict=pass
+  err=$(printf '%s' "$2" | "$3" 2>&1)
+  if grep -a -q -F -- "$CLOUD_HINT" <<<"$err"; then verdict=FAIL; fails=$((fails + 1)); fi
+  echo "$1 -> expected no cloud footer hint, $verdict"
+}
+no_hint 'gh api -F body=@with.md, CLAUDE_CODE_REMOTE unset' "$(bash_in "gh api repos/o/r/issues/1/comments -F body=@$WORK/with.md")" run_guard
+no_hint 'gh api -F body=@with.md, CLAUDE_CODE_REMOTE=1' "$(bash_in "gh api repos/o/r/issues/1/comments -F body=@$WORK/with.md")" run_remote_1
+no_hint 'gh api -F body=@link.md in a cloud session, session link only' "$(bash_in "gh api repos/o/r/issues/1/comments -F body=@$WORK/link.md")" run_cloud
+no_hint 'gh api -F body=@trailer.txt in a cloud session, Co-Authored-By only' "$(bash_in "gh api repos/o/r/issues/1/comments -F body=@$WORK/trailer.txt")" run_cloud
+run_case 'mcp__github__update_issue_comment cloud reply footer case' 2 "$(mcp_in mcp__github__update_issue_comment "$CLEAN
+
+$FOOT_BY" '{"owner":"o","repo":"r","comment_id":1}')" "$MARK" run_cloud
 run_case 'tool outside the delivered matcher, Generated by' 0 "$(mcp_in mcp__github__get_me "$CLEAN
 
 ---

@@ -170,6 +170,34 @@ expect 'apply refuses only the label a workflow tests, matching its name case-in
   out 'label type/feat -> refused: a workflow triggers on or tests this label' \
   call 'gh pr edit 7 --add-label=size/L' nocall '--add-label=type/feat'
 
+mkdir -p "$WORK/badgrep" && printf '#!/bin/bash\nexit 134\n' > "$WORK/badgrep/grep" && chmod +x "$WORK/badgrep/grep"
+: > "$CALLS"
+OUT=$(PATH="$WORK/badgrep:$WORK/bin:$PATH" bash "$SCRIPT" apply pr 7 $L --add type/feat --add size/L --add wontfix --add agent/reviewed 2>&1); CODE=$?
+expect 'apply refuses the label a workflow tests, never-apply and attribution labels while every grep exits 134' 1 \
+  out 'label type/feat -> refused: a workflow triggers on or tests this label' \
+  out 'label wontfix -> refused: on the never-apply list' \
+  out 'label agent/reviewed -> refused: name or description refers to AI, an agent, Claude or a model' \
+  call 'gh pr edit 7 --add-label=size/L' nocall '--add-label=type/feat' nocall 'wontfix' nocall 'agent/reviewed'
+
+jq '.families[1].labels += [{"name": "size/[L]", "color": "ffffff", "description": "Band [L]"}, {"name": "size/*", "color": "ffffff", "description": "Band *"}]' "$WORK/labels.json" > "$WORK/glob.json"
+for g in 'size/[L]' 'size/*'; do
+  fixture "$HAVE"
+  workflow "$SHA" gate.yml 'on: pull_request
+jobs:
+  x:
+    if: github.event.label.name == '"'"'size/L'"'"''
+  run apply pr 7 --file "$WORK/glob.json" --add "$g"
+  expect "apply matches the label [$g] only to itself while a workflow tests size/L" 0 \
+    call "gh pr edit 7 --add-label=$g"
+done
+
+fixture "$HAVE"
+workflow "$SHA" ci.yml 'on: push'
+run apply pr 7 $L --add size/L
+expect 'apply refuses nothing while no workflow names a label' 0 \
+  out 'workflow .github/workflows/ci.yml at '"$SHA"' -> label trigger=0, label test=0' \
+  call 'gh pr edit 7 --add-label=size/L'
+
 fixture "$HAVE"
 workflow "$SHA" prefix.yml 'on:
   pull_request:
