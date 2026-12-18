@@ -6,7 +6,7 @@
 
 | Решение | Pull request | Дата | Статус | О чём |
 | --- | --- | --- | --- | --- |
-| [ADR-MHW-320](ADR-MHW-320-claude-code-projects/ADR-MHW-320-claude-code-projects.md) | [#320](https://github.com/PvtKaefsky/my-harness-wrapper/pull/320) | 2026-12-16 | На рассмотрении | Харнесс в Claude Code Projects через координатора и потоки |
+| [ADR-MHW-320](ADR-MHW-320-claude-code-projects/ADR-MHW-320-claude-code-projects.md) | [#320](https://github.com/PvtKaefsky/my-harness-wrapper/pull/320) | 2026-12-16 | Принято | Харнесс в Claude Code Projects через координатора и потоки |
 | [ADR-MHW-316](ADR-MHW-316-skill-description-tags/ADR-MHW-316-skill-description-tags.md) | [#316](https://github.com/PvtKaefsky/my-harness-wrapper/pull/316) | 2026-12-10 | Принято | Описание навыка без XML-тегов |
 | [ADR-MHW-298](ADR-MHW-298-procedure-rules-into-skills/ADR-MHW-298-procedure-rules-into-skills.md) | [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298) | 2026-12-09 | Принято | Процедурные правила полезной нагрузки загружаются из навыков |
 | [ADR-MHW-294](ADR-MHW-294-adr-link-branch/ADR-MHW-294-adr-link-branch.md) | [#294](https://github.com/PvtKaefsky/my-harness-wrapper/pull/294) | 2026-12-06 | Принято | Ссылка на ADR ведёт на рабочую ветку до одобрения |
