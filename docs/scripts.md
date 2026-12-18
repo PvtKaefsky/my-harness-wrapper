@@ -865,7 +865,7 @@ left behind. Sessions run it from the deployed harness copy, from inside the
 repository whose worktrees it checks.
 
 ```
-bash scripts/leftovers.sh [--check | --baseline | --mark <worktree>] [--task <label>] [--session <id>]
+bash scripts/leftovers.sh [--check | --mark <worktree>] [--task <label>] [--session <id>]
 ```
 
 At least one of `--task` and `--session` is required. A value holding `|`, a
@@ -875,16 +875,14 @@ newline or a carriage return is a usage error.
 | --- | --- |
 | none of the modes | Removes what the given `--task` or `--session` owns. |
 | `--check` | Removes nothing and prints a `leftover ->` line for each item the same removal would remove. |
-| `--baseline` | Needs `--task`. Writes the IDs of every image present to the task's baseline file. |
 | `--mark <worktree>` | Writes the marker file into the git administrative directory of `<worktree>`, holding `task=<label>` and `session=<id>`. |
-| `--task <label>` | Selects objects carrying `harness.task=<label>`, worktrees marked with that task, and images the baseline file does not hold. |
+| `--task <label>` | Selects objects carrying `harness.task=<label>` and worktrees marked with that task. |
 | `--session <id>` | Selects objects carrying `harness.session=<id>` and worktrees marked with that session. |
 
 ### Files
 
 | File | Path | Written by |
 | --- | --- | --- |
-| Baseline file | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/baseline-<hex>.txt`, `<hex>` being the task label's bytes in hexadecimal | `--baseline`; a `--task` removal that leaves nothing deletes it |
 | Marker file | `harness-leftovers` in the directory `git rev-parse --absolute-git-dir` names for the worktree | `--mark` |
 
 The marker lives outside the worktree's working tree, so `git status` does
@@ -894,19 +892,17 @@ not show it.
 
 | Kind | `--task <label>` | `--session <id>` |
 | --- | --- | --- |
-| Container, volume, network | Carries `harness.task=<label>` | Carries `harness.session=<id>` |
-| Image | Carries `harness.task=<label>`; or, where the baseline file exists, its ID is not in the file and it carries no other task's label | Carries `harness.session=<id>` |
+| Container, image, volume, network | Carries `harness.task=<label>` | Carries `harness.session=<id>` |
 | Worktree | Its marker names the task | Its marker names the session |
 
 Every removal keeps the most recently created image of each
-[declared cache](#declared-caches), whatever its labels. Without a baseline
-file, `--task` removes only images carrying its label.
+[declared cache](#declared-caches), whatever its labels. An image carrying
+neither label is neither listed nor removed.
 
 | Kind | Command |
 | --- | --- |
 | Container | `docker rm -f` |
-| Image carrying the task's or the session's own label | `docker image rm -f` |
-| Image selected only by the baseline | `docker image rm`, without force, so Docker refuses an image a container uses or a tag shares |
+| Image | `docker image rm -f` |
 | Volume, network | `docker volume rm`, `docker network rm` |
 | Worktree | `git worktree remove`, without `--force`, then `git worktree prune` |
 
@@ -921,7 +917,6 @@ script removes no branch.
 | `removed -> <kind> task=<t> session=<s> name=<name>` | The item was removed. |
 | `left -> <kind> task=<t> session=<s> name=<name>` | Docker or git refused the removal. |
 | `marked -> <worktree>` | `--mark` wrote the marker. |
-| `baseline -> <file>` | `--baseline` wrote the file. |
 | `docker -> none on PATH, skipped containers, images, volumes and networks` | No `docker` on `PATH`. |
 | `docker info -> failed, skipped containers, images, volumes and networks` | No reachable daemon. |
 | `<kind>s -> skipped, the listing failed`, `images -> skipped, a listing or <file> failed` | A listing failed. |
@@ -932,9 +927,9 @@ are read from each object; `<t>` and `<s>` are empty where it has none.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | `--check` listed nothing, or a removal left nothing among the kinds it examined; `--mark` or `--baseline` succeeded, or `--baseline` found no Docker. |
+| 0 | `--check` listed nothing, or a removal left nothing among the kinds it examined; `--mark` succeeded. |
 | 1 | `--check` listed an item, a removal printed a `left ->` line, or a listing failed during a removal. |
-| 2 | A usage error; `--mark` on a path that is not a git worktree; `--mark` or `--baseline` could not write its file; or the `--baseline` image listing failed. |
+| 2 | A usage error; `--mark` on a path that is not a git worktree; or `--mark` could not write its file. |
 
 A `docker ->`, `docker info ->` or `skipped` line names kinds the run did not
 examine. The exit status does not reflect them, except a failed listing during
