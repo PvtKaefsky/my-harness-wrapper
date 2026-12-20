@@ -1,6 +1,6 @@
 # ADR-MHW-369: описание удаления веток слитых частей в документации `leftovers.sh`
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-20
 - Pull request: [#369](https://github.com/PvtKaefsky/my-harness-wrapper/pull/369)
 - Задачи: #364
