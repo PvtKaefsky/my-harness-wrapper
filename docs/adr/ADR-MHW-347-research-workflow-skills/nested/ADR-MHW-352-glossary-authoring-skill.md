@@ -1,6 +1,6 @@
 # ADR-MHW-352: навык `glossary-authoring` и раздел статей в шаблоне глоссария
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-20
 - Pull request: [#352](https://github.com/PvtKaefsky/my-harness-wrapper/pull/352)
 - Задачи: #346
