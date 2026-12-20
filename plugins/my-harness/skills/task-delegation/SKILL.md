@@ -977,6 +977,13 @@ Step numbers name the orchestrated path's steps.
   other than by the status-only commit, the combinator asks again through the
   coordinator. Where the copy does not arrive, it says that the user can
   approve in its thread.
+- A researcher decision that `my-harness:research-workflow`,
+  `my-harness:baseline-selection` or `my-harness:experiment-monitoring` asks
+  for, such as a hypothesis, its scope, a protocol, a baseline choice, an
+  experiment's acceptance or a conclusion, counts only in the user's own words:
+  in the thread that asks for it, or as the app's copy of the user's message
+  that the coordinator passes on, under the rule an ADR's approval follows. A
+  paraphrase by the coordinator or the combinator never counts.
 - The release of a held change is the user's own words in the thread that asks
   for it. A coordinator's message passing one on is not one.
 - A permission prompt waits inside its thread; the user answers it there.
