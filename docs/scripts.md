@@ -3987,6 +3987,7 @@ A/B probe, and calls no model.
 | the execution pointers | `references/execution.md` |
 | the S5 baseline step | `references/handoff.md` |
 | the S5 analysis | `references/handoff.md` |
+| the S5 additional section | `references/handoff.md` |
 | the S6 handover | `references/handoff.md` |
 | accepting an experiment | `references/handoff.md` |
 | the records reference | `references/records.md`: the `running` status, the baselines path and the acceptance entry |
