@@ -48,13 +48,41 @@ esac
 EOF
 chmod +x "$BIN/docker"
 
-NO_DOCKER_PATH=$(IFS=:; for d in $PATH; do
-  if [ -e "$d/docker" ] || [ -e "$d/docker.exe" ]; then
-    mkdir -p "$WORK/nodocker$d" && for f in "$d"/*; do case ${f##*/} in docker | docker.exe) ;; *) ln -s "$f" "$WORK/nodocker$d/" ;; esac; done
-    d=$WORK/nodocker$d
-  fi
-  printf '%s:' "$d"
-done)
+cat > "$BIN/gh" <<'EOF'
+#!/bin/bash
+st=${0%/*}/../state
+printf '%s\n' "$*" >> "$st/ghcalls"
+[ "$1" = api ] || exit 1
+[ -f "$st/ghfail" ] && [[ $2 == *"$(cat "$st/ghfail")"* ]] && exit 1
+page=${2##*page=}
+case $2 in
+  repos/test-owner/test-repo) echo main ;;
+  *'pulls?state=closed&base=release/9-x&'*) cat "$st/pr-merged-$page" 2> /dev/null ;;
+  *'pulls?state=all&base=main&'*) [ "$page" = 1 ] && cat "$st/pr-default" ;;
+  *'pulls?state=open&'*) [ "$page" = 1 ] && cat "$st/pr-open" && { [[ $4 != *.head.ref* ]] || cat "$st/pr-open-heads"; } ;;
+esac
+exit 0
+EOF
+chmod +x "$BIN/gh"
+
+without() {
+  local out=$1 d f n hit
+  shift
+  local skip=" $* "
+  (IFS=:; for d in $PATH; do
+    hit=
+    for f in "$@"; do { [ -e "$d/$f" ] || [ -e "$d/$f.exe" ]; } && hit=1; done
+    if [ -n "$hit" ]; then
+      mkdir -p "$WORK/$out$d" && for f in "$d"/*; do
+        n=${f##*/}
+        case $skip in *" ${n%.exe} "*) ;; *) ln -s "$f" "$WORK/$out$d/" ;; esac
+      done
+      d=$WORK/$out$d
+    fi
+    printf '%s:' "$d"
+  done)
+}
+NO_DOCKER_PATH=$(without nodocker docker)
 
 git init -q "$REPO" && git -C "$REPO" config user.name test && git -C "$REPO" config user.email test@example.invalid &&
   git -C "$REPO" config commit.gpgsign false && git -C "$REPO" commit -q --allow-empty -m init
@@ -176,8 +204,6 @@ run --task D
 check 'a worktree git refuses to remove stays and is printed as left' eval '[ "$code" -eq 1 ] &&
   has_line "left -> worktree task=D session= name=$GW/wt dirty" && [ -f "$WORK/wt dirty/untracked.txt" ] && listed dirty'
 check 'removal runs git worktree prune' eval '! listed stale'
-check 'removal removes no branch' eval '[ "$(git -C "$REPO" for-each-ref --format="%(refname:short)" refs/heads | grep "^b-" | sort)" = \
-  "$(lines b-dirty b-mark b-other b-plain b-sess b-stale b-task)" ]'
 
 state
 printf 'image ls -q --no-trunc --filter label=harness.task' > "$ST/fail"
@@ -223,6 +249,103 @@ check "with 50 unrelated images --task inspects only its own image and runs grep
 
 run --check
 check 'neither --task nor --session is a usage error' eval '[ "$code" -eq 2 ]'
+
+L=release/9-x OWNER=test-owner/test-repo bn=0
+NO_GH_PATH=$BIN-nogh:$(without nogh gh docker)
+mkdir -p "$BIN-nogh" && ln -s "$BIN/docker" "$BIN-nogh/docker"
+tsv() { local IFS=$'\t'; printf '%s\n' "$*"; }
+bsetup() {
+  local b r t
+  bn=$((bn + 1)) B=$WORK/b$bn
+  r=$B/repo
+  git init -q --bare "$B/origin.git" && git -C "$B/origin.git" config core.hooksPath "$B/origin.git/hooks" &&
+    git init -q "$r" && git -C "$r" config user.name test && git -C "$r" config user.email test@example.invalid &&
+    git -C "$r" config commit.gpgsign false && git -C "$r" commit -q --allow-empty -m init &&
+    git -C "$r" remote add origin "https://github.com/$OWNER.git" &&
+    git -C "$r" config "url.$B/origin.git.insteadOf" "https://github.com/$OWNER.git" || return 1
+  t=$(git -C "$r" rev-parse 'HEAD^{tree}')
+  for b in main "$L" release/8-y p-ok p-default p-base p-fork p-closed p-rmoved p-lmoved p-wt p-open; do
+    git -C "$r" update-ref "refs/heads/$b" "$(git -C "$r" commit-tree -m "$b" -p HEAD "$t")" || return 1
+  done
+  git -C "$r" -c push.negotiate=false push -q origin 'refs/heads/*:refs/heads/*' || return 1
+  : > "$ST/ghcalls"
+  for i in $(seq 1 100); do tsv "filler-$i" 0000000 "$OWNER" ""; done > "$ST/pr-merged-1"
+  { for b in main "$L" release/8-y p-ok p-default p-base p-rmoved p-lmoved p-wt p-open; do tsv "$b" "$(git -C "$r" rev-parse "$b")" "$OWNER" 2026-12-20T10:00:00Z; done
+    tsv p-fork "$(git -C "$r" rev-parse p-fork)" someone/fork 2026-12-20T10:00:00Z
+    tsv p-closed "$(git -C "$r" rev-parse p-closed)" "$OWNER" ""; } > "$ST/pr-merged-2"
+  printf '%s\n' "$L" p-default > "$ST/pr-default"
+  printf '%s\n' main "$L" p-base > "$ST/pr-open"
+  printf '%s\n' p-open > "$ST/pr-open-heads"
+  git -C "$r" -c push.negotiate=false push -q origin "$(git -C "$r" commit-tree -m moved -p p-rmoved "$t"):refs/heads/p-rmoved" &&
+    git -C "$r" update-ref refs/heads/p-lmoved "$(git -C "$r" commit-tree -m moved -p p-lmoved "$t")" &&
+    git -C "$r" worktree add -q "$B/wt" p-wt &&
+    git -C "$r" worktree add -q -b w-task "$B/wt task" && bash "$SCRIPT" --mark "$B/wt task" --task "$L" > /dev/null
+}
+refs() { git -C "$B/$1" for-each-ref --format='%(refname:short)' refs/heads | sort | tr '\n' ' '; }
+on() { local w=" $(refs "$1") " b; for b in "${@:2}"; do [[ $w == *" $b "* ]] || return 1; done; }
+off() { local w=" $(refs "$1") " b; for b in "${@:2}"; do [[ $w != *" $b "* ]] || return 1; done; }
+bline() { has_line "$1 -> $2 task=$L session= name=$3"; }
+
+state
+sed -i "s#^\([^|]*\)|T|#\1|$L|#" "$ST/images" "$ST/containers" "$ST/volumes" "$ST/networks"
+bsetup
+before_l=$(refs repo) before_r=$(refs origin.git)
+DIR=$B/repo run --check --task "$L"
+check '`--check` deletes nothing' eval '[ "$code" -eq 1 ] && [ "$(refs repo)" = "$before_l" ] && [ "$(refs origin.git)" = "$before_r" ] &&
+  [ -z "$(removals)" ] && [ "$(grep -E "^leftover -> (remote-)?branch " "$WORK/out" | sort)" = "$(lines \
+    "leftover -> branch task=$L session= name=p-ok" "leftover -> branch task=$L session= name=p-rmoved" \
+    "leftover -> remote-branch task=$L session= name=p-lmoved" "leftover -> remote-branch task=$L session= name=p-ok" \
+    "leftover -> remote-branch task=$L session= name=p-wt")" ]'
+: > "$ST/ghcalls"
+DIR=$B/repo run --session S1
+check '`--session` deletes no branch' eval '[ "$(refs repo)" = "$before_l" ] && [ "$(refs origin.git)" = "$before_r" ] &&
+  [ ! -s "$ST/ghcalls" ] && ! grep -qE "branch " "$WORK/out"'
+DIR=$B/repo run --check --session S1
+check '`--check --session` lists no branch' eval '! grep -qE "^leftover -> (remote-)?branch " "$WORK/out"'
+
+state
+sed -i "s#^\([^|]*\)|T|#\1|$L|#" "$ST/images" "$ST/containers" "$ST/volumes" "$ST/networks"
+DIR=$B/repo run --task "$L"
+with_part=$(removals)
+check 'a part branch merged into the label is deleted remote and local' eval 'off repo p-ok && off origin.git p-ok &&
+  bline removed branch p-ok && bline removed remote-branch p-ok'
+check 'a combined branch' eval 'on repo main release/8-y "$L" && on origin.git main release/8-y "$L"'
+check 'a branch that heads a pull request into the default branch' eval 'on repo p-default && on origin.git p-default'
+check 'a branch that is the base of an open pull request' eval 'on repo p-base && on origin.git p-base'
+check 'a branch that heads an open pull request into another branch' eval 'on repo p-open && on origin.git p-open &&
+  ! grep -q "name=p-open\$" "$WORK/out"'
+check 'a fork head' eval 'on repo p-fork && on origin.git p-fork'
+check 'a closed pull request that did not merge' eval 'on repo p-closed && on origin.git p-closed'
+check 'a remote tip that moved after the merge' eval '[ "$code" -eq 1 ] && on origin.git p-rmoved && bline left remote-branch p-rmoved &&
+  off repo p-rmoved && bline removed branch p-rmoved'
+check 'a local tip that moved after the merge' eval 'on repo p-lmoved && bline left branch p-lmoved &&
+  off origin.git p-lmoved && bline removed remote-branch p-lmoved'
+check 'a local branch a worktree has checked out' eval 'on repo p-wt && bline left branch p-wt && off origin.git p-wt'
+order=$(sed -nE 's/^(removed|left) -> (worktree|branch|remote-branch) .*/\2/p' "$WORK/out" | uniq | tr '\n' ' ')
+state
+sed -i "s#^\([^|]*\)|T|#\1|$L|#" "$ST/images" "$ST/containers" "$ST/volumes" "$ST/networks"
+rm "$ST"/pr-merged-*
+bsetup
+rm "$ST"/pr-merged-*
+DIR=$B/repo run --task "$L"
+check "removal output lists worktrees, then local branches, then remote branches, and the other kinds' results are the same with and without a merged part branch" \
+  eval '[ "$order" = "worktree branch remote-branch " ] && [ -n "$with_part" ] && [ "$(removals)" = "$with_part" ] &&
+    [ "$(refs repo)" = "$before_l" ]'
+
+bsetup
+printf 'pulls?state=open' > "$ST/ghfail"
+DIR=$B/repo run --task "$L"
+rm "$ST/ghfail"
+check 'a failed listing' eval '[ "$code" -eq 1 ] && has_line "branches -> skipped, a listing failed" && on repo p-ok && on origin.git p-ok'
+
+bsetup
+printf '#!/bin/sh\nexit 1\n' > "$B/origin.git/hooks/pre-receive" && chmod +x "$B/origin.git/hooks/pre-receive"
+DIR=$B/repo run --task "$L"
+check 'a refused deletion' eval '[ "$code" -eq 1 ] && bline left remote-branch p-ok && on origin.git p-ok && off repo p-ok'
+
+bsetup
+DIR=$B/repo RUNPATH=$NO_GH_PATH run --task "$L"
+check 'no `gh` on `PATH`' eval 'has_line "gh -> none on PATH, skipped branches" && on repo p-ok && on origin.git p-ok'
 
 : > "$WORK/out"; : > "$WORK/err"
 caches_doc=$(awk '/^## /{on = ($0 == "## Declared caches")} on' "$SRC/docs/scripts.md" 2>/dev/null)
