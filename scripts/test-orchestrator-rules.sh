@@ -13,7 +13,8 @@ COMMENTS=$(section 'Pull request comments')
 PLUGIN=$ROOT/plugins/my-harness
 PRC=$(tr '\n' ' ' < "$PLUGIN/skills/pull-request-comments/SKILL.md" 2>/dev/null | tr -s ' ')
 TD=$(tr '\n' ' ' < "$PLUGIN/skills/task-delegation/SKILL.md" 2>/dev/null | tr -s ' ')
-for s in HARNESS GIT PROBE COMMENTS PRC TD; do
+DECOMPOSE=$(awk '/^###? /{on = ($0 == "### 1. Decompose")} on' "$PLUGIN/skills/task-delegation/SKILL.md" 2>/dev/null | tr '\n' ' ' | tr -s ' ')
+for s in HARNESS GIT PROBE COMMENTS PRC TD DECOMPOSE; do
   [ -n "${!s}" ] || { echo "section $s in $PAYLOAD -> absent"; echo "fail -> not run"; exit 1; }
 done
 
@@ -31,6 +32,7 @@ check 'every file change goes to a nested session' in_section HARNESS 'Every cha
 check 'an unsplit task goes to one nested session' in_section HARNESS 'A task that does not split goes to one nested session, whose pull request targets the base branch directly.'
 check 'nested sessions run as many at once as do not block each other' in_section HARNESS 'Nested sessions run as many at once as do not block each other;'
 check 'a dependent session starts after the merge' in_section HARNESS 'one that depends on another starts after the other'"'"'s pull request has merged into the combined branch.'
+check 'core changes in the decomposition step' in_section DECOMPOSE 'In a research task, each experiment that needs a change to the project'"'"'s core, an algorithm, a model, a public interface or a shared pipeline, is its own part with its own pull request. A core change several experiments share is one part they depend on. A change only to experiment configurations, records or documentation needs no part of its own under this rule.'
 check 'scratch files stay uncommitted' in_section TD 'Scratch files are never committed, and a change they show is needed goes to a nested session.'
 check 'the nested first line' in_section HARNESS 'A session the nested-session tool started, whose first message'"'"'s first line is `nested-session -> base: <base branch>`'
 check 'the nested model is named by variable' in_section HARNESS '`HARNESS_NESTED_MODEL` and `HARNESS_NESTED_EFFORT`'

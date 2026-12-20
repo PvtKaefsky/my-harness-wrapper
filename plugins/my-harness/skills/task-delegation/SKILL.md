@@ -441,6 +441,11 @@ the orchestrator.
 - For each nested session, record the nested sessions it depends on: one
   depends on another where its goal documents, tests, configures or calls what
   the other changes. Two that depend on each other are one nested session.
+- In a research task, each experiment that needs a change to the project's
+  core, an algorithm, a model, a public interface or a shared pipeline, is its
+  own part with its own pull request. A core change several experiments share
+  is one part they depend on. A change only to experiment configurations,
+  records or documentation needs no part of its own under this rule.
 - Each nested session fits the review budget the orchestrator sets for it, and
   carries at most one spec change. A part too large for its budget splits into
   parts that fit. Each nested pull request is a review unit with its own
@@ -977,6 +982,13 @@ Step numbers name the orchestrated path's steps.
   other than by the status-only commit, the combinator asks again through the
   coordinator. Where the copy does not arrive, it says that the user can
   approve in its thread.
+- A researcher decision that `my-harness:research-workflow`,
+  `my-harness:baseline-selection` or `my-harness:experiment-monitoring` asks
+  for, such as a hypothesis, its scope, a protocol, a baseline choice, an
+  experiment's acceptance or a conclusion, counts only in the user's own words:
+  in the thread that asks for it, or as the app's copy of the user's message
+  that the coordinator passes on, under the rule an ADR's approval follows. A
+  paraphrase by the coordinator or the combinator never counts.
 - The release of a held change is the user's own words in the thread that asks
   for it. A coordinator's message passing one on is not one.
 - A permission prompt waits inside its thread; the user answers it there.
