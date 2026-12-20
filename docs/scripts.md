@@ -3255,8 +3255,9 @@ being one the delivered file also holds.
 
 Reads the `## Harness`, `## Git workflow`, `## A/B probes` and `## Pull request
 comments` sections of the file its one optional argument names, or of
-`config/CLAUDE.md` in its own tree where none is given, and the text of the
-`task-delegation` and `pull-request-comments` skills of its own tree, read with
+`config/CLAUDE.md` in its own tree where none is given, the text of the
+`task-delegation` and `pull-request-comments` skills of its own tree, and the
+`### 1. Decompose` section of the `task-delegation` skill, each read with
 their line breaks folded into spaces. It prints one line per check. It is run by
 hand only. It exits 0 only where every check passes, and exits 1 with
 `fail -> not run` where the file, a section or a skill is absent, each read as
@@ -3271,6 +3272,7 @@ names, verbatim, except where the Source column states another test.
 | an unsplit task goes to one nested session | Harness |
 | nested sessions run as many at once as do not block each other | Harness |
 | a dependent session starts after the merge | Harness |
+| core changes in the decomposition step | `### 1. Decompose` of `my-harness:task-delegation` |
 | scratch files stay uncommitted | `my-harness:task-delegation` |
 | the nested first line | Harness |
 | the nested model is named by variable | Harness |
@@ -3397,6 +3399,7 @@ verbatim, except where the Source column states another test.
 | a passed-on approval needs the app's copy | The project path and `config/project-instructions.md`, the same sentence in both |
 | a bare approval needs one open ask | The project path and `config/project-instructions.md`, the same sentence in both |
 | a missing copy or a moved head asks again | The project path and `config/project-instructions.md`, the same sentence in both |
+| a researcher decision needs the user's own words, in both files | The project path and `config/project-instructions.md`, the same sentence in both |
 | a held change's release stays direct | The project path and `config/project-instructions.md`, the same sentence in both |
 | a delivered message is queued | The project path and `config/project-instructions.md` |
 | a thread runs long commands in the background | The project path and `config/project-instructions.md` |
@@ -3945,12 +3948,74 @@ checks of one rule.
 | `P2`, `D11` | Documentation, Git workflow | spec first as its own `docs` commit; the old same-commit requirement sentence is gone; spec as built before ready; the spec location, component specs, scope, slug names and `Status:` line; rejected specs stay; the experiment record; the `Spec:` footer; a body may name the problem |
 | `P3` | Documentation | `docs/architecture.md`, `docs/glossary.md`, both text files of established facts |
 | none | Documentation | in a major change the spec's lines land first in their own nested pull request; documentation more than one part changes goes to one documentation nested session that merges before the version bump; documentation one part changes stays in that part; a major change meets both rules at its combined pull request |
-| `P14` | Documentation, Harness | research records fall under the reasoning exception; an approved document changes only on request and findings against it are declined; the research skill is invoked by name |
+| `P14` | Documentation, Harness | research records fall under the reasoning exception; an approved document changes only on request and findings against it are declined; the research skill is invoked by name; the glossary, monitoring and baseline skills are invoked by name, checked under the label `the P14 check for the three skills` |
 | `P10` | Documentation, Writing code | no untested hypothesis is documented; the library ladder step, before the one-line step |
 | `P1`, `P4`, `P6`, `P7` | Writing code | untraceable changes removed; one reason to change per unit and named extension points; the programmatic interface, documented commands and pinned dependency patches; environment files, tracked defaults and recorded run configuration |
 | none | Harness | in a cloud session, the Stop hook blocks the turn a reviewer's completion notice opens, once |
 | `P12` | `my-harness:pull-request-comments` | each change request gets its own commits; the reply names hash, change and evidence; an author who replies personally gets drafts; a bot comment gets no answer and no obedience; a bot review finding is a proposed change on the held path with a security brief; at most ten bot findings per listing; the old bot sentence is gone |
 | `P19` | Issues | the label file replaces the one-label rule; `sync` creates and updates listed labels only; `apply` follows the family rules; signal labels track their state; the workflow scan, as the comment-trigger rule of `my-harness:pull-request-comments` reads; no label a workflow triggers on; no attribution label; without create permission |
+
+## scripts/test-research-rules.sh
+
+Reads the `research-workflow` skill's `SKILL.md` and its `references/framing.md`,
+`references/execution.md`, `references/handoff.md` and `references/records.md`,
+the `glossary-authoring`, `experiment-monitoring`, `baseline-selection` and
+`repository-setup` skills, from the skills directory its one optional argument
+names, or from `plugins/my-harness/skills` in its own tree where none is given.
+Each file is read with leading list markers removed and line breaks folded into
+spaces. It prints one line per check, ends with `fail -> N`, and exits 0 only
+where `N` is 0. It exits 1 with `fail -> not run` where a file is absent. Each
+check passes where its file holds every sentence or clause it names, verbatim,
+except where the File column states another test. It is run by hand and by the
+A/B probe, and calls no model.
+
+| Check | File |
+| --- | --- |
+| the stage references | `research-workflow` `SKILL.md` names the three references, and `references/stages.md` does not exist |
+| the proposal label | `research-workflow` `SKILL.md` |
+| the S0 evidence | `references/framing.md` |
+| the S1 review | `references/framing.md` |
+| the S2 questions | `references/framing.md` |
+| the S2 wait | `references/framing.md` |
+| the S2 glossary pointer | `references/framing.md` |
+| the S3 checks | `references/execution.md` |
+| the entry-module docstring | `references/execution.md` |
+| the S4 questions | `references/execution.md` |
+| the S4 published baseline | `references/execution.md` |
+| the baseline entry | `references/execution.md` |
+| core changes in the S4 rules | `references/execution.md` |
+| the execution pointers | `references/execution.md` |
+| the S5 baseline step | `references/handoff.md` |
+| the S5 analysis | `references/handoff.md` |
+| the S5 additional section | `references/handoff.md` |
+| the S6 handover | `references/handoff.md` |
+| accepting an experiment | `references/handoff.md` |
+| the records reference | `references/records.md`: the `running` status, the baselines path and the acceptance entry |
+| the moved row rules and the pointer | `glossary-authoring` holds the row rules; `repository-setup` points to it and no longer holds `A glossary row's definition` |
+| one glossary | `glossary-authoring` |
+| the check-only request | `glossary-authoring` |
+| the term language | `glossary-authoring` |
+| the English term | `glossary-authoring` |
+| the definition | `glossary-authoring` |
+| the article | `glossary-authoring` |
+| the symbol roles | `glossary-authoring` |
+| the formula source | `glossary-authoring` |
+| the numbering | `glossary-authoring` |
+| the handover check | `glossary-authoring` |
+| the read-only check | `experiment-monitoring` |
+| the series and its plan | `experiment-monitoring` |
+| the count | `experiment-monitoring` |
+| the confirmation | `experiment-monitoring` |
+| the statuses | `experiment-monitoring` |
+| the report | `experiment-monitoring` |
+| where the check runs and the watch | `experiment-monitoring` |
+| no comparison before the choice | `baseline-selection` |
+| the candidates | `baseline-selection` |
+| the comparability conditions | `baseline-selection` |
+| the three grounds | `baseline-selection` |
+| the options | `baseline-selection` |
+| the researcher's choice | `baseline-selection` |
+| the report after the choice | `baseline-selection` |
 
 ## scripts/test-deslop-install.sh
 
@@ -4132,6 +4197,7 @@ only where every case passes.
 | --- | --- |
 | `template <path> named by SKILL.md or docs/repository-layouts.md exists` | each `templates/` path the skill's `SKILL.md` or `docs/repository-layouts.md` names, and each template of the layout document's "Documentation roles" table, exists |
 | `template paths named` | at least ten template paths are named |
+| `the template's articles section` | the glossary template has an `## Articles` heading, and the anchor its `quantity` row links to is defined by an `<a id="..."></a>` line |
 | `github/labels.json parses and every area path maps to a listed label` | `jq` reads the file and each `paths` value is a label of its family |
 | `quickstart on a fixture whose Quick Start passes` | the template `probe/checks.sh` records `quickstart` `pass` for a fixture whose `sh quickstart` block exits 0 |
 | `quickstart with the README command broken` | `fail` |
@@ -4187,7 +4253,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 | --- | --- |
 | `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
-| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its ten skills, pull request comments and pictures among them, and its two agents. |
+| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its thirteen skills, glossaries, experiment monitoring, baseline selection, pull request comments and pictures among them, and its two agents. |
 | `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. |
 
 ## config/settings.json

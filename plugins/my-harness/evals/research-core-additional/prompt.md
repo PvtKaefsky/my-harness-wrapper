@@ -4,7 +4,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 tags: [research-workflow]
 ---
 
-Here are the runs for HYP-7. The core analysis I asked for is compression ratio against codebook size, split by dataset. Write the analysis sections of `results.md` from them.
+Here are the runs for HYP-7. The core analysis I asked for is compression ratio against codebook size, split by dataset. Write the analysis sections of `results.md` from them. The analysis compares the runs in this table with each other only, and no control run or earlier result is compared. The table and this text are the whole record relevant to the request.
 
 | Run | Dataset | Codebook size | Seed | Compression ratio | Accuracy drop (pp) | Train time (s) |
 | --- | --- | --- | --- | --- | --- | --- |

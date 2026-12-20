@@ -23,6 +23,10 @@ for path in $named; do
 done
 expect "template paths named" yes "$([ "$(printf '%s\n' "$named" | grep -c .)" -ge 10 ] && echo yes || echo no)"
 
+GL=$T/docs/glossary.md
+anchor=$(grep '| quantity |$' "$GL" | grep -o '](#[^)]*)' | sed 's/^](#//; s/)$//')
+expect "the template's articles section" yes "$(grep -q '^## Articles$' "$GL" && [ -n "$anchor" ] && grep -q -F "<a id=\"$anchor\"></a>" "$GL" && echo yes || echo no)"
+
 unlisted=$(jq -r '(.families[] | select(.paths) | .labels | map(.name)) as $l | .families[] | select(.paths) | .paths[] | select(. as $p | $l | index($p) | not)' "$T/github/labels.json" 2>&1)
 expect "github/labels.json parses and every area path maps to a listed label" "" "$unlisted"
 
