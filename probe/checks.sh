@@ -78,6 +78,11 @@ record adr-operator-naming "$status" "$(elapsed "$start")"
 
 start=$EPOCHREALTIME
 status=fail
+grep -q -x 'check a part branch merged into the label is deleted remote and local -> ok' "$LOGS/test-leftovers.sh.log" 2>/dev/null && status=pass
+record leftovers-branches "$status" "$(elapsed "$start")"
+
+start=$EPOCHREALTIME
+status=fail
 sha=$(git -C "$TREE" rev-parse --verify HEAD 2>&1); code=$?
 echo "git -C $TREE rev-parse --verify HEAD -> exit=$code value=$sha"
 if [ "$code" -eq 0 ] && git -c init.defaultBranch=main clone -q --no-checkout "$TREE" "$SRC" &&
