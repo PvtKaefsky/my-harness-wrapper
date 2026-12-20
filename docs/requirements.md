@@ -814,6 +814,7 @@ These lines govern coding sessions; a Cowork chat follows its Project instructio
 | Removal never deletes the default branch or a combined branch, `release/<words>` or `release/<n>-<words>`. | `scripts/test-leftovers.sh`, a combined branch |
 | Removal never deletes a branch that heads a pull request into the default branch, open or merged, whatever its name. | `scripts/test-leftovers.sh`, a branch that heads a pull request into the default branch |
 | Removal never deletes a branch that is the base of an open pull request. | `scripts/test-leftovers.sh`, a branch that is the base of an open pull request |
+| Removal never deletes a branch that heads an open pull request, whatever that pull request's base. | `scripts/test-leftovers.sh`, a branch that heads an open pull request into another branch |
 | Removal never deletes the head branch of a pull request from a fork. | `scripts/test-leftovers.sh`, a fork head |
 | Removal deletes a branch on `origin` only where its tip is the head commit its pull request merged; it prints any other such branch as left and exits 1. | `scripts/test-leftovers.sh`, a remote tip that moved after the merge |
 | Removal deletes a local branch only where its tip is the head commit its pull request merged; it prints any other such branch as left and exits 1. | `scripts/test-leftovers.sh`, a local tip that moved after the merge |
