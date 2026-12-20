@@ -80,7 +80,7 @@
 | `claude plugin validate plugins/my-harness` проходит на сводной ветке после слияния [#353](https://github.com/PvtKaefsky/my-harness-wrapper/pull/353) | вывод «Validation passed» | запуск на фиксации `fd925bd` во временном рабочем дереве на компьютере `PvtKaefsky` без учётных данных |
 | Все 27 `scripts/test-*.sh` завершаются строкой `fail -> 0` | вывод каждого скрипта | запуск в контейнере Linux без сети на фиксации `044ba1e`, слитой как `d3dcd4a` |
 | Удаление вопросов S2 из `references/framing.md`, запрета сравнения до выбора из `baseline-selection`, правила только чтения из `experiment-monitoring` и правила о роли символов из `glossary-authoring` проваливает проверку | каждый запуск завершается строкой `fail -> 1` и называет проверку: «the S2 questions», «no comparison before the choice», «the read-only check», «the symbol roles» | запуск в контейнере Linux на фиксации `cf2fae0` ([#357](https://github.com/PvtKaefsky/my-harness-wrapper/pull/357)) |
-| Удаление правила о словах исследователя из `config/project-instructions.md` проваливает проверку | проверка «a researcher decision needs the user's own words, in both files» не проходит | отчёт [#353](https://github.com/PvtKaefsky/my-harness-wrapper/pull/353) |
+| Удаление правила о словах исследователя из `config/project-instructions.md` проваливает проверку | проверка `a researcher decision needs the user's own words, in both files` не проходит | отчёт [#353](https://github.com/PvtKaefsky/my-harness-wrapper/pull/353) |
 
 ## Риски и непроверенное
 
