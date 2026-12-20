@@ -59,7 +59,7 @@ case $2 in
   repos/test-owner/test-repo) echo main ;;
   *'pulls?state=closed&base=release/9-x&'*) cat "$st/pr-merged-$page" 2> /dev/null ;;
   *'pulls?state=all&base=main&'*) [ "$page" = 1 ] && cat "$st/pr-default" ;;
-  *'pulls?state=open&'*) [ "$page" = 1 ] && cat "$st/pr-open" ;;
+  *'pulls?state=open&'*) [ "$page" = 1 ] && cat "$st/pr-open" && { [[ $4 != *.head.ref* ]] || cat "$st/pr-open-heads"; } ;;
 esac
 exit 0
 EOF
@@ -264,17 +264,18 @@ bsetup() {
     git -C "$r" remote add origin "https://github.com/$OWNER.git" &&
     git -C "$r" config "url.$B/origin.git.insteadOf" "https://github.com/$OWNER.git" || return 1
   t=$(git -C "$r" rev-parse 'HEAD^{tree}')
-  for b in main "$L" release/8-y p-ok p-default p-base p-fork p-closed p-rmoved p-lmoved p-wt; do
+  for b in main "$L" release/8-y p-ok p-default p-base p-fork p-closed p-rmoved p-lmoved p-wt p-open; do
     git -C "$r" update-ref "refs/heads/$b" "$(git -C "$r" commit-tree -m "$b" -p HEAD "$t")" || return 1
   done
   git -C "$r" -c push.negotiate=false push -q origin 'refs/heads/*:refs/heads/*' || return 1
   : > "$ST/ghcalls"
   for i in $(seq 1 100); do tsv "filler-$i" 0000000 "$OWNER" ""; done > "$ST/pr-merged-1"
-  { for b in main "$L" release/8-y p-ok p-default p-base p-rmoved p-lmoved p-wt; do tsv "$b" "$(git -C "$r" rev-parse "$b")" "$OWNER" 2026-12-20T10:00:00Z; done
+  { for b in main "$L" release/8-y p-ok p-default p-base p-rmoved p-lmoved p-wt p-open; do tsv "$b" "$(git -C "$r" rev-parse "$b")" "$OWNER" 2026-12-20T10:00:00Z; done
     tsv p-fork "$(git -C "$r" rev-parse p-fork)" someone/fork 2026-12-20T10:00:00Z
     tsv p-closed "$(git -C "$r" rev-parse p-closed)" "$OWNER" ""; } > "$ST/pr-merged-2"
   printf '%s\n' "$L" p-default > "$ST/pr-default"
   printf '%s\n' main "$L" p-base > "$ST/pr-open"
+  printf '%s\n' p-open > "$ST/pr-open-heads"
   git -C "$r" -c push.negotiate=false push -q origin "$(git -C "$r" commit-tree -m moved -p p-rmoved "$t"):refs/heads/p-rmoved" &&
     git -C "$r" update-ref refs/heads/p-lmoved "$(git -C "$r" commit-tree -m moved -p p-lmoved "$t")" &&
     git -C "$r" worktree add -q "$B/wt" p-wt &&
@@ -311,6 +312,8 @@ check 'a part branch merged into the label is deleted remote and local' eval 'of
 check 'a combined branch' eval 'on repo main release/8-y "$L" && on origin.git main release/8-y "$L"'
 check 'a branch that heads a pull request into the default branch' eval 'on repo p-default && on origin.git p-default'
 check 'a branch that is the base of an open pull request' eval 'on repo p-base && on origin.git p-base'
+check 'a branch that heads an open pull request into another branch' eval 'on repo p-open && on origin.git p-open &&
+  ! grep -q "name=p-open\$" "$WORK/out"'
 check 'a fork head' eval 'on repo p-fork && on origin.git p-fork'
 check 'a closed pull request that did not merge' eval 'on repo p-closed && on origin.git p-closed'
 check 'a remote tip that moved after the merge' eval '[ "$code" -eq 1 ] && on origin.git p-rmoved && bline left remote-branch p-rmoved &&

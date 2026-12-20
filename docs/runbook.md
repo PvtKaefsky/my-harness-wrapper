@@ -1312,7 +1312,7 @@ runs it. `docs/scripts.md` describes what it selects.
 | Item | Why it stays |
 | --- | --- |
 | The most recently created image of each declared cache | Every removal keeps it, so the next run hits Docker's build cache. |
-| Branches no merged part headed | `--task` deletes only the head branches of pull requests merged into the task label, and never the default branch, a `release/*` branch, a head of a pull request into the default branch or the base of an open pull request. |
+| Branches no merged part headed | `--task` deletes only the head branches of pull requests merged into the task label, and never the default branch, a `release/*` branch, a head of a pull request into the default branch, or the base or head of an open pull request. |
 | A part's branch whose tip moved after its merge, or that a worktree has checked out | Printed as `left ->`. |
 | Branches, with no `gh` on `PATH`, no GitHub `origin` or a failed listing | `--task` skips branches and prints a `gh ->` or `branches -> skipped` line. A failed listing makes removal exit 1. |
 | Branches, after `--session` | `--session` deletes no branch. |

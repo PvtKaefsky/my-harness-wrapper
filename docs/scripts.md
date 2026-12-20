@@ -924,7 +924,7 @@ worktrees and `git worktree prune`, then local branches, then remote branches.
 | The default branch | `gh api repos/<owner>/<repo>` |
 | Closed pull requests whose base is `<label>`, with head branch, head commit, head repository and merge time | `gh api repos/<owner>/<repo>/pulls?state=closed&base=<label>` |
 | Head branches of every pull request into the default branch, open, merged or closed | `gh api repos/<owner>/<repo>/pulls?state=all&base=<default branch>` |
-| Base branches of every open pull request | `gh api repos/<owner>/<repo>/pulls?state=open` |
+| Base and head branches of every open pull request | `gh api repos/<owner>/<repo>/pulls?state=open` |
 | Branches on `origin` and their tips | `git ls-remote --heads origin` |
 | Local branches and their tips | `git for-each-ref refs/heads` |
 | Local branches a worktree has checked out | `git worktree list --porcelain` |
@@ -942,6 +942,7 @@ These are never selected:
 | Any `release/*` branch | A combined branch. |
 | The head of any pull request into the default branch, open, merged or closed | Covers every combined and standalone branch, whatever its name. |
 | The base of an open pull request | Deleting it closes that pull request. |
+| The head of an open pull request, whatever its base | Deleting it closes that pull request. |
 | The head of a pull request from a fork | Its branch is not on `origin`. |
 | The head of a closed pull request that did not merge | It has no merged head commit. |
 

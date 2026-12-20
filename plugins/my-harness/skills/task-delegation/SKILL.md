@@ -201,7 +201,7 @@ reports as merged into the branch the task label names, on `origin` and in
 the clone that runs it, where its tip is the head commit that merged and no
 worktree has it checked out. It never deletes the default branch, a combined
 branch, a branch that heads a pull request into the default branch, the base
-of an open pull request or a fork's head branch. A branch whose tip moved, a
+or head of an open pull request or a fork's head branch. A branch whose tip moved, a
 local branch a worktree has checked out and a deletion the forge refuses are
 printed as left. For a change that does not split, no pull request merges
 into its task label, and no branch is deleted. Branches need `gh` on `PATH`;
