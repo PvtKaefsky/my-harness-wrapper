@@ -55,8 +55,10 @@ starting.
 
 ## Stages
 
-`references/stages.md` holds each stage's modes and the agent's rules for it.
-The agent reads the section of the stage its task is in before starting.
+Each stage's modes and the agent's rules for it are in three references:
+`references/framing.md` for S0 to S2, `references/execution.md` for S3 and
+S4, and `references/handoff.md` for S5 and S6. The agent reads the section of
+the stage its task is in before starting.
 
 | Stage | Outputs | Complete when |
 | --- | --- | --- |

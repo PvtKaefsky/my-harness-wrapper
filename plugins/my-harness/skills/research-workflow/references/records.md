@@ -10,6 +10,7 @@
 | `research/project_summary.md` | Current state of the project and its results |
 | `research/references.bib` | Shared bibliography |
 | `research/infrastructure/` | Shared datasets, baseline implementations, configurations and tools |
+| `research/infrastructure/baselines/<name>/` | One baseline that is its own point of reference, with its own configuration; each `evaluation.md` that uses it links to it from its "Baselines" section |
 | `docs/glossary.md` | The one glossary: `Term \| Context \| Definition \| Code name \| Avoid \| Kind`, `Kind` being `concept`, `quantity` or `hyperparameter` |
 | `research/HYP-<n>-<slug>/README.md` | The hypothesis document: main hypothesis, motivation and mechanism, scope, sub-hypotheses, steps, dependencies, acceptance criteria, status; it indexes its directory |
 | `research/HYP-<n>-<slug>/design.md` | The design: the implementation's mathematics, constraints and interface |
@@ -33,7 +34,7 @@ skill gives a template for a record, the record takes the template's sections.
 | Sub-hypothesis | `H1`, `H2`, numbered inside its hypothesis | as a hypothesis |
 | Research step | `S1`, `S2`, numbered inside its hypothesis | `todo`, `in progress`, `done`, `blocked` |
 | Experiment | `<name>`, its file name | none |
-| Run | the run ID in its `metadata.json` | `completed`, `failed`, `interrupted` |
+| Run | the run ID in its `metadata.json` | `running`, `completed`, `failed`, `interrupted` |
 
 A sub-hypothesis is a testable claim the main hypothesis needs. A research
 step is an action the test needs and makes no claim. Neither gets its own
@@ -72,6 +73,8 @@ requests and comments carry no attribution.
 | A new experiment | A new `experiments/<name>.yaml` |
 | A new run | Its outputs under `runs/`, written by the code |
 | A significant result | `results.md` |
+| A baseline that is its own point of reference | A new `research/infrastructure/baselines/<name>/` |
+| The researcher accepts an experiment | A dated entry in the hypothesis's `history.md` and in `research/history.md`: the result, its key metric, the comparison's conditions, the limits and the links, without calling the change merged |
 | A hypothesis's status changes | Its `README.md` and `history.md`, and `research/project_summary.md` |
 
 Rules:
