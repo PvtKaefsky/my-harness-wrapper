@@ -1303,15 +1303,19 @@ worktree where the check must run on the host. Its scratch files go in
 `.harness-scratch/` at the worktree's root, which `.gitignore` lists.
 Containers, images, volumes and networks carry the labels
 `harness.task=<combined branch>` and `harness.session=<session id>`.
-`scripts/leftovers.sh` removes them at the task's end; `docs/scripts.md`
-describes what it selects.
+`scripts/leftovers.sh` removes them at the task's end, with the branches of
+the parts merged into the combined branch, on `origin` and in the clone that
+runs it. `docs/scripts.md` describes what it selects.
 
 ### What stays on the PC
 
 | Item | Why it stays |
 | --- | --- |
 | The most recently created image of each declared cache | Every removal keeps it, so the next run hits Docker's build cache. |
-| Local branches | `scripts/leftovers.sh` removes no branch. |
+| Branches no merged part headed | `--task` deletes only the head branches of pull requests merged into the task label, and never the default branch, a `release/*` branch, a head of a pull request into the default branch or the base of an open pull request. |
+| A part's branch whose tip moved after its merge, or that a worktree has checked out | Printed as `left ->`. |
+| Branches, with no `gh` on `PATH`, no GitHub `origin` or a failed listing | `--task` skips branches and prints a `gh ->` or `branches -> skipped` line. A failed listing makes removal exit 1. |
+| Branches, after `--session` | `--session` deletes no branch. |
 | An item printed as `left ->` | Docker refused it, as for an image a container uses, or git refused a worktree holding uncommitted or untracked files. |
 | Objects of another running task or session | They carry another label or marker. |
 | Unlabelled containers, images, volumes, networks and worktrees | Removal needs the object's own label or marker. |
@@ -1346,9 +1350,15 @@ bash "$HARNESS_DIR/scripts/leftovers.sh" --task <combined branch>
 ```
 
 Exit 0 means nothing is left among the kinds it examined. A `docker ->` or
-`docker info ->` line means Docker objects were not examined. For each `left ->` line, act on what Docker or
-git refused: stop the container using the image, or commit or delete the
-worktree's files, then run the removal again. `--session <id>` in place of
+`docker info ->` line means Docker objects were not examined, and a `gh ->`
+or `branches -> skipped` line means branches were not examined. Branch
+deletion needs `gh` signed in and push access to `origin`. For each `left ->`
+line, act on what was refused: stop the container using the image, commit or
+delete the worktree's files, remove the worktree that has a `branch` line's
+branch checked out, or, for a branch whose tip moved, inspect the commits
+added after the merge and delete the branch by hand where they are not
+needed. A refused deletion needs `gh` signed in and push access. Then run
+the removal again. `--session <id>` in place of
 `--task` acts on one session's items.
 
 ## Where a change belongs

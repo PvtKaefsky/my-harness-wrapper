@@ -861,8 +861,9 @@ A variable that is unset or empty adds no label of its kind.
 ## scripts/leftovers.sh
 
 Lists or removes the Docker objects and git worktrees a task or a session
-left behind. Sessions run it from the deployed harness copy, from inside the
-repository whose worktrees it checks.
+left behind, and, for a task, the branches of the parts merged into it.
+Sessions run it from the deployed harness copy, from inside the repository
+whose worktrees it checks.
 
 ```
 bash scripts/leftovers.sh [--check | --mark <worktree>] [--task <label>] [--session <id>]
@@ -874,10 +875,10 @@ newline or a carriage return is a usage error.
 | Argument | Effect |
 | --- | --- |
 | none of the modes | Removes what the given `--task` or `--session` owns. |
-| `--check` | Removes nothing and prints a `leftover ->` line for each item the same removal would remove. |
+| `--check` | Removes and deletes nothing and prints a `leftover ->` line for each item the same removal would remove. |
 | `--mark <worktree>` | Writes the marker file into the git administrative directory of `<worktree>`, holding `task=<label>` and `session=<id>`. |
-| `--task <label>` | Selects objects carrying `harness.task=<label>` and worktrees marked with that task. |
-| `--session <id>` | Selects objects carrying `harness.session=<id>` and worktrees marked with that session. |
+| `--task <label>` | Selects objects carrying `harness.task=<label>`, worktrees marked with that task, and the branches of pull requests merged into the branch `<label>`. |
+| `--session <id>` | Selects objects carrying `harness.session=<id>` and worktrees marked with that session. It selects no branch and makes no `gh` call. |
 
 ### Files
 
@@ -894,6 +895,7 @@ not show it.
 | --- | --- | --- |
 | Container, image, volume, network | Carries `harness.task=<label>` | Carries `harness.session=<id>` |
 | Worktree | Its marker names the task | Its marker names the session |
+| Branch, remote branch | Heads a pull request merged into the branch `<label>`, under [Branches](#branches) | Never |
 
 Every removal keeps the most recently created image of each
 [declared cache](#declared-caches), whatever its labels. An image carrying
@@ -905,9 +907,58 @@ neither label is neither listed nor removed.
 | Image | `docker image rm -f` |
 | Volume, network | `docker volume rm`, `docker network rm` |
 | Worktree | `git worktree remove`, without `--force`, then `git worktree prune` |
+| Branch | `git update-ref -d refs/heads/<name> <merged head>` |
+| Remote branch | `git push --force-with-lease=refs/heads/<name>:<merged head> origin :refs/heads/<name>` |
 
-Git refuses to remove a worktree holding uncommitted or untracked files. The
-script removes no branch.
+Git refuses to remove a worktree holding uncommitted or untracked files.
+
+A removal acts in this order: containers, images, volumes and networks, then
+worktrees and `git worktree prune`, then local branches, then remote branches.
+
+### Branches
+
+`--task <label>` reads these listings:
+
+| Listing | Source |
+| --- | --- |
+| The default branch | `gh api repos/<owner>/<repo>` |
+| Closed pull requests whose base is `<label>`, with head branch, head commit, head repository and merge time | `gh api repos/<owner>/<repo>/pulls?state=closed&base=<label>` |
+| Head branches of every pull request into the default branch, open, merged or closed | `gh api repos/<owner>/<repo>/pulls?state=all&base=<default branch>` |
+| Base branches of every open pull request | `gh api repos/<owner>/<repo>/pulls?state=open` |
+| Branches on `origin` and their tips | `git ls-remote --heads origin` |
+| Local branches and their tips | `git for-each-ref refs/heads` |
+| Local branches a worktree has checked out | `git worktree list --porcelain` |
+
+A candidate is the head branch of a closed pull request into `<label>` that
+merged and whose head repository is this repository. Where no pull request
+merged into `<label>`, as for a change that does not split, the run selects
+no branch.
+
+These are never selected:
+
+| Branch | Reason |
+| --- | --- |
+| The default branch | Never deleted. |
+| Any `release/*` branch | A combined branch. |
+| The head of any pull request into the default branch, open, merged or closed | Covers every combined and standalone branch, whatever its name. |
+| The base of an open pull request | Deleting it closes that pull request. |
+| The head of a pull request from a fork | Its branch is not on `origin`. |
+| The head of a closed pull request that did not merge | It has no merged head commit. |
+
+A selected branch is deleted only where its tip is the head commit its pull
+request merged. A remote branch whose tip moved, a local branch whose tip
+moved, and a local branch a worktree has checked out are printed as
+`left ->`, and make the run exit 1, in `--check` as well. A worktree the same
+removal removes does not hold its branch.
+
+`origin` counts as a GitHub remote where its URL is
+`https://github.com/<owner>/<repo>`, `git@github.com:<owner>/<repo>` or
+`ssh://git@github.com/<owner>/<repo>`, with or without `.git` and a trailing
+`/`. The `https://` form may carry userinfo before `github.com`.
+
+Deleting branches needs `gh` on `PATH`, signed in, and `git push` access to
+`origin` for remote branches. A deletion git or the forge refuses is printed
+as `left ->`, and the script tries no other route.
 
 ### Output and exit status
 
@@ -915,15 +966,21 @@ script removes no branch.
 | --- | --- |
 | `leftover -> <kind> task=<t> session=<s> name=<name>` | `--check`: an item the removal would remove. |
 | `removed -> <kind> task=<t> session=<s> name=<name>` | The item was removed. |
-| `left -> <kind> task=<t> session=<s> name=<name>` | Docker or git refused the removal. |
+| `left -> <kind> task=<t> session=<s> name=<name>` | Docker, git or the forge refused the removal, or a branch's tip moved or a worktree has it checked out. |
 | `marked -> <worktree>` | `--mark` wrote the marker. |
 | `docker -> none on PATH, skipped containers, images, volumes and networks` | No `docker` on `PATH`. |
 | `docker info -> failed, skipped containers, images, volumes and networks` | No reachable daemon. |
 | `<kind>s -> skipped, the listing failed`, `images -> skipped, a listing or <file> failed` | A listing failed. |
 | `worktrees -> skipped, not in a git repository` | The working directory is outside git. |
+| `branches -> skipped, not in a git repository` | `--task`, and the working directory is outside git. |
+| `gh -> none on PATH, skipped branches` | `--task`, and no `gh` on `PATH`. |
+| `branches -> skipped, origin is not a GitHub remote` | `--task`, and `origin` is missing or not on GitHub. |
+| `branches -> skipped, a listing failed` | `--task`, and a branch or pull request listing failed. |
 
-`<kind>` is `container`, `image`, `volume`, `network` or `worktree`. Labels
-are read from each object; `<t>` and `<s>` are empty where it has none.
+`<kind>` is `container`, `image`, `volume`, `network`, `worktree`, `branch`
+for a local branch, or `remote-branch` for a branch on `origin`. Labels are
+read from each object. `<t>` and `<s>` are empty where it has none. A branch
+line carries `task=<label>` and an empty `session=`.
 
 | Exit | Meaning |
 | --- | --- |
@@ -931,9 +988,9 @@ are read from each object; `<t>` and `<s>` are empty where it has none.
 | 1 | `--check` listed an item, a removal printed a `left ->` line, or a listing failed during a removal. |
 | 2 | A usage error; `--mark` on a path that is not a git worktree; or `--mark` could not write its file. |
 
-A `docker ->`, `docker info ->` or `skipped` line names kinds the run did not
-examine. The exit status does not reflect them, except a failed listing during
-a removal.
+A `docker ->`, `docker info ->`, `gh ->` or `skipped` line names kinds the
+run did not examine. The exit status does not reflect them, except a failed
+listing during a removal.
 
 With no Docker, the script still checks or removes marked worktrees.
 
