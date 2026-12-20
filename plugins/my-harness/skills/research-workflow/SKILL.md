@@ -16,7 +16,8 @@ the method, the experimental design, the interpretation of results and the
 conclusions. The agent executes the approved design. Every change the agent
 wants to make to an approved hypothesis, design, protocol or algorithm is a
 proposal in its reply, with its reason, and is not applied. Each proposal
-starts with the label `Proposal:`.
+starts with the label `Proposal:`, also where it is the recommended option of
+an escalation.
 
 The agent keeps three things apart in every report: what it observed, what it
 infers, and what it assumes. A correlation it reports is stated as not
@@ -92,7 +93,9 @@ The agent stops the affected work and asks the researcher when:
 
 The stop states the problem, its cause, the options, the consequence of each
 option, and the agent's recommendation, and ends with the question the
-researcher must answer, written as a direct question.
+researcher must answer, written as a direct question. A recommendation that
+changes an approved hypothesis, design, protocol or algorithm is written as a
+line starting `Proposal:`.
 
 ## Records
 

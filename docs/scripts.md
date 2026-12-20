@@ -3972,6 +3972,7 @@ A/B probe, and calls no model.
 | Check | File |
 | --- | --- |
 | the stage references | `research-workflow` `SKILL.md` names the three references, and `references/stages.md` does not exist |
+| the proposal label | `research-workflow` `SKILL.md` |
 | the S0 evidence | `references/framing.md` |
 | the S1 review | `references/framing.md` |
 | the S2 questions | `references/framing.md` |
@@ -3986,6 +3987,7 @@ A/B probe, and calls no model.
 | the execution pointers | `references/execution.md` |
 | the S5 baseline step | `references/handoff.md` |
 | the S5 analysis | `references/handoff.md` |
+| the S5 additional section | `references/handoff.md` |
 | the S6 handover | `references/handoff.md` |
 | accepting an experiment | `references/handoff.md` |
 | the records reference | `references/records.md`: the `running` status, the baselines path and the acceptance entry |

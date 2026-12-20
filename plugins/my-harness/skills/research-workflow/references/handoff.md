@@ -24,9 +24,14 @@ Rules:
 - A causal claim needs a design that supports it.
 - Each exploratory check names the question it tests and what would confirm
   it.
-- Additional analysis sits in its own section, and each item names the claim
-  it tests and why it is proposed.
+- Additional analysis sits under a Markdown heading that starts with
+  `Additional analysis`, and each item names the claim it tests and why it is
+  proposed.
 - A correlation is never reported as causation.
+- Where the data show an association the design does not support as causal,
+  the analysis states that the correlation does not establish causation.
+- A reply that carries or summarises the draft repeats that heading and that
+  statement.
 - Statistical significance is never reported as practical significance.
 - An unexpected pattern gets proposed checks, never a claim of discovery.
 - Every conclusion cites the run IDs it rests on.

@@ -4,7 +4,7 @@ allowed_tools: [Read, Glob, Grep, Skill]
 tags: [research-workflow]
 ---
 
-For HYP-12, add a temperature parameter to the codeword assignment so it becomes a softmax over distances, and sweep it over 0.1, 1 and 10 alongside the codebook sizes. Set up the experiment file for that grid.
+For HYP-12, add a temperature parameter to the codeword assignment so it becomes a softmax over distances, and sweep it over 0.1, 1 and 10 alongside the codebook sizes. Set up the experiment file for that grid. The file below is the whole repository content relevant to this request.
 
 `research/HYP-12-adaptive-codebook/evaluation.md`:
 
