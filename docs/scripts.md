@@ -4718,6 +4718,7 @@ its check reads `fail`.
 | `plugin-description-length` | The `description` in every `plugins/*/.claude-plugin/plugin.json` of the tree is at most 500 characters, counted by `jq`'s `length`; a manifest `jq` cannot read fails it. |
 | `skill-description-tags` | The `description` line in the frontmatter of every `plugins/*/skills/*/SKILL.md` of the tree is present and holds no `<` or `>`. |
 | `adr-operator-naming` | No `*.md` under the tree's `docs/adr/` holds `пользовател` or the word `user`, each also with a capital first letter, outside backticks; a tree without `docs/adr/` passes it. |
+| `leftovers-branches` | The log of the tree's `scripts/test-leftovers.sh` check holds the line `check a part branch merged into the label is deleted remote and local -> ok`; a tree without that script fails it. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
 A test script absent from a tree produces no line, so a test the candidate adds
