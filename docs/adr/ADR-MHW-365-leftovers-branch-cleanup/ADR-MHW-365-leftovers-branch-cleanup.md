@@ -1,6 +1,6 @@
 # ADR-MHW-365: `leftovers.sh --task` удаляет ветки частей, слитых в объединённую ветку
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-20
 - Pull request: [#365](https://github.com/PvtKaefsky/my-harness-wrapper/pull/365)
 - Задачи: #364
