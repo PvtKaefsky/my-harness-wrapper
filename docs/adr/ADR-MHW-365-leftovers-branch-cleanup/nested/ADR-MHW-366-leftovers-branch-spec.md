@@ -1,6 +1,6 @@
 # ADR-MHW-366: требования к удалению веток слитых частей в `leftovers.sh --task`
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-20
 - Pull request: [#366](https://github.com/PvtKaefsky/my-harness-wrapper/pull/366)
 - Задачи: #364
