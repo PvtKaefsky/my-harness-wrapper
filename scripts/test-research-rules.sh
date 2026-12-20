@@ -47,6 +47,7 @@ moved_row_rules() {
 }
 
 check 'the stage references' stage_references
+check 'the proposal label' has "$SKILL" 'Each proposal starts with the label `Proposal:`, also where it is the recommended option of an escalation.' 'A recommendation that changes an approved hypothesis, design, protocol or algorithm is written as a line starting `Proposal:`.'
 check 'the S0 evidence' has "$FRAMING" 'The evidence that the problem exists states who meets the problem, under which conditions, how its size is measured, and where a solution would show.' 'The evidence states its own limits.'
 check 'the S1 review' has "$FRAMING" 'The review states the limits of the search it made.' 'The review lists fallback directions.' 'The review keeps a published result apart from the project'"'"'s intended contribution.'
 check 'the S2 questions' has "$FRAMING" 'For a new or materially changed hypothesis, the agent asks the researcher for: the claim to test; its scope; the observation that would refute it.' 'Where the answers are already known, the agent proposes a short formulation for the researcher to confirm.'

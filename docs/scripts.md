@@ -3972,6 +3972,7 @@ A/B probe, and calls no model.
 | Check | File |
 | --- | --- |
 | the stage references | `research-workflow` `SKILL.md` names the three references, and `references/stages.md` does not exist |
+| the proposal label | `research-workflow` `SKILL.md` |
 | the S0 evidence | `references/framing.md` |
 | the S1 review | `references/framing.md` |
 | the S2 questions | `references/framing.md` |
