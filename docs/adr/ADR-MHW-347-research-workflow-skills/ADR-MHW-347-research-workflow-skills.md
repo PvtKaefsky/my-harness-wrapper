@@ -77,11 +77,15 @@
 | Все одиннадцать дочерних pull request слиты в `release/346-research-workflow-skills` | головная фиксация `d3dcd4a` | `git log --merges 64005a7..d3dcd4a` |
 | Описание плагина называет тринадцать навыков и занимает 497 символов | длина поля `description` | `plugins/my-harness/.claude-plugin/plugin.json` на `d3dcd4a` |
 | Новые правила закрепляют 43 проверки `scripts/test-research-rules.sh` и по одной проверке в четырёх других тестах | список проверок | [ADR-MHW-357](nested/ADR-MHW-357-research-rules-test.md), `docs/scripts.md` |
+| `claude plugin validate plugins/my-harness` проходит на сводной ветке после слияния [#353](https://github.com/PvtKaefsky/my-harness-wrapper/pull/353) | вывод «Validation passed» | запуск на фиксации `fd925bd` во временном рабочем дереве на компьютере `PvtKaefsky` без учётных данных |
+| Все 27 `scripts/test-*.sh` завершаются строкой `fail -> 0` | вывод каждого скрипта | запуск в контейнере Linux без сети на фиксации `044ba1e`, слитой как `d3dcd4a` |
+| Удаление вопросов S2 из `references/framing.md`, запрета сравнения до выбора из `baseline-selection`, правила только чтения из `experiment-monitoring` и правила о роли символов из `glossary-authoring` проваливает проверку | каждый запуск завершается строкой `fail -> 1` и называет проверку: «the S2 questions», «no comparison before the choice», «the read-only check», «the symbol roles» | запуск в контейнере Linux на фиксации `cf2fae0` ([#357](https://github.com/PvtKaefsky/my-harness-wrapper/pull/357)) |
+| Удаление правила о словах исследователя из `config/project-instructions.md` проваливает проверку | проверка «a researcher decision needs the user's own words, in both files» не проходит | отчёт [#353](https://github.com/PvtKaefsky/my-harness-wrapper/pull/353) |
 
 ## Риски и непроверенное
 
-- Случаи оценки трёх новых навыков и пять случаев `research-*` не запускались.
-- Проверки удалением, `claude plugin validate`, прогон `scripts/test-*.sh` в контейнере Linux и на Windows и проба A/B на сводной ветке не выполнялись.
+- На этой фиксации не выполнялись прогон одиннадцати случаев оценки, нативный прогон `scripts/test-*.sh` на Windows и проба A/B на головной фиксации сводной ветки; их результаты записываются в описание [#347](https://github.com/PvtKaefsky/my-harness-wrapper/pull/347).
+- `claude plugin validate` не запускался после слияния [#353](https://github.com/PvtKaefsky/my-harness-wrapper/pull/353), поэтому описание из [#355](https://github.com/PvtKaefsky/my-harness-wrapper/pull/355) в `plugin.json` и последующие изменения плагина им не проверены.
 - Проверки `scripts/test-research-rules.sh` ищут подстроки: фраза, оставшаяся в изменённом правиле, проверку пройдёт.
 
 ## Развёртывание
