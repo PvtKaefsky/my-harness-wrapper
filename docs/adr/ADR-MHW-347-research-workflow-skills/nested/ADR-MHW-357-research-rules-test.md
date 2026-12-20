@@ -1,6 +1,6 @@
 # ADR-MHW-357: проверка `scripts/test-research-rules.sh` для правил исследовательских навыков
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-20
 - Pull request: [#357](https://github.com/PvtKaefsky/my-harness-wrapper/pull/357)
 - Задачи: #346

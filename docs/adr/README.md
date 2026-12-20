@@ -6,6 +6,7 @@
 
 | Решение | Pull request | Дата | Статус | О чём |
 | --- | --- | --- | --- | --- |
+| [ADR-MHW-347](ADR-MHW-347-research-workflow-skills/ADR-MHW-347-research-workflow-skills.md) | [#347](https://github.com/PvtKaefsky/my-harness-wrapper/pull/347) | 2026-12-20 | На рассмотрении | Правила этапов исследования в трёх справочниках и навыки глоссария, мониторинга и выбора контрольного прогона |
 | [ADR-MHW-320](ADR-MHW-320-claude-code-projects/ADR-MHW-320-claude-code-projects.md) | [#320](https://github.com/PvtKaefsky/my-harness-wrapper/pull/320) | 2026-12-16 | Принято | Харнесс в Claude Code Projects через координатора и потоки |
 | [ADR-MHW-316](ADR-MHW-316-skill-description-tags/ADR-MHW-316-skill-description-tags.md) | [#316](https://github.com/PvtKaefsky/my-harness-wrapper/pull/316) | 2026-12-10 | Принято | Описание навыка без XML-тегов |
 | [ADR-MHW-298](ADR-MHW-298-procedure-rules-into-skills/ADR-MHW-298-procedure-rules-into-skills.md) | [#298](https://github.com/PvtKaefsky/my-harness-wrapper/pull/298) | 2026-12-09 | Принято | Процедурные правила полезной нагрузки загружаются из навыков |
