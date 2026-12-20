@@ -190,13 +190,24 @@ follows its Project instruction.
 | --- | --- | --- |
 | A nested pull request merged or closed | the orchestrator | removes that nested session's worktree |
 | Before it reports, or when it stops early or fails | each nested session | `leftovers.sh --session <its session id>`; its report carries the output |
-| The task's end | the orchestrator | reads `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`, runs `leftovers.sh --task <task label>`, and reports what is left |
+| The task's end | the orchestrator | reads `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`, runs `leftovers.sh --task <task label>`, which also deletes the branches of parts merged into the task label, remote and local, and reports what is left, quoting its `removed ->` and `left ->` lines |
 
 Cleanup runs once at each session's end and once at the task's end.
 
 `leftovers.sh --task` removes what carries the task label and the worktrees
-marked for the task. `--session` removes
-what carries the session label and the worktrees marked for the session.
+marked for the task, then deletes the branches of parts merged into the task
+label, remote and local: the head branch of each pull request the forge
+reports as merged into the branch the task label names, on `origin` and in
+the clone that runs it, where its tip is the head commit that merged and no
+worktree has it checked out. It never deletes the default branch, a combined
+branch, a branch that heads a pull request into the default branch, the base
+of an open pull request or a fork's head branch. A branch whose tip moved, a
+local branch a worktree has checked out and a deletion the forge refuses are
+printed as left. For a change that does not split, no pull request merges
+into its task label, and no branch is deleted. Branches need `gh` on `PATH`;
+without it, they are skipped and the output says so. `--session` removes
+what carries the session label and the worktrees marked for the session, and
+deletes no branch.
 `--check` with either lists without removing. Removal of containers,
 images, volumes, networks and worktrees acts only on what carries the session's own
 label or marker, and never touches another running task's objects
