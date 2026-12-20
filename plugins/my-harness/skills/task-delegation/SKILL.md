@@ -441,6 +441,11 @@ the orchestrator.
 - For each nested session, record the nested sessions it depends on: one
   depends on another where its goal documents, tests, configures or calls what
   the other changes. Two that depend on each other are one nested session.
+- In a research task, each experiment that needs a change to the project's
+  core, an algorithm, a model, a public interface or a shared pipeline, is its
+  own part with its own pull request. A core change several experiments share
+  is one part they depend on. A change only to experiment configurations,
+  records or documentation needs no part of its own under this rule.
 - Each nested session fits the review budget the orchestrator sets for it, and
   carries at most one spec change. A part too large for its budget splits into
   parts that fit. Each nested pull request is a review unit with its own
