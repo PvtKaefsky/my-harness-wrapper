@@ -10,7 +10,7 @@
     {
       "name": "my-harness",
       "source": "./plugins/my-harness",
-      "description": "Eight skills (task decomposition and delegation, Python property and model tests, Russian technical text, stage summaries, separating decisions from I/O in Python, repository creation and layout, research work, and decision records for pull requests), two executor agents and a per-prompt reminder."
+      "description": "Thirteen skills (task delegation, Python property and model tests, Russian technical text, stage summaries, separating decisions from I/O in Python, repository setup, research work, glossaries, experiment monitoring, baseline selection, decision records, pull request comments, and pictures), two agents for the subagent path, a per-prompt reminder, a gate limiting Modern Web Guidance to front-end work with telemetry and reply section off, a governance guard on tool calls, and a log of denials."
     },
     {
       "name": "deslop-please",

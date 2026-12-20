@@ -1,11 +1,11 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its twenty-six
+an application. It has no build, no package manifest and no CI. Its twenty-seven
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-project-rules.sh`,
-`scripts/test-team-practice-rules.sh`,
+`scripts/test-team-practice-rules.sh`, `scripts/test-research-rules.sh`,
 `scripts/test-install-settings.sh`, `scripts/test-hook-forwarding.sh`,
 `scripts/test-session-check.sh`, `scripts/test-ab-probe.sh`,
 `scripts/test-labels.sh`, `scripts/test-experiment-template.sh`,
@@ -116,7 +116,7 @@ every session.
 | `config/deslop-please.pins` | The `deslop-please` tool's repository and commit, its indexers' npm versions, and the container's base image, which `scripts/deslop-install.sh` and `scripts/deslop-run.sh` read. |
 | `config/deslop-please.Dockerfile` | The image `scripts/deslop-run.sh` builds, `deslop-please:<pinned commit>`, holding the pinned tool and indexers. |
 | `.claude-plugin/marketplace.json` | The plugin marketplace `my-harness-wrapper`. It lists the two plugins under `plugins/`. `claude plugin marketplace add` reads it. |
-| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup`, `research-workflow`, `decision-records`, `pull-request-comments` and `pictures` skills, the project templates under `skills/repository-setup/templates/`, the decision record templates under `skills/decision-records/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, the governance guard `hooks/governance-guard.sh`, the denial log helper `hooks/denial-log.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
+| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup`, `research-workflow`, `glossary-authoring`, `experiment-monitoring`, `baseline-selection`, `decision-records`, `pull-request-comments` and `pictures` skills, the project templates under `skills/repository-setup/templates/`, the decision record templates under `skills/decision-records/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, the governance guard `hooks/governance-guard.sh`, the denial log helper `hooks/denial-log.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
 | `plugins/deslop-please/` | The `deslop-please` plugin: the `deslop-please` skill, which runs the deslop pass with the third-party linter `deslop-please`, and an eval suite under `evals/`. It has no hook. `plugins/deslop-please/README.md` describes it. |
 | `env/setup.sh` | The init script pasted into the environment dialog. It clones this repository and is the only version source. |
 | `scripts/bootstrap.sh` | The delivery step. Run by the init script, and by hand only in a disposable session, since it mutates the live config directory. |
@@ -144,6 +144,7 @@ every session.
 | `scripts/test-orchestrator-rules.sh` | Checks the Harness, Git workflow, A/B probes and Pull request comments sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `task-delegation` and `pull-request-comments` skills, for the orchestrator, nested-session, combined-branch and probe rules issue #137 adds, the subagent path's agents, and checks that the file names no model, one line per check. Run by hand only. |
 | `scripts/test-project-rules.sh` | Checks the Harness section of a `config/CLAUDE.md`, its own tree's unless an argument names another, the `task-delegation` skill's project path and `config/project-instructions.md` with its size, for the rules issue #317 adds, one line per check. Run by hand only. |
 | `scripts/test-team-practice-rules.sh` | Checks the Language, Claims, Documentation, Writing code, Harness, Git workflow, Pull request comments and Issues sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `pull-request-comments` skill, for the team practice and label rules issue #146 adds, one line per check. Run by hand only. |
+| `scripts/test-research-rules.sh` | Checks the `research-workflow` skill with its references, the `glossary-authoring`, `experiment-monitoring` and `baseline-selection` skills and the glossary pointer in the `repository-setup` skill, its own tree's unless an argument names another skills directory, for the rules issue #346 adds, one line per check. Run by hand and by the A/B probe. |
 | `scripts/labels.sh` | Syncs a repository's `.github/labels.json` to the forge with `sync`, and applies its labels to one pull request or issue with `apply`, refusing a label a workflow triggers on or tests. Run by sessions from the deployed copy, and by hand. |
 | `scripts/test-labels.sh` | Runs the `scripts/labels.sh` of its own tree with a stub `gh`, one line per case. Run by hand only. |
 | `scripts/adr-check.sh` | Checks the decision records a pull request adds or changes, the layout of `docs/adr/`, the index and, where given, the first line of the pull request's body, and with `--approved` that the records are approved, one line per check. Run by sessions from the deployed copy, and by hand. |
