@@ -4,7 +4,7 @@ A Claude Code plugin. It ships the task-delegation procedure, under which an
 orchestrator session delegates every part of a coding task to nested sessions,
 a session without a nested-session tool delegates each subtask to the general
 agent for its kind, and a Claude Code Project's conversation starts a thread for
-each role. It also ships nine other skills, a gate that limits the
+each role. It also ships twelve other skills, a gate that limits the
 Modern Web Guidance plugin to web front-end work, a governance guard on tool
 calls, and a log of denials. The marketplace
 `my-harness-wrapper`, at the repository root, lists it.
@@ -35,10 +35,15 @@ repository with its own ADR convention keeps it.
 | `skills/quick-human-readable-review/SKILL.md` | The shape of a summary of a finished stage of work or an experiment series: outcome, confirmed results, open questions and next step. |
 | `skills/python-fp-refactor/SKILL.md` | Steps for moving the decisions in Python code that mixes them with I/O or state into functions on values, keeping its behaviour. |
 | `skills/repository-setup/SKILL.md` | The order in which a session creates a repository, the top-level layout rules for a new repository and for a top-level directory added to an existing one, and which template each kind of repository takes. |
-| `skills/repository-setup/templates/` | The files the skill copies into a project: `docs/` (component spec, specs index, glossary, architecture, benchmark record), `research/` (project and per-hypothesis records), `architecture-test/` (a Python architecture test), `python-experiment/` (the Python experiment layer, whose `README.md` lists its files), `probe/checks.sh` (the `quickstart` and `spec-trace` checks) and `github/labels.json` (the project label families). `scripts/test-repository-templates.sh` and `scripts/test-experiment-template.sh` test them. |
+| `skills/repository-setup/templates/` | The files the skill copies into a project: `docs/` (component spec, specs index, glossary with its articles section, architecture, benchmark record), `research/` (project and per-hypothesis records), `architecture-test/` (a Python architecture test), `python-experiment/` (the Python experiment layer, whose `README.md` lists its files), `probe/checks.sh` (the `quickstart` and `spec-trace` checks) and `github/labels.json` (the project label families). `scripts/test-repository-templates.sh` and `scripts/test-experiment-template.sh` test them. |
 | `skills/research-workflow/SKILL.md` | What the agent decides and what it only proposes in research work: the boundary with the researcher, the modes, the task specification, stages S0 to S6, change categories, escalation, records and the definition of done. |
-| `skills/research-workflow/references/stages.md` | Each stage's actions by mode, and the agent's rules for it. |
-| `skills/research-workflow/references/records.md` | The `research/` layout, IDs and statuses, runs, provenance and documentation events. |
+| `skills/research-workflow/references/framing.md` | Stages S0 to S2: each stage's actions by mode, the evidence for a problem, the literature review, and the questions that settle a hypothesis. |
+| `skills/research-workflow/references/execution.md` | Stages S3 and S4: each stage's actions by mode, the checks and the entry-module docstring, the questions that settle a protocol, baseline entries, core changes in a research task's decomposition, and where the choice of a control run and a status question go. |
+| `skills/research-workflow/references/handoff.md` | Stages S5 and S6: each stage's actions by mode, the analysis, the handover and the researcher's acceptance of an experiment. |
+| `skills/research-workflow/references/records.md` | The `research/` layout, baseline entries included, IDs and statuses, runs, provenance and documentation events. |
+| `skills/glossary-authoring/SKILL.md` | How a session writes and checks `docs/glossary.md`: one glossary, the row rules, the term's language, definitions, numbered formula articles with each symbol's role, numbering and anchors, a check-only request, and the check before handing over. |
+| `skills/experiment-monitoring/SKILL.md` | How a session checks the status of running or recently finished experiment runs without changing anything: the series and its plan, the count, what confirms activity and completion, the statuses, the one-line report, and a one-off check or a watch. |
+| `skills/baseline-selection/SKILL.md` | How an agent finds candidate control runs, shows them with their differences, and waits for the researcher's choice before any comparative table, figure or conclusion. |
 | `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the folders, name, acronym and index, the header fields, the section catalogue, the columns of its tables, the writing rules, the statuses and approval, questions, the body's first line and the check. |
 | `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
 | `skills/pull-request-comments/SKILL.md` | What a session does after it creates a pull request: cloud subscriptions and timed checks, local Auto-fix and its record, listings and review bodies, replies, change requests and held changes, held answers, deletions, and comments on a combined pull request. |
@@ -170,6 +175,12 @@ the steps to the merge in place of the calls.
 | `research-core-additional` | `research-workflow` | invoke | a 12-run table and a request for the analysis sections of `results.md`, the core analysis being compression ratio against codebook size, split by dataset |
 | `research-new-hyperparameter` | `research-workflow` | invoke | an approved `evaluation.md` with one hyperparameter and a request to add a temperature and sweep it |
 | `research-hypothesis-library` | `research-workflow` | not invoke | a Python `normalize_path` and a request for a Hypothesis `@given` test |
+| `glossary-authoring-formula` | `glossary-authoring` | invoke | a glossary table and a request to add the expected calibration error as a `quantity` with its formula |
+| `glossary-authoring-rename-variable` | `glossary-authoring` | not invoke | a Python function and a request to rename one variable in it and nothing else |
+| `experiment-monitoring-progress` | `experiment-monitoring` | invoke | a 36-run grid, a listing of the series' runs with a failed run, its retry and a queue of pending jobs, and a question about how far the series has got |
+| `experiment-monitoring-finished-summary` | `experiment-monitoring` | not invoke | a finished series' results table and a request for a summary of what it showed |
+| `baseline-selection-comparison-table` | `baseline-selection` | invoke | a new experiment's three runs, a table of earlier runs, and a request for a comparison table against them |
+| `baseline-selection-loss-curve` | `baseline-selection` | not invoke | one run's `train.log` and a request to plot its training loss curve |
 | `property-tests-serializer` | `python-property-model-tests` | invoke | a Python `encode`/`decode` pair and a request for tests |
 | `property-tests-javascript` | `python-property-model-tests` | not invoke | a JavaScript function and a request for Jest tests |
 | `russian-edit` | `edit-russian-technical-text` | invoke | a Russian technical paragraph and a request in Russian to make it clearer |
