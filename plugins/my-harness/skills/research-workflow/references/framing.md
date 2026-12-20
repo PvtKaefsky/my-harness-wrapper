@@ -39,6 +39,8 @@ Rules:
   no such work exists.
 - Every material claim cites its source in `research/references.bib`.
 - Work that could make the hypothesis obsolete is listed in its own section.
+- The review uses `ecc:scientific-thinking-literature-review` where the
+  session lists it.
 - The review states the limits of the search it made.
 - The review lists fallback directions.
 - The review keeps a published result apart from the project's intended
