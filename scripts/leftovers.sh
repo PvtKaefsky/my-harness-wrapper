@@ -174,7 +174,7 @@ elif ! def=$(gh api "repos/$repo" --jq .default_branch | tr -d '\r') || [ -z "$d
   ! merged=$(pages "repos/$repo/pulls?state=closed&base=$(enc "$TASK")" \
     '.[] | [.head.ref, .head.sha, (.head.repo.full_name // ""), (.merged_at // "")] | @tsv') ||
   ! into_def=$(pages "repos/$repo/pulls?state=all&base=$(enc "$def")" '.[].head.ref') ||
-  ! open_bases=$(pages "repos/$repo/pulls?state=open" '.[].base.ref') ||
+  ! open_refs=$(pages "repos/$repo/pulls?state=open" '.[] | .base.ref, .head.ref') ||
   ! remote=$(git ls-remote --heads origin | tr -d '\r' | awk '{ sub(/^refs\/heads\//, "", $2); print $2, $1 }') ||
   ! local=$(git for-each-ref --format='%(refname:lstrip=2) %(objectname)' refs/heads) ||
   ! checked_out=$(git worktree list --porcelain | tr -d '\r' | GONE=$(printf '%s\n' "${gone_paths:-}") awk '
@@ -189,7 +189,7 @@ else
     case $b in release/*) continue ;; esac
     [ "$b" = "$def" ] && continue
     grep -qxF -- "$b" <<< "$into_def" && continue
-    grep -qxF -- "$b" <<< "$open_bases" && continue
+    grep -qxF -- "$b" <<< "$open_refs" && continue
     printf '%s\n' "$b"
   done)
   consider branch "$local"

@@ -6,7 +6,7 @@
 
 | Решение | Pull request | Дата | Статус | О чём |
 | --- | --- | --- | --- | --- |
-| [ADR-MHW-365](ADR-MHW-365-leftovers-branch-cleanup/ADR-MHW-365-leftovers-branch-cleanup.md) | [#365](https://github.com/PvtKaefsky/my-harness-wrapper/pull/365) | 2026-12-20 | Принято | `leftovers.sh --task` удаляет ветки частей, слитых в объединённую ветку |
+| [ADR-MHW-365](ADR-MHW-365-leftovers-branch-cleanup/ADR-MHW-365-leftovers-branch-cleanup.md) | [#365](https://github.com/PvtKaefsky/my-harness-wrapper/pull/365) | 2026-12-20 | На рассмотрении | `leftovers.sh --task` удаляет ветки частей, слитых в объединённую ветку |
 | [ADR-MHW-347](ADR-MHW-347-research-workflow-skills/ADR-MHW-347-research-workflow-skills.md) | [#347](https://github.com/PvtKaefsky/my-harness-wrapper/pull/347) | 2026-12-20 | Принято | Правила этапов исследования в трёх справочниках и навыки глоссария, мониторинга и выбора контрольного прогона |
 | [ADR-MHW-320](ADR-MHW-320-claude-code-projects/ADR-MHW-320-claude-code-projects.md) | [#320](https://github.com/PvtKaefsky/my-harness-wrapper/pull/320) | 2026-12-16 | Принято | Харнесс в Claude Code Projects через координатора и потоки |
 | [ADR-MHW-316](ADR-MHW-316-skill-description-tags/ADR-MHW-316-skill-description-tags.md) | [#316](https://github.com/PvtKaefsky/my-harness-wrapper/pull/316) | 2026-12-10 | Принято | Описание навыка без XML-тегов |
