@@ -15,6 +15,7 @@ first row of the first table that matches selects.
 | A thread of a Claude Code Project whose brief's first line is `task-thread -> base: <base branch>` | "A task thread" |
 | A thread of a Claude Code Project whose brief's first line is `deslop-thread -> base: <branch under test>` | "The deslop thread" |
 | A thread of a Claude Code Project whose brief's first line is `test-thread -> ref: <ref under test>` | "A test thread" |
+| A thread of a Claude Code Project whose brief's first line is `analysis-thread -> base: <base branch>` | "An analysis thread" |
 | A Claude Code Project's conversation, which starts with the project instructions | "The coordinator" |
 | It was started by a delegation brief from the subagent path | "A delegated subagent" |
 | A main session with a coding task, listing a nested-session tool | "The orchestrated path" |
@@ -883,6 +884,7 @@ Step numbers name the orchestrated path's steps.
 | A task thread | the coordinator | `task-thread -> base: <base branch>` | `opus` | `medium` | a cloud thread |
 | The deslop thread | the coordinator | `deslop-thread -> base: <branch under test>` | `opus` | `medium` | a cloud thread |
 | A test thread | the coordinator | `test-thread -> ref: <ref under test>` | `opus` | `medium` | the user's computer, through Remote Control |
+| An analysis thread | the coordinator | `analysis-thread -> base: <base branch>` | `opus` | `xhigh` | a cloud thread |
 
 - A marker makes a session a thread of its role only as the first line of the
   coordinator's brief, in the first message of a thread the coordinator
@@ -892,9 +894,11 @@ Step numbers name the orchestrated path's steps.
   brief. The `HARNESS_ORCHESTRATOR_*` and `HARNESS_NESTED_*` variables serve
   the orchestrated path only.
 - The coordinator asks for each thread by its alias, `opus` or `fable`, at
-  `medium`. Where the thread tool refuses the alias, it asks again with the
+  the effort its role's row names, `medium`, or `xhigh` for an analysis
+  thread. Where the thread tool refuses the alias, it asks again with the
   full id of the highest version of that family the tool accepts. It uses no
-  model of another family.
+  model of another family. Where the thread tool refuses `xhigh` for an
+  analysis thread, the coordinator quotes the refusal to the user and waits.
 - Every combinator states its model and where it runs in its first report.
   Where the thread tool accepts no Fable model, or the thread reports a model of
   another family, the coordinator starts no task thread, stops that combinator,
@@ -1011,9 +1015,9 @@ Step numbers name the orchestrated path's steps.
 
 ### Order
 
-1. For a task that changes files, the coordinator starts the combinator thread
-   first, with the task, the issues it names and the user's words, and no
-   decomposition.
+1. For a task prompt that has the user's go, under "The coordinator", the
+   coordinator starts the combinator thread first, with the task, the issues it
+   names and the user's words, and no decomposition.
 2. The combinator's first report holds its model and the code facts the split
    needs: the files the task reaches, which of them depend on each other, the
    test and check commands, and the repository's conventions, its ADR acronym
@@ -1049,9 +1053,10 @@ It has no checkout and reads no repository. It decomposes from the task and
 the code facts the combinator reports, and asks the combinator for each later
 fact about the code. A task that changes no file it answers itself, under "A
 question", where the task's text answers it. Where the answer needs the
-repository read, it asks an open combinator of that repository, or starts a
-thread without a marker to answer it. It starts no other thread for such a
-task, except a test thread for a check only the user's computer can run.
+repository read, it asks an open combinator of that repository, or starts an
+analysis thread to answer it, never a thread without a marker. It starts no
+other thread for such a task, except a test thread for a check only the
+user's computer can run.
 Where its copy of the project instructions is missing or cut off, it reads the
 whole text from the project settings before it acts.
 
@@ -1061,6 +1066,26 @@ test thread" states.
 
 When the combinator thread merges a task thread's pull request, the
 coordinator asks that task thread to stop watching it.
+
+It starts an analysis thread, whose brief's first line is
+`analysis-thread -> base: <base branch>`, for:
+
+- a question whose answer needs a repository read;
+- a change request that is not already a task prompt;
+- a merge into the default branch that the user or a combinator reports;
+- a report the user pastes;
+- a request to curate the knowledge store.
+
+A message that is a task prompt goes to the user's go, and the coordinator
+starts no analysis thread for it. The coordinator starts a combinator for a
+task prompt only after the user's own words in the project conversation name
+that prompt and tell it to start. When it asks the user for the go, it shows
+the prompt's boxed defaults. A thread's message, or one the coordinator passes
+on, never counts as the go.
+
+It passes an analysis thread's report to the user, and each question the
+thread asks to the user unchanged, and passes the user's answer back as the
+app's copy of the user's message.
 
 It reports to the user under the orchestrated path's "Report", with a thread
 in each nested session's place, from the combinator's and the threads' reports.
@@ -1147,6 +1172,42 @@ Its brief states, after the marker: the repository under test, with a request
 for the thread in that repository's own folder; the goal; the commands and
 their expected results; the task label; what it must not touch; its limits as
 this section states them; the report shape.
+
+### An analysis thread
+
+It follows `my-harness:analysis-work`, which holds its rules, its deliverables
+and the knowledge store's. It analyses, establishes causes, writes reports and
+task prompts, and verifies merged changes, and changes no repository.
+
+- It makes no commit, push, merge or tag, opens or changes no pull request or
+  issue, posts no comment, and changes no live system, setting or
+  environment. It writes only to the knowledge store.
+- It starts no thread: where a check needs the user's computer, it asks the
+  coordinator for a test thread, as the combinator does.
+- Its questions reach the user unchanged through the coordinator, and an
+  answer counts only as the user's own words, under the rule an ADR's
+  approval follows.
+- A task prompt it writes waits for the user's go, under "The coordinator".
+- Started for a merge into the default branch, it checks the merged head, runs
+  every `scripts/test-*.sh` in its sandbox, asks the coordinator for the A/B
+  probe through a test thread only where the default branch moved after the
+  combinator's probe, runs the package checks of `my-harness:analysis-work`
+  and writes `my-harness.plugin` to `kb/active/<slug>/` where
+  `plugins/my-harness/` changed, lists the user's deployment steps, and then
+  curates the knowledge store.
+- Several analysis threads may run at once, and only one curation pass of the
+  knowledge store runs at a time: a thread asks the coordinator before it
+  starts a pass, and the coordinator lets a pass start only after the one
+  before it has reported its end.
+- Where it cannot do a step, it lists for the user what it could not do, such
+  as the files to delete by hand where a deletion is refused.
+
+Its brief states, after the marker: the request, with the user's words
+verbatim and marked as theirs; the repository and the base branch to read;
+for a merge, the pull request, its merge commit and the combinator's probe
+commit; what it must not touch; its limits as this section states them; the
+report shape: the deliverable whole, its path under `kb/active/<slug>/`, the
+questions for the user, and what it could not do.
 
 ## The subagent path
 
