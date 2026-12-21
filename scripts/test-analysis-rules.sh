@@ -65,8 +65,10 @@ check 'when the store is curated' has "$STORE" 'After a merge into the default b
 check 'one curation pass at a time' has "$STORE" 'One curation pass runs at a time, while several analysis threads may run at once.'
 check 'the archive on a merge' has "$STORE" 'When a change merges, its `kb/active/<slug>/` moves to `kb/archive/<merge date>-<slug>/`, and `kb-state.md` gets a one-line history entry with the pull request, the merge commit, the outcome and the open ends.'
 check 'the archive age' has "$STORE" 'A curation pass deletes archive folders older than 30 days' 'each archive folder older than 30 days'
+check 'when an analysis ends' has "$STORE" 'A folder that holds a task prompt stays in `kb/active/` until its change merges or the user drops it.' 'A question'"'"'s or a report'"'"'s folder ends when its deliverable is delivered'
+check 'decisions and history outlive their folders' has "$STORE" 'A pass never removes a decision from `kb-decisions.md` or a history entry from `kb-state.md`.'
 check 'unindexed files' has "$STORE" 'A file under `kb/` that no index entry names moves to the archive with a note saying so' '`kb/INDEX.md` itself is exempt.'
-check 'the curation pass' has "$STORE" 'Rebuild the indexes:' 'Archive: move each unindexed file, judged against `kb/INDEX.md` as it stands when the pass starts' 'Delete what has passed its age' 'every index entry resolves to a file or folder that exists;' 'every `kb/` file is indexed' 'every fact about code names its commit;' '`MEMORY.md` stays within its budget, under 200 lines and 25 KB'
+check 'the curation pass' has "$STORE" 'Rebuild `kb/INDEX.md` from the folders and files left under `kb/active/`' 'Archive: move each unindexed file, judged against `kb/INDEX.md` as it stands when the pass starts' 'Delete what has passed its age' 'every index entry resolves to a file or folder that exists;' 'every `kb/` file is indexed' 'every fact about code names its commit;' '`MEMORY.md` stays within its budget, under 200 lines and 25 KB'
 check 'seeding' has "$STORE" 'The first curation pass builds the store from the default branch `main`, its documents and the uploaded instruction file, and imports nothing else.'
 check 'a step that cannot be done' has "$STORE" 'lists for the user what it could not do: the files to write, move or delete by hand'
 

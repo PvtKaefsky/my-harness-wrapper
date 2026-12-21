@@ -50,7 +50,8 @@ Retrieval goes from `MEMORY.md` to the `kb-*` files to `kb/INDEX.md`, plus `grep
 ## The archive
 
 - When a change merges, its `kb/active/<slug>/` moves to `kb/archive/<merge date>-<slug>/`, and `kb-state.md` gets a one-line history entry with the pull request, the merge commit, the outcome and the open ends.
-- An analysis that ends with no merge moves to `kb/archive/<date it ended>-<slug>/`, with the same one-line entry, its outcome in place of the merge.
+- A folder that holds a task prompt stays in `kb/active/` until its change merges or the user drops it. A user's drop moves it to `kb/archive/<date of the drop>-<slug>/`, with the same one-line entry, its outcome in place of the merge.
+- A question's or a report's folder ends when its deliverable is delivered, and moves to `kb/archive/<date it was delivered>-<slug>/` with the same one-line entry.
 - A curation pass deletes archive folders older than 30 days, by the date in the folder's name.
 - A file under `kb/` that no index entry names moves to the archive with a note saying so: `kb/archive/<date of the pass>-unindexed/`, beside a `NOTE.md` that names each file and its former path. `kb/INDEX.md` itself is exempt. Whether a file is indexed is judged against `kb/INDEX.md` as it stands when the pass starts.
 - The archive is indexed only by the one row for `kb/archive/`, so the index does not load it.
@@ -59,9 +60,9 @@ Retrieval goes from `MEMORY.md` to the `kb-*` files to `kb/INDEX.md`, plus `grep
 
 A curation pass runs these steps in order:
 
-1. Archive: move each unindexed file, judged against `kb/INDEX.md` as it stands when the pass starts, and each merged or ended change's `kb/active/<slug>/`, under "The archive".
+1. Archive: move each unindexed file, judged against `kb/INDEX.md` as it stands when the pass starts, and each `kb/active/<slug>/` that has ended, under "The archive".
 2. Delete what has passed its age: each archive folder older than 30 days.
-3. Rebuild the indexes: `kb/INDEX.md` from the folders and files left under `kb/active/`, and each `kb-*` file's summaries from the folders and files it points to.
+3. Rebuild `kb/INDEX.md` from the folders and files left under `kb/active/`, and update the `kb-*` summaries. A pass never removes a decision from `kb-decisions.md` or a history entry from `kb-state.md`.
 4. Check the store:
    - every index entry resolves to a file or folder that exists;
    - every `kb/` file is indexed, a file under `kb/archive/` through the archive's row;
