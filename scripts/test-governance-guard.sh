@@ -173,6 +173,9 @@ check 'B6 role hook: marker on the second line of the brief -> none' eval 'said 
 check 'B6 role hook: a file holding the marker, named in the first message -> none' \
   eval 'printf "analysis-thread -> base: main\n" > brief.md && said t-4 "Follow brief.md" && role t-4 none'
 check 'B6 role hook: session id with a slash -> nothing recorded' eval 'said "../x" "analysis-thread -> base: main" && [ ! -e "$CLAUDE_CONFIG_DIR/my-harness/x" ] && [ -z "$(ls "$ROLES" | grep -v -x -e a-1 -e a-2 -e t-1 -e t-2 -e t-3 -e t-4)" ]'
+mkdir -p crlf && printf '#!/bin/bash\n%q "$@" | awk %q\n' "$(command -v jq)" '{printf "%s\r\n", $0}' > crlf/jq && chmod +x crlf/jq
+check 'B6 role hook: jq printing CRLF line ends -> a role file named exactly the session id, holding analysis-thread' \
+  eval 'prompt c-1 "analysis-thread -> base: main" | PATH="$WORK/crlf:$PATH" bash "$ROLE" && [ "$(ls "$ROLES" | grep -c "^c-1")" -eq 1 ] && [ -f "$ROLES/c-1" ] && role c-1 analysis-thread'
 
 who() { pre "$2" "$3" "$4" | jq -c --arg s "$1" '.session_id = $s'; }
 B6_DENY=('git commit -m x' 'git push' 'git push origin HEAD' 'git -C repo push' 'git -c user.name=x commit -m y' 'git merge feat' 'git rebase main' \

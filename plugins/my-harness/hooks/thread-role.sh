@@ -11,7 +11,7 @@ R=$(jq -r '
   select(type == "object") | (.session_id // "" | strings | select(test("^[A-Za-z0-9_-]{1,200}$"))) as $sid
   | (.prompt // "" | strings | brief | first_line | gsub("&gt;"; ">")) as $line
   | $sid, (if $line | test("^analysis-thread -> base: \\S+$") then "analysis-thread" else "none" end)' <<< "$IN" 2>/dev/null) || exit 0
-mapfile -t R <<< "$R"
+mapfile -t R <<< "${R//$'\r'/}"
 [ -n "${R[1]-}" ] || exit 0
 ( umask 077 && mkdir -p -- "$dir/my-harness/roles" && set -C && printf '%s\n' "${R[1]}" > "$dir/my-harness/roles/${R[0]}" ) >/dev/null 2>&1
 exit 0
