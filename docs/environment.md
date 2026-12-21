@@ -1507,7 +1507,9 @@ Read on 2026-12-21 from the
 An analysis thread's marker is `analysis-thread -> base: <base branch>`. It
 runs as a cloud thread in the cloud environment whose setup script is
 `env/setup.sh`, since a thread on the user's computer starts without the
-memory files loaded, on `opus` at effort `xhigh`. Model configuration lists
+memory files loaded, on `opus` at effort `xhigh`. The Effort row of the
+first table under "Claude Code Projects", read on 2026-12-15 from
+[Model configuration](https://code.claude.com/docs/en/model-config), lists
 `xhigh` among Opus 5.5's efforts. Whether the thread tool accepts it for a
 thread is not established, and a refusal stops the coordinator until the user
 answers. The role hook and B6 are under "Native governance controls".
