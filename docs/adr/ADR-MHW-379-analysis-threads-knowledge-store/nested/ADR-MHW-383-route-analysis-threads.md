@@ -1,6 +1,6 @@
 # ADR-MHW-383: поток анализа на пути проекта
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-21
 - Pull request: [#383](https://github.com/PvtKaefsky/my-harness-wrapper/pull/383)
 - Задачи: #377, #378
