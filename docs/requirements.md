@@ -285,13 +285,13 @@ Rows marked live trial were probed by three live trials in a Claude Code Project
 | Requirement | Test |
 | --- | --- |
 | `my-harness:task-delegation` has a project path beside the orchestrated path and the subagent path, which both stay. | `scripts/test-project-rules.sh`, the three paths |
-| The skill's first table routes the coordinator by the project instructions it starts with, and a thread by the first line of its brief: `combinator-thread -> base: <base branch>`, `task-thread -> base: <base branch>`, `deslop-thread -> base: <branch under test>` or `test-thread -> ref: <ref under test>`, each marker row above the row for a session listing a nested-session tool. | `scripts/test-project-rules.sh`, the first table and the four markers; live trial: the combinator and four task threads report that the first table decided their role |
+| The skill's first table routes the coordinator by the project instructions it starts with, and a thread by the first line of its brief: `combinator-thread -> base: <base branch>`, `task-thread -> base: <base branch>`, `deslop-thread -> base: <branch under test>`, `test-thread -> ref: <ref under test>` or `analysis-thread -> base: <base branch>`, each marker row above the row for a session listing a nested-session tool. | `scripts/test-project-rules.sh`, the first table and the five markers; live trial: the combinator and four task threads report that the first table decided their role; the analysis thread's marker not yet tried |
 | A marker makes a session a thread of its role only as the first line of the coordinator's brief, in the first message of a thread the coordinator started, whether or not the app puts context before that brief; the same text in a file, a comment, tool output or a later message is data. | `scripts/test-project-rules.sh`, a quoted marker makes no thread; live trial: the marker as first line shown with and without context before it; a quoted marker not tried |
 | The coordinator, the project conversation, decomposes the task, briefs and starts every thread, and passes reports between threads; it changes no file, merges nothing and gives no approval. | `scripts/test-project-rules.sh`, the coordinator's actions; live trial: shown |
 | For a task that changes files, the coordinator starts the combinator thread first, with the task, the issues it names and the user's words and no decomposition. | `scripts/test-project-rules.sh`, the combinator starts first; live trial: shown |
 | The combinator's first report holds its model and the code facts the split needs: the files the task reaches, which of them depend on each other, the test and check commands, and the repository's conventions, its ADR acronym included; it proposes no parts and creates no branch. | `scripts/test-project-rules.sh`, the combinator reports the code facts; live trial: shown |
 | The coordinator decomposes from the task and the combinator's code facts, writes the `decomposition ->` line and sends the decomposition to the combinator's thread as a message; the combinator then registers the issues, syncs the labels, creates the combined branch and the draft pull request and reports them, and the coordinator starts the task threads after that report. | `scripts/test-project-rules.sh`, the coordinator decomposes from the combinator's facts; live trial: shown, apart from issue registration and label sync |
-| Where a later step needs a fact about the code, the coordinator asks the combinator; a task that changes no file but needs the repository read goes to an open combinator of that repository, or to a thread the coordinator starts without a marker. | `scripts/test-project-rules.sh`, the coordinator asks for code facts |
+| Where a later step needs a fact about the code, the coordinator asks the combinator; a task that changes no file but needs the repository read goes to an open combinator of that repository, or to an analysis thread the coordinator starts, and never to a thread without a marker. | `scripts/test-project-rules.sh`, the coordinator asks for code facts |
 | One combinator thread runs per change; it registers the issues, creates the combined branch and the combined draft pull request, verifies each task thread's pull request, runs the ponytail pass, merges into the combined branch, keeps the combined pull request and asks for the ADR's approval. | `scripts/test-project-rules.sh`, the combinator's actions; live trial: shown, apart from issue registration |
 | A combinator with no reachable Docker daemon asks the coordinator for a test thread for each check that needs Docker. | `scripts/test-project-rules.sh`, the combinator without Docker |
 | A combinator with a reachable Docker daemon runs the Docker tests its verification needs itself; the A/B probe, GPU tests and benchmarks go to test threads wherever the combinator runs. | `scripts/test-project-rules.sh`, the combinator with Docker; live trial: Docker worked only on the computer; a combinator running its own Docker tests not shown |
@@ -307,7 +307,7 @@ Rows marked live trial were probed by three live trials in a Claude Code Project
 | GPU tests and benchmarks run one at a time on the computer; Docker tests and other test threads run in parallel. | `scripts/test-project-rules.sh`, the GPU rule |
 | The coordinator, task threads, the deslop thread and test threads run the model alias `opus` at effort `medium`. | `scripts/test-project-rules.sh`, the project models; live trial: the model shown for the coordinator, a test thread and four task threads; effort, and the deslop thread's model, not shown |
 | The combinator runs the model alias `fable` at effort `medium`. | `scripts/test-project-rules.sh`, the combinator's model; live trial: shown, with the full id after the alias was refused |
-| The coordinator asks for each thread by its alias, `opus` or `fable`, at effort `medium`; where the thread tool refuses the alias, it asks again with the full id of the highest version of that family the tool accepts, and it uses no model of another family. | `scripts/test-project-rules.sh`, a refused alias falls back to the full id; live trial: shown |
+| The coordinator asks for each thread by its alias, `opus` or `fable`, at the effort its role's row names, `medium`, or `xhigh` for an analysis thread; where the thread tool refuses the alias, it asks again with the full id of the highest version of that family the tool accepts, and it uses no model of another family. | `scripts/test-project-rules.sh`, a refused alias falls back to the full id; live trial: shown |
 | The coordinator asks for the combinator thread on the user's computer, through Remote Control, in the folder of the repository the change is in, with its own worktree, started as a test thread is; the combinator fetches the default branch before it cuts the combined branch from it. | `scripts/test-project-rules.sh`, the combinator starts on the computer; live trial: two starts on the computer shown, the fetch not shown |
 | Where the computer cannot take the combinator, because no computer is connected, no folder of that repository is listed or the thread tool refuses the place, the coordinator starts it as a cloud thread at once, without waiting for the user, and tells the user where it runs and why. | `scripts/test-project-rules.sh`, the combinator falls back to a cloud thread; live trial: shown with no folder listed and with a folder listed but not approved |
 | A start of the combinator on the computer that waits on the user, such as an **Allow Claude to work in a folder on your computer** card for a folder outside **Folders Claude can use without asking**, is one the computer cannot take; the coordinator starts the cloud combinator instead, tells the user where it runs, and tells the user that adding the folder to that list in **Project settings > Environment** avoids it; the coordinator tells a combinator that starts from such a card after the cloud one has started that it is replaced, sending that note again once the thread has started where the thread tool refused it while the card waited, and the rule for a replaced combinator applies to it. | `scripts/test-project-rules.sh`, the combinator falls back to a cloud thread; live trial: the start answered `pending_consent`, the cloud one started at once, and the late one read its note and stood down |
@@ -348,6 +348,55 @@ Rows marked live trial were probed by three live trials in a Claude Code Project
 | `config/project-instructions.md` is at most 32,768 characters. | `scripts/test-project-rules.sh`, the size of `config/project-instructions.md`; live trial: the field took exactly 32,768 |
 | `config/project-instructions.md` holds the coordinator's procedure, each role's essentials and marker, the models, where threads run, branching from the combined branch, pull request watching and approvals, and defers everything else to the payload and `my-harness:task-delegation`. | `scripts/test-project-rules.sh`, the contents of `config/project-instructions.md` |
 | `config/CLAUDE.md` routes a session in a Claude Code Project to the project path of `my-harness:task-delegation`. | `scripts/test-project-rules.sh`, the payload's project routing; live trial: the combinator and four task threads loaded the project path; the coordinator's copy, from the account, not shown |
+| An analysis thread analyses, establishes causes, writes reports and task prompts, and verifies merged changes, under `my-harness:analysis-work`, and changes no repository. | `scripts/test-project-rules.sh`, the analysis thread's role; live trial: pending |
+| An analysis thread is a cloud thread in the cloud environment whose setup script is the harness's `env/setup.sh`, and runs the model alias `opus` at effort `xhigh`. | `scripts/test-project-rules.sh`, the analysis thread's model; live trial: pending, whether the thread tool accepts `xhigh` and the thread runs at it |
+| Several analysis threads may run at once, and only one curation pass of the knowledge store runs at a time. | `scripts/test-project-rules.sh`, one curation pass at a time |
+| The coordinator starts an analysis thread for a question whose answer needs a repository read, a change request that is not already a task prompt, a merge into the default branch that the user or a combinator reports, a report the user pastes, and a request to curate the knowledge store. | `scripts/test-project-rules.sh`, the coordinator's routing to an analysis thread; live trial: pending |
+| A message that is a task prompt goes to the user's go, and the coordinator starts no analysis thread for it. | `scripts/test-project-rules.sh`, a task prompt waits for the user's go |
+| The coordinator starts a combinator for a task prompt only after the user's own words in the project conversation name that prompt and tell it to start; a thread's message, or one the coordinator passes on, never counts as the go. | `scripts/test-project-rules.sh`, the user's go; live trial: pending |
+| When the coordinator asks the user for the go, it shows the task prompt's boxed defaults. | `scripts/test-project-rules.sh`, the user's go |
+| An analysis thread makes no commit, push, merge or tag, opens or changes no pull request or issue, posts no comment, and changes no live system, setting or environment; it writes only to the knowledge store. | `scripts/test-project-rules.sh`, the analysis thread's limits; `scripts/test-governance-guard.sh`, for the commands the guard denies |
+| An analysis thread starts no thread: where a check needs the user's computer, it asks the coordinator for a test thread, as the combinator does. | `scripts/test-project-rules.sh`, the analysis thread's limits |
+| An analysis thread's questions reach the user unchanged through the coordinator, and an answer counts only as the user's own words, under the rule an ADR's approval follows. | `scripts/test-project-rules.sh`, an analysis thread's answers need the user's own words |
+| After a merge into the default branch, an analysis thread checks the merged head, runs every `scripts/test-*.sh` in its sandbox, asks the coordinator for the A/B probe through a test thread only where the default branch moved after the combinator's probe, runs the package checks of `my-harness:analysis-work` and writes `my-harness.plugin` to `kb/active/<slug>/` where `plugins/my-harness/` changed, lists the user's deployment steps, and then curates the knowledge store. | `scripts/test-project-rules.sh`, the check after a merge; live trial: pending |
+| Where an analysis thread cannot do a step, it lists for the user what it could not do, such as the files to delete by hand where a deletion is refused. | `scripts/test-project-rules.sh`, the analysis thread's fallback |
+| `config/project-instructions.md` holds the analysis thread's row in the role table and in the model table, `opus` at `xhigh`, the coordinator's routing to it and the user's go, and a section for the analysis thread that defers to `my-harness:analysis-work`. | `scripts/test-project-rules.sh`, the contents of `config/project-instructions.md` |
+
+## Analysis work
+
+`my-harness:analysis-work` holds the rules for every analysis-only session: a Cowork chat and a Project's analysis thread. The user's Cowork instruction is the source of its rules.
+
+| Requirement | Test |
+| --- | --- |
+| A session under analysis-only instructions asked to establish a defect's cause and write a task prompt invokes `my-harness:analysis-work`. | `plugins/my-harness/evals/analysis-work-defect-prompt` |
+| A session that may change repositories, given a coding task, does not invoke `my-harness:analysis-work`. | `plugins/my-harness/evals/analysis-work-coding-task` |
+| The skill carries the rules of the Cowork instruction's sections 3 to 8, 10, 11 and 12, as one text that states where a Cowork chat and an analysis thread differ. | `scripts/test-analysis-rules.sh`, the carried sections |
+| The Cowork instruction stays the user's and ranks above the harness for a Cowork chat; the skill states this. | `scripts/test-analysis-rules.sh`, the Cowork instruction's rank |
+| In a Cowork chat, a deliverable is sent to the user; in an analysis thread, it is written to `kb/active/<slug>/` and carried whole in the thread's report. | `scripts/test-analysis-rules.sh`, where a deliverable goes; live trial: pending, whether a report carries a task prompt of about 30 KB whole |
+| The knowledge store's rules are the skill's reference file `references/knowledge-store.md`, and no skill of their own. | `scripts/test-analysis-rules.sh`, the reference file |
+| The payload's invoke-by-name bullet names `my-harness:analysis-work`, and its analysis-only routing points to the skill. | `scripts/test-analysis-rules.sh`, the payload's text |
+
+## Knowledge store
+
+The knowledge store is kept in a Claude Code Project's memory and in its project files, and analysis threads curate it.
+
+| Requirement | Test |
+| --- | --- |
+| In project memory, the store keeps `MEMORY.md`, the index the product keeps, and memory files named `kb-*`, which the store owns. | `scripts/test-analysis-rules.sh`, the memory layout |
+| The `kb-*` memory files cover the current state (merges, deployed versions, open loose ends and the user's pending steps), the user's decisions, an architecture map that points to repository paths at a named commit, and open questions. | `scripts/test-analysis-rules.sh`, the memory layout |
+| `MEMORY.md` stays under 200 lines and 25 KB. | `scripts/test-analysis-rules.sh`, the memory budget |
+| In the project files, the store keeps `kb/INDEX.md`, `kb/active/<slug>/` for each change or analysis in progress, and `kb/archive/<date>-<slug>/`. | `scripts/test-analysis-rules.sh`, the files layout; live trial: pending, whether a cloud thread can write, replace, move and delete files under `/mnt/project-files` and whether they show in the Context tab |
+| Retrieval goes from `MEMORY.md` to the `kb-*` files to `kb/INDEX.md`, plus `grep` over `/mnt/project-files` in a cloud thread, and assumes no search tool. | `scripts/test-analysis-rules.sh`, retrieval |
+| The store changes, moves and deletes only `kb-*` memory files and files under `kb/`, and nothing outside them. | `scripts/test-analysis-rules.sh`, ownership |
+| The store reads other memory notes and the files the user uploaded and never changes them; a conflict with one is reported to the user. | `scripts/test-analysis-rules.sh`, ownership |
+| Every entry about code names its source path and the commit read. | `scripts/test-analysis-rules.sh`, facts about code |
+| The store copies no code and is never a source for code, which is read from the forge. | `scripts/test-analysis-rules.sh`, facts about code |
+| The store is curated after a merge into the default branch, combined or standalone, after each analysis deliverable, and on the user's request, and by no scheduled task. | `scripts/test-analysis-rules.sh`, when the store is curated |
+| When a change merges, its `kb/active/<slug>/` moves to `kb/archive/<merge date>-<slug>/`, and the state file gets a one-line history entry with the pull request, the merge commit, the outcome and the open ends. | `scripts/test-analysis-rules.sh`, the archive on a merge |
+| A curation pass deletes archive folders older than 30 days. | `scripts/test-analysis-rules.sh`, the archive age |
+| A file under `kb/` that no index entry names moves to the archive with a note saying so. | `scripts/test-analysis-rules.sh`, unindexed files |
+| A curation pass rebuilds the indexes, archives, deletes what has passed its age, and checks the store: every index entry resolves, every `kb/` file is indexed, every fact about code names its commit, and `MEMORY.md` stays within its budget. | `scripts/test-analysis-rules.sh`, the curation pass; live trial: pending |
+| The first curation pass builds the store from `main`, its documents and the uploaded instruction file, and imports nothing else. | `scripts/test-analysis-rules.sh`, seeding |
 
 ## Combined branches
 
@@ -714,12 +763,12 @@ The subjects of its check lines are `index acronym`, `<path> name`, `<path> head
 
 ## Governance guard
 
-The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 credential reads, B2 metadata endpoints, B3 downloads piped to a shell and B4 protected writes; B5 is the denial log. Its credential paths are `.env` files, SSH keys, `~/.aws`, `~/.azure`, the gcloud config, `gh`'s `hosts.yml`, `~/.docker/config.json`, `~/.kube/config`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`, `secrets.json`, `/proc/<pid>/environ`, each path a `Read` entry of `permissions.deny` in `config/settings.json` names, `~/.claude/.credentials.json`, and `.credentials.json` under `CLAUDE_CONFIG_DIR`.
+The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 credential reads, B2 metadata endpoints, B3 downloads piped to a shell and B4 protected writes, B6 an analysis thread's writes; B5 is the denial log. Its credential paths are `.env` files, SSH keys, `~/.aws`, `~/.azure`, the gcloud config, `gh`'s `hosts.yml`, `~/.docker/config.json`, `~/.kube/config`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`, `secrets.json`, `/proc/<pid>/environ`, each path a `Read` entry of `permissions.deny` in `config/settings.json` names, `~/.claude/.credentials.json`, and `.credentials.json` under `CLAUDE_CONFIG_DIR`.
 
 | Requirement | Test |
 | --- | --- |
 | The guard uses Bash and `jq` only. | `scripts/test-governance-guard.sh` |
-| `plugins/my-harness/hooks/hooks.json` registers the guard for `PreToolUse` on `Bash`, `Read`, `Grep`, `Glob`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` and `WebFetch`. | `scripts/test-governance-guard.sh` |
+| `plugins/my-harness/hooks/hooks.json` registers the guard for `PreToolUse` on `Bash`, `Read`, `Grep`, `Glob`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` and `WebFetch`, and on the GitHub MCP write tools. | `scripts/test-governance-guard.sh` |
 | `plugins/my-harness/hooks/hooks.json` holds no `PostToolUse` entry for the guard. | `scripts/test-governance-guard.sh` |
 | A call that the full rules cannot deny or ask about, and that the guard's cheap check clears, returns with no process started beyond the hook's own `bash`: no command substitution, no `jq` and no other program. | `scripts/test-governance-guard.sh` |
 | The cheap check never clears an input the full rules would deny or ask about, and an input it cannot clear runs the full rules. | `scripts/test-governance-guard.sh`, where a corpus of denied and asked inputs covering every rule and both path separators passes through the full rules |
@@ -745,6 +794,12 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | B4: where the hook input's `permission_mode` is `bypassPermissions`, those settings writes are denied with a `governance-guard: B4 settings write, <tool> into <path>` line and logged as rule `B4-settings-write`. | `scripts/test-governance-guard.sh` |
 | B4: `echo hook > .git/hooks/pre-commit` is denied and `echo x > hooks/pre-commit` is allowed; an `Edit` of `.claude/settings.json` with no `permission_mode` asks and an `Edit` of `src/settings.json` is allowed. | `scripts/test-governance-guard.sh` |
 | In a headless `claude -p` session, a B4 settings write does not go through in `default`, `acceptEdits`, `dontAsk` or `bypassPermissions`, with no hang. | verification run |
+| A `my-harness` hook records a session as an analysis thread where `analysis-thread -> base: <base branch>` is the first line of the coordinator's brief in its first message. | `scripts/test-governance-guard.sh`; live trial: pending, whether the hook sees the marker as that first line when the app puts context before it |
+| The marker quoted in a later message or in a file records no session as an analysis thread. | `scripts/test-governance-guard.sh` |
+| B6: for a session recorded as an analysis thread, `git commit`, `git push`, `git merge`, `git rebase`, `git tag` and `git cherry-pick` are denied. | `scripts/test-governance-guard.sh` |
+| B6: for a session recorded as an analysis thread, `gh pr` and `gh issue` writes, and `gh api` calls with a writing method, are denied. | `scripts/test-governance-guard.sh` |
+| B6: for a session recorded as an analysis thread, the GitHub MCP write tools are denied. | `scripts/test-governance-guard.sh` |
+| B6 denies nothing for a session not recorded as an analysis thread: a task thread runs the same commands. | `scripts/test-governance-guard.sh` |
 
 ## Denial log
 
@@ -759,6 +814,7 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | The guard's `"ask"` writes no line. | `scripts/test-denial-log.sh` |
 | The web gate's and the attribution guard's decisions are the same with the log as without it. | `scripts/test-web-guidance-gate.sh`; `scripts/test-attribution-guard.sh` |
 | A `scripts/verify.sh` run writes no line to the live denial log. | `scripts/test-install-settings.sh` |
+| Each B6 denial of an analysis thread's write appends one line, with the rule `B6`. | `scripts/test-denial-log.sh` |
 
 ## Plugin inventory
 
@@ -768,7 +824,7 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | `docs/environment-changes.md` makes the script's output part of a new plugin row's evidence record. | `scripts/test-plugin-inventory.sh` |
 | The `description` in each `plugins/*/.claude-plugin/plugin.json` is at most 500 characters, the limit claude.ai's plugin upload enforces. | `scripts/test-plugin-inventory.sh` |
 | The `description` in the frontmatter of each `plugins/*/skills/*/SKILL.md` is present and holds no `<` or `>`, which claude.ai's plugin upload refuses as an XML tag; the check names the file and the text of each description that breaks this. | `scripts/test-plugin-inventory.sh` |
-| The `description` in `plugins/my-harness/.claude-plugin/plugin.json` names what the plugin ships, its thirteen skills among them, pull request comments and pictures included. | `scripts/test-plugin-inventory.sh`, the `my-harness` description check |
+| The `description` in `plugins/my-harness/.claude-plugin/plugin.json` names what the plugin ships, its fourteen skills among them, pull request comments, pictures and analysis work included. | `scripts/test-plugin-inventory.sh`, the `my-harness` description check |
 
 ## Review gate
 
