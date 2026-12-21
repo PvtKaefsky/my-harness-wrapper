@@ -93,6 +93,11 @@ ASK=$(jq -n -c '{session_id:"s-1",hook_event_name:"PreToolUse",tool_name:"Edit",
 check 'governance-guard "ask" on an Edit of .claude/settings.json -> no line' \
   eval '[ "$(printf "%s" "$ASK" | jq -r .hookSpecificOutput.permissionDecision 2>/dev/null)" = ask ] && [ "$(lines "$LOG")" -eq 0 ]'
 
+rm -f "$LOG"; mkdir -p "$CLAUDE_CONFIG_DIR/my-harness/roles" && printf 'analysis-thread\n' > "$CLAUDE_CONFIG_DIR/my-harness/roles/a-1"
+bash_in 'git push origin HEAD' | jq -c '.session_id = "a-1"' | bash "$ROOT/plugins/my-harness/hooks/governance-guard.sh" >/dev/null 2>&1; rc=$?
+check "governance-guard B6 denial of git push in an analysis thread -> exit=2, one line, rule B6-analysis-write, matched git push (exit=$rc)" \
+  eval '[ "$rc" -eq 2 ] && jq -e -s "length == 1 and (.[0] | .hook == \"governance-guard\" and .rule == \"B6-analysis-write\" and .tool == \"Bash\" and .session == \"a-1\" and .matched == \"git push\")" "$LOG" >/dev/null'
+
 rm -f "$LOG"; mkdir -p cowork && cp -R "$ROOT/plugins/my-harness/." cowork/
 bash_in 'npx -y modern-web-guidance@latest search "x"' "$WORK/py" | bash cowork/hooks/web-guidance-gate.sh >/dev/null 2>&1; rc=$?
 check "web gate denial from a copy of plugins/my-harness alone -> exit=2, one line, rule web-scope (exit=$rc)" \

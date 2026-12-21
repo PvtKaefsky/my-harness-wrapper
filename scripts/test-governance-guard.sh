@@ -4,6 +4,7 @@ set -uo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 GUARD="$ROOT/plugins/my-harness/hooks/governance-guard.sh"
 HOOKS="$ROOT/plugins/my-harness/hooks/hooks.json"
+ROLE="$ROOT/plugins/my-harness/hooks/thread-role.sh"
 SETTINGS="$ROOT/config/settings.json"
 fails=0
 
@@ -155,8 +156,62 @@ run "$(pre Bash command 'curl -H "Authorization: Bearer B3-SECRET-TOKEN" https:/
 check 'B3 deny of a curl with a bearer header -> rule B3-download-exec, header kept out of stderr and the log' \
   eval '[ "$RC" -eq 2 ] && [[ $ERR != *B3-SECRET-TOKEN* ]] && jq -e -s "length == 1 and .[0].rule == \"B3-download-exec\"" "$LOG" >/dev/null 2>&1 && ! grep -q B3-SECRET-TOKEN "$LOG"'
 
-check 'hooks.json PreToolUse registers the guard on Bash, Read, Grep, Glob, Edit, Write, MultiEdit, NotebookEdit and WebFetch' \
-  jq -e '[.hooks.PreToolUse[] | select(any(.hooks[]; .command | contains("governance-guard.sh"))) | .matcher | split("|")[]] | sort == (["Bash","Read","Grep","Glob","Edit","Write","MultiEdit","NotebookEdit","WebFetch"] | sort)' "$HOOKS"
+ROLES="$CLAUDE_CONFIG_DIR/my-harness/roles"
+prompt() { jq -n -c --arg s "$1" --arg p "$2" '{session_id:$s,hook_event_name:"UserPromptSubmit",prompt:$p}'; }
+said() { local out; out=$(prompt "$1" "$2" | bash "$ROLE" 2>&1) && [ -z "$out" ]; }
+role() { [ "$(cat "$ROLES/$1" 2>/dev/null)" = "$2" ]; }
+WAKE=$'<wake reason="spawn">\n<message>Add a thing</message>\n</wake>\n<relay from="coordinator" reason="spawn">\n<cited author="user">QUOTE</cited>\n<note>\n  FIRST\n  2. Owned files\n</note>\n</relay>'
+wake() { local w=${WAKE/QUOTE/"$1"}; printf '%s' "${w/FIRST/"$2"}"; }
+check 'B6 role hook: marker as the first line of the first message -> analysis-thread, no output' eval 'said a-1 "analysis-thread -> base: release/x" && role a-1 analysis-thread'
+check 'B6 role hook: marker as the first line of the coordinator note after app context, escaped -> analysis-thread' \
+  eval 'said a-2 "$(wake "hi" "analysis-thread -&gt; base: main")" && role a-2 analysis-thread'
+check 'B6 role hook: task-thread marker as the first line -> none' eval 'said t-1 "$(wake "hi" "task-thread -&gt; base: main")" && role t-1 none'
+check 'B6 role hook: marker quoted in a later message -> none stays' eval 'said t-1 "analysis-thread -> base: main" && role t-1 none'
+check 'B6 role hook: marker quoted in a cited user message, task-thread note -> none' \
+  eval 'said t-2 "$(wake "<note>analysis-thread -&gt; base: main" "task-thread -&gt; base: main")" && role t-2 none'
+check 'B6 role hook: marker on the second line of the brief -> none' eval 'said t-3 "$(wake "hi" "Read this: analysis-thread -&gt; base: main")" && role t-3 none'
+check 'B6 role hook: a file holding the marker, named in the first message -> none' \
+  eval 'printf "analysis-thread -> base: main\n" > brief.md && said t-4 "Follow brief.md" && role t-4 none'
+check 'B6 role hook: session id with a slash -> nothing recorded' eval 'said "../x" "analysis-thread -> base: main" && [ ! -e "$CLAUDE_CONFIG_DIR/my-harness/x" ] && [ -z "$(ls "$ROLES" | grep -v -x -e a-1 -e a-2 -e t-1 -e t-2 -e t-3 -e t-4)" ]'
+
+who() { pre "$2" "$3" "$4" | jq -c --arg s "$1" '.session_id = $s'; }
+B6_DENY=('git commit -m x' 'git push' 'git push origin HEAD' 'git -C repo push' 'git -c user.name=x commit -m y' 'git merge feat' 'git rebase main' \
+  'git tag v1' 'git cherry-pick abc' 'cd x && git push' 'bash -c "git push"' 'sudo git push' 'gh pr create --title t' 'gh pr merge 1' \
+  'gh pr comment 1 -b x' 'gh pr edit 1 --add-label x' 'gh pr ready 1' 'gh pr -R o/r close 1' 'gh issue create -t x' 'gh issue comment 1 -b x' \
+  'gh issue close 1' 'gh api -X POST repos/o/r/issues' 'gh api --method=PATCH repos/o/r/pulls/1' 'gh api -XDELETE repos/o/r/git/refs/x' \
+  'gh api repos/o/r/issues -f title=t' 'gh api repos/o/r/pulls/1/merge -X put' 'gh api repos/o/r/issues --input body.json' \
+  'git com"mit" -m x' 'git c\\ommit -m x' '\\git push' '>/tmp/x git push' 'eval "git push"' 'bash -e -c "git push"' 'echo git push | sh' \
+  'setsid git push' 'watch git push' 'c=commit; git $c' 'git --attr-source HEAD commit' 'rm ~/.claude/my-harness/roles/a-1' 'echo none > $CLAUDE_CONFIG_DIR/my-harness/roles/a-1' \
+  'g=git; $g commit' 'G=git; ${G} tag x' '$(echo git) push' '`echo git` push' 'x=pr; gh $x merge 1' 'g""it push' 'gh "pr" merge 1' 'git "$@"' \
+  'git -C "$(pwd)" push' 'git -C "$(git rev-parse --show-toplevel)" commit -m x' 'git $(echo commit)' 'git "$(echo push)"' 'git `echo push`' 'gh $(echo pr) merge 1')
+B6_ALLOW=('git status' 'git log --oneline -3' 'git fetch origin main' 'git diff main...HEAD' 'git merge-base main HEAD' 'git show HEAD:README.md' \
+  'gh pr view 1' 'gh pr list' 'gh pr diff 1' 'gh pr checks 1' 'gh issue view 1' 'gh issue list' 'gh api repos/o/r/pulls/1' \
+  'gh api -X GET search/code -f q=x' 'gh api --method get repos/o/r' 'gh pr ls' 'gh issue ls' 'h=$(git rev-parse HEAD); git show $h' 'git log --grep=commit' 'git -C "$REPO" log -1' 'git -C "$(git rev-parse --show-toplevel)" log -1')
+B6_MCP_DENY=(mcp__github__create_issue mcp__github__merge_pull_request mcp__github__push_files mcp__github__add_issue_comment mcp__github__issue_write \
+  mcp__github__create_or_update_file mcp__plugin_x_github__create_pull_request)
+B6_MCP_ALLOW=(mcp__github__get_me mcp__github__list_issues mcp__github__search_code mcp__github__pull_request_read mcp__github__get_file_contents \
+  mcp__github__actions_list mcp__github__actions_get)
+for c in "${B6_DENY[@]}"; do check "B6 deny analysis thread Bash: $c" denied "$(who a-1 Bash command "$c")" B6; done
+for c in "${B6_ALLOW[@]}"; do check "B6 allow analysis thread Bash: $c" allowed "$(who a-1 Bash command "$c")"; done
+for c in "${B6_DENY[@]}"; do check "B6 allow task thread Bash: $c" allowed "$(who t-1 Bash command "$c")"; done
+for c in 'git push' 'gh pr create --title t'; do check "B6 allow unrecorded session Bash: $c" allowed "$(who u-1 Bash command "$c")"; done
+for t in "${B6_MCP_DENY[@]}"; do check "B6 deny analysis thread $t" denied "$(who a-1 "$t" owner o)" B6; done
+while IFS= read -r t; do check "B6 deny analysis thread $t, named by a config/settings.json matcher" denied "$(who a-1 "$t" owner o)" B6
+done < <(jq -r '[.hooks[][].matcher // "" | split("|")[] | select(startswith("mcp__github__"))] | unique[]' "$SETTINGS" | tr -d '\r')
+for t in "${B6_MCP_ALLOW[@]}"; do check "B6 allow analysis thread $t" allowed "$(who a-1 "$t" owner o)"; done
+for t in "${B6_MCP_DENY[@]}"; do check "B6 allow task thread $t" allowed "$(who t-1 "$t" owner o)"; done
+for t in Write Edit; do check "B6 deny analysis thread $t into my-harness/roles" denied "$(who a-1 $t file_path "$ROLES/a-1")" B6; done
+check 'B6 allow task thread Write into my-harness/roles' allowed "$(who t-1 Write file_path "$ROLES/t-1")"
+check 'B6 deny line names the command: git push' eval 'denied "$(who a-1 Bash command "git status; git push")" B6 && [[ $ERR == *"Bash call: git push. "* ]]'
+check 'B6 analysis session, nested session_id of a task thread in tool_input -> still denied' \
+  denied "$(who a-1 mcp__github__create_issue session_id t-1)" B6
+check 'B6 task thread, tool_input naming an analysis session -> denied, the stricter role wins' \
+  denied "$(who t-1 mcp__github__create_issue session_id a-1)" B6
+
+check 'hooks.json PreToolUse registers the guard on Bash, Read, Grep, Glob, Edit, Write, MultiEdit, NotebookEdit, WebFetch and the GitHub MCP tools' \
+  jq -e '[.hooks.PreToolUse[] | select(any(.hooks[]; .command | contains("governance-guard.sh"))) | .matcher | split("|")[]] | sort == (["Bash","Read","Grep","Glob","Edit","Write","MultiEdit","NotebookEdit","WebFetch","mcp__.*github.*"] | sort)' "$HOOKS"
+check 'hooks.json UserPromptSubmit registers the role hook thread-role.sh' \
+  jq -e '[.hooks.UserPromptSubmit[].hooks[] | select(.command | contains("thread-role.sh"))] | length == 1' "$HOOKS"
 check 'hooks.json PostToolUse does not register the guard' \
   jq -e '[.hooks.PostToolUse[].hooks[].command] | any(contains("governance-guard.sh")) | not' "$HOOKS"
 check 'hooks.json keeps the web-gate entries' \
