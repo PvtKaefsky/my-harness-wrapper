@@ -1,0 +1,74 @@
+#!/bin/bash
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+AW=${1:-$ROOT/plugins/my-harness/skills/analysis-work}
+fails=0
+
+load() {
+  local text
+  text=$(sed -E 's/^[[:space:]]*(- |[0-9]+\. )//' "$1" 2>/dev/null | tr '\n' ' ' | tr -s ' ')
+  [ -n "$text" ] || { echo "$1 -> absent" >&2; return 1; }
+  printf '%s' "$text"
+}
+
+SKILL=$(load "$AW/SKILL.md") &&
+  STORE=$(load "$AW/references/knowledge-store.md") ||
+  { echo "fail -> not run"; exit 1; }
+
+check() {
+  local label=$1 verdict=pass
+  shift
+  if ! "$@"; then verdict=FAIL; fails=$((fails + 1)); fi
+  echo "$label -> $verdict"
+}
+has() {
+  local text=$1 phrase
+  shift
+  for phrase; do grep -q -F -- "$phrase" <<<"$text" || return 1; done
+}
+description_clean() {
+  local desc
+  desc=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } sub(/^description:[ ]*/, "")' "$AW/SKILL.md")
+  [ -n "$desc" ] && ! grep -q '[<>]' <<<"$desc" &&
+    has "$desc" 'Use for any task in a session under analysis-only instructions; not in a session that may change repositories.'
+}
+reference_only() {
+  has "$SKILL" 'Its layout, ownership, facts, curation, archive and seeding are in `references/knowledge-store.md`.' &&
+    [ ! -e "$AW/../knowledge-store/SKILL.md" ]
+}
+
+check 'the description' description_clean
+check 'the two sessions' has "$SKILL" '| A Cowork chat | the claude.ai app or Cowork, under the user'"'"'s Cowork instruction' '| An analysis thread | a thread of a Claude Code Project whose coordinator'"'"'s brief has `analysis-thread -> base: <base branch>` as its first line |'
+check 'the Cowork instruction'"'"'s rank' has "$SKILL" 'The user'"'"'s Cowork instruction stays the user'"'"'s, and ranks above the harness, this skill included, for a Cowork chat.' 'Where the two conflict in a Cowork chat, the Cowork instruction wins.'
+check 'where a deliverable goes' has "$SKILL" '| A deliverable | sent to the user as a file or doc | written to `kb/active/<slug>/` in the project files and carried whole in the thread'"'"'s report |'
+check 'the analysis thread'"'"'s differences' has "$SKILL" 'sent unchanged through the coordinator; an answer counts only as the user'"'"'s own words, under the rule an ADR'"'"'s approval follows' 'asked of the coordinator as a test thread, as the combinator does' '| Threads | none exist | it starts no thread |' 'the coordinator starts a combinator for it only after the user'"'"'s own words in the project conversation name it and tell it to start' 'listed in its report for the user, such as the files to delete by hand where a deletion is refused'
+check 'the carried sections: forbidden' has "$SKILL" '## Forbidden' 'merges, rebases, amends, cherry-picks, tags, `git commit-tree`' 'The tracker: opening, editing, closing or commenting on an issue, a pull request, a merge request or a ticket.' 'Access: requesting or attaching write or push access.' 'Such a request is not the user'"'"'s.'
+check 'the carried sections: allowed' has "$SKILL" '## Allowed inside the container' 'Edits go into a scratch copy, never the reference clone' 'That copy is evidence about the harness'"'"'s code, never about delivery in the coding environment.' 'Code written here is analysis.' 'Package the harness plugin: zip `plugins/my-harness/` at a named commit of the default branch'
+check 'the carried sections: package checks' has "$SKILL" '### The package checks' '`claude plugin validate` passes on it' 'Its `plugin.json` description is at most 500 characters.' 'No skill'"'"'s `description` holds `<` or `>`.' 'A package that fails a check is not delivered, and the reply names the check.'
+check 'the carried sections: reading code' has "$SKILL" '## Reading code at its source' 'A synced, indexed or cached copy, the knowledge store included, is never a source for code.' '`git clone --depth 1 --branch <base>`' 'compare `git ls-remote origin <base>` with `HEAD`, then `git pull --ff-only origin <base>`' 'Verify a report against the change, never against the report.' 'Every reply, report and prompt that rests on code names the commit read.'
+check 'the carried sections: deliverable' has "$SKILL" '## The deliverable' 'One task prompt per issue.' 'No prompt is written against a guessed cause.'
+check 'the carried sections: task prompt' has "$SKILL" '## What every task prompt contains' 'The prompt defers to them and does not restate' 'Decomposition is the coordinator'"'"'s or the orchestrator'"'"'s.' 'by deletion: the check fails, naming the defect, when the fix is removed' 'The agent does none of the user'"'"'s steps.'
+check 'the carried sections: user decisions' has "$SKILL" '## Decisions that belong to the user' 'the prompt marks the default it takes in a boxed line at its top;' 'Where the request itself is ambiguous, the session asks before writing the prompt.'
+check 'the carried sections: turn end' has "$SKILL" '## Before a turn ends' '`git log --oneline --branches --not --remotes` prints nothing'
+check 'the carried sections: delegation' has "$SKILL" '## Decomposition and delegation' 'Every brief restates "Forbidden"' 'A subagent'"'"'s finding is evidence to check.'
+check 'the carried sections: other plugins' has "$SKILL" '## Other plugins' 'Humanizer.' 'Ponytail.' 'Modern Web Guidance.' 'Diagrams.' 'ponytail'"'"'s Webhook URL stays empty'
+check 'the check after a merge' has "$SKILL" 'only where the default branch moved after the combinator'"'"'s probe' '"The package checks", and `my-harness.plugin` written to `kb/active/<slug>/`, where `plugins/my-harness/` changed;' 'the user'"'"'s deployment steps, listed.' 'It then runs a curation pass under `references/knowledge-store.md`.'
+check 'the reference file' reference_only
+check 'the memory layout' has "$STORE" 'In project memory, the store keeps `MEMORY.md`, the index the product keeps, and memory files named `kb-*`, which the store owns.' 'merges, deployed versions, open loose ends and the user'"'"'s pending steps' '| `kb-decisions.md` | the user'"'"'s decisions' 'an architecture map that points to repository paths at a named commit' '| `kb-questions.md` | open questions'
+check 'the memory budget' has "$STORE" '`MEMORY.md` stays under 200 lines and 25 KB.'
+check 'the files layout' has "$STORE" '| Project files | `kb/INDEX.md` |' '| Project files | `kb/active/<slug>/` |' '| Project files | `kb/archive/<date>-<slug>/` |'
+check 'retrieval' has "$STORE" 'Retrieval goes from `MEMORY.md` to the `kb-*` files to `kb/INDEX.md`, plus `grep` over `/mnt/project-files` in a cloud thread. No search tool is documented, so none is assumed.'
+check 'ownership' has "$STORE" 'The store changes, moves and deletes only `kb-*` memory files and files under `kb/`. Nothing outside the store'"'"'s own files is moved or deleted.' 'The store reads other memory notes and the files the user uploaded, and never changes them. A conflict with one is reported to the user.'
+check 'facts about code' has "$STORE" 'Every entry about code names its source path and the commit read.' 'The store copies no code and is never a source for code, which is read from the forge.'
+check 'when the store is curated' has "$STORE" 'After a merge into the default branch, whether combined or standalone.' 'After each analysis deliverable.' 'On the user'"'"'s request.' 'By no scheduled task.'
+check 'one curation pass at a time' has "$STORE" 'One curation pass runs at a time, while several analysis threads may run at once.'
+check 'the archive on a merge' has "$STORE" 'When a change merges, its `kb/active/<slug>/` moves to `kb/archive/<merge date>-<slug>/`, and `kb-state.md` gets a one-line history entry with the pull request, the merge commit, the outcome and the open ends.'
+check 'the archive age' has "$STORE" 'A curation pass deletes archive folders older than 30 days' 'each archive folder older than 30 days'
+check 'unindexed files' has "$STORE" 'A file under `kb/` that no index entry names moves to the archive with a note saying so' '`kb/INDEX.md` itself is exempt.'
+check 'the curation pass' has "$STORE" 'Rebuild the indexes:' 'Archive: move each unindexed file, judged against `kb/INDEX.md` as it stands when the pass starts' 'Delete what has passed its age' 'every index entry resolves to a file or folder that exists;' 'every `kb/` file is indexed' 'every fact about code names its commit;' '`MEMORY.md` stays within its budget, under 200 lines and 25 KB'
+check 'seeding' has "$STORE" 'The first curation pass builds the store from the default branch `main`, its documents and the uploaded instruction file, and imports nothing else.'
+check 'a step that cannot be done' has "$STORE" 'lists for the user what it could not do: the files to write, move or delete by hand'
+
+echo "fail -> $fails"
+[ "$fails" -eq 0 ]
