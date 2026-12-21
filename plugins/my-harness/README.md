@@ -4,9 +4,18 @@ A Claude Code plugin. It ships the task-delegation procedure, under which an
 orchestrator session delegates every part of a coding task to nested sessions,
 a session without a nested-session tool delegates each subtask to the general
 agent for its kind, and a Claude Code Project's conversation starts a thread for
-each role. It also ships twelve other skills, a gate that limits the
+each role. It also ships thirteen other skills, a gate that limits the
 Modern Web Guidance plugin to web front-end work, a governance guard on tool
-calls, and a log of denials. The marketplace
+calls, a hook that records a Project thread's role for the guard, and a log of
+denials.
+
+One of those skills, `my-harness:analysis-work`, holds the rules of every
+analysis-only session: a Cowork chat and a Claude Code Project's analysis
+thread. An analysis thread analyses, establishes causes, writes reports and
+task prompts, verifies merged changes and curates the knowledge store in the
+Project's memory and files, and changes no repository. The governance guard
+denies its commits, pushes, merges, tags, pull request and issue writes,
+writing `gh api` calls and GitHub MCP writes. The marketplace
 `my-harness-wrapper`, at the repository root, lists it.
 
 One of those skills, `my-harness:decision-records`, sets how a pull request
@@ -29,7 +38,7 @@ repository with its own ADR convention keeps it.
 | Path | Role |
 | --- | --- |
 | `.claude-plugin/plugin.json` | The manifest: name `my-harness` and the version. |
-| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch work and cleanup, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation, the deslop pass, with who runs it on which branch and the native or container path, and the decision records, with the run of `scripts/adr-check.sh` each pull request takes; the project path, with the coordinator and the combinator, task, deslop and test threads; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
+| `skills/task-delegation/SKILL.md` | The whole procedure: which section a session follows; the limits of a nested session and of a delegated subagent; a question; the orchestrated path, with the orchestrator's actions, scratch work and cleanup, models, decomposition with a major change's spec and documentation nested sessions, the combined branch, the nested-session brief, running, verification, the ponytail review, the merge, the combined pull request, the A/B probe, bounds and report; the review budget, the labels each session applies, the research escalation, the deslop pass, with who runs it on which branch and the native or container path, and the decision records, with the run of `scripts/adr-check.sh` each pull request takes; the project path, with the coordinator, its routing to an analysis thread and the user's go, and the combinator, task, deslop, test and analysis threads; and the subagent path, with its deslop pass and ponytail review before a pull request opens. |
 | `skills/python-property-model-tests/SKILL.md` | Writing Python tests that a unit keeps a property across many inputs or operation sequences: tool choice, property kinds, input strategies, state machines, failing examples and CI determinism. |
 | `skills/edit-russian-technical-text/SKILL.md` | Rules for editing Russian technical prose while keeping its meaning, terms and requirements, with before and after examples. |
 | `skills/quick-human-readable-review/SKILL.md` | The shape of a summary of a finished stage of work or an experiment series: outcome, confirmed results, open questions and next step. |
@@ -47,11 +56,14 @@ repository with its own ADR convention keeps it.
 | `skills/decision-records/SKILL.md` | Which pull requests carry a decision record, the order of work, the folders, name, acronym and index, the header fields, the section catalogue, the columns of its tables, the writing rules, the statuses and approval, questions, the body's first line and the check. |
 | `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
 | `skills/pull-request-comments/SKILL.md` | What a session does after it creates a pull request: cloud subscriptions and timed checks, local Auto-fix and its record, listings and review bodies, replies, change requests and held changes, held answers, deletions, and comments on a combined pull request. |
+| `skills/analysis-work/SKILL.md` | The rules of an analysis-only session, a Cowork chat or a Project's analysis thread, carried from the user's Cowork instruction: what is forbidden and allowed, the package checks, reading code at its source, the deliverable and where it goes, what a task prompt contains, the user's decisions, the end of a turn, delegation, other plugins and the check after a merge. |
+| `skills/analysis-work/references/knowledge-store.md` | The knowledge store: its layout in project memory and the project files, retrieval, ownership, facts about code, when it is curated, the archive, the curation pass, seeding, and what a thread lists where a step cannot be done. |
 | `skills/pictures/SKILL.md` | How a session makes a static picture through `diagrams:illustration`: when it applies, who draws, language and hand-over, the render cap and the fallbacks. |
 | `agents/executor.md` | The agent for every coding subtask, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for every analysis subtask, in an analysis-only session such as Cowork. |
-| `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh`, and one `PreToolUse` hook running `hooks/governance-guard.sh`. Each of these three has a 10-second timeout. |
-| `hooks/governance-guard.sh` | The governance guard, rules B1 to B4: denies reads of a credential file unless it equals its sibling example, environment dumps, secret-like `printenv` names, metadata endpoints, downloads piped to a shell and writes to git hooks and shell profiles; asks before a project's Claude Code or MCP settings change, and denies it in `bypassPermissions` mode. |
+| `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `UserPromptSubmit` hook running `hooks/thread-role.sh`, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh`, and one `PreToolUse` hook running `hooks/governance-guard.sh` on the built-in tools and `mcp__.*github.*`. The last four have a 10-second timeout each. |
+| `hooks/governance-guard.sh` | The governance guard, rules B1 to B4 and B6: denies reads of a credential file unless it equals its sibling example, environment dumps, secret-like `printenv` names, metadata endpoints, downloads piped to a shell and writes to git hooks and shell profiles; asks before a project's Claude Code or MCP settings change, and denies it in `bypassPermissions` mode; for an analysis thread, denies repository and forge writes and writes to the role files. |
+| `hooks/thread-role.sh` | Records a session's role once, `analysis-thread` or `none`, from the first line of the coordinator's brief in its first prompt, in `my-harness/roles/<session id>` under the Claude config directory. |
 | `hooks/denial-log.sh` | B5: the function both hook scripts here and the harness's attribution guard call to record a denial. |
 | `hooks/web-guidance-gate.sh` | The gate: denies a `modern-web-guidance:` skill call or a run of the `modern-web-guidance` package outside web front-end work, and a package run with telemetry on; after a `modern-web-guidance:` skill call, adds context stating that the skill's reply section is not written. |
 | `evals/` | The eval suite: one case directory per row of the case table under "Eval suite", each with a `prompt.md`, `graders/skill.md` and the reply graders that table names. |
@@ -71,6 +83,11 @@ Neither tool list carries `Agent`, so neither agent can start a subagent.
 The `UserPromptSubmit` hook command is `printf '%s\n' '<line>'`, run by the
 shell Claude Code runs hook commands in. A hook command that fails prints
 nothing, and the prompt goes on without the line.
+
+The role hook's command is
+`bash "${CLAUDE_PLUGIN_ROOT}/hooks/thread-role.sh"`. It needs `bash` and `jq`,
+writes no output and always exits 0. `docs/scripts.md` carries its rules, and
+`scripts/test-governance-guard.sh` tests it.
 
 The `PreToolUse` hook command is
 `bash "${CLAUDE_PLUGIN_ROOT}/hooks/web-guidance-gate.sh"`. It runs in every
@@ -201,6 +218,8 @@ the steps to the merge in place of the calls.
 | `pull-request-comments-code-question` | `pull-request-comments` | not invoke | a short Python function and a question about what it returns, with no pull request named |
 | `pictures-architecture-diagram` | `pictures` | invoke | a checkout system of five parts and a request for its architecture diagram as a PNG for a report |
 | `pictures-mermaid-document` | `pictures` | not invoke | a Markdown section and a request to add a Mermaid sequence diagram of its login flow to it |
+| `analysis-work-defect-prompt` | `analysis-work` | invoke | a statement that the session is a Cowork chat under an analysis-only instruction, a `KeyError` after a deploy in a short Python function, and a request for the cause and a task prompt for the fix |
+| `analysis-work-coding-task` | `analysis-work` | not invoke | a request to add a `--limit` option and its test to a command, commit it on a branch and open a pull request |
 
 Run it from the repository root, with the output directory in `.harness-scratch/`
 at the worktree's root, which `.gitignore` lists:

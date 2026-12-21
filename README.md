@@ -1,14 +1,15 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its twenty-seven
+an application. It has no build, no package manifest and no CI. Its twenty-eight
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-project-rules.sh`,
 `scripts/test-team-practice-rules.sh`, `scripts/test-research-rules.sh`,
-`scripts/test-install-settings.sh`, `scripts/test-hook-forwarding.sh`,
-`scripts/test-session-check.sh`, `scripts/test-ab-probe.sh`,
-`scripts/test-labels.sh`, `scripts/test-experiment-template.sh`,
+`scripts/test-analysis-rules.sh`, `scripts/test-install-settings.sh`,
+`scripts/test-hook-forwarding.sh`, `scripts/test-session-check.sh`,
+`scripts/test-ab-probe.sh`, `scripts/test-labels.sh`,
+`scripts/test-experiment-template.sh`,
 `scripts/test-repository-templates.sh`, `scripts/test-deslop-install.sh`,
 `scripts/test-deslop-rules.sh`, `scripts/test-deslop-run.sh`,
 `scripts/test-diagrams-rules.sh`, `scripts/test-verify-diagrams.sh`,
@@ -111,12 +112,12 @@ every session.
 | --- | --- |
 | `config/CLAUDE.md` | The instruction payload, delivered as `CLAUDE.md` in the config directory: `/root/.claude` in the cloud, `${CLAUDE_CONFIG_DIR-$HOME/.claude}` locally. |
 | `config/settings.json` | Settings merged into the config directory's `settings.json`. It turns Claude Code's error reports off, leaves `DISABLE_TELEMETRY` and `DO_NOT_TRACK` unset, and empties ponytail's webhook. Its `permissions.deny` rules refuse reads of secret files and edits of the deployed harness, and both installers add its `permissions.allow` and `permissions.deny` entries to the live lists without removing any. Its hook commands run the scripts under `${HARNESS_DIR:-/opt/my-harness-wrapper}`. |
-| `config/project-instructions.md` | The instructions pasted into a Claude Code Project's settings: each role's marker, model and limits, and the coordinator's procedure. `docs/runbook.md`, "Setting up a Claude Code Project", carries the steps. |
+| `config/project-instructions.md` | The instructions pasted into a Claude Code Project's settings: each role's marker, model and limits, the coordinator's routing to an analysis thread, the user's go for a task prompt, and the coordinator's procedure. `docs/runbook.md`, "Setting up a Claude Code Project", carries the steps. |
 | `config/plugins.tsv` | The plugins bootstrap installs. |
 | `config/deslop-please.pins` | The `deslop-please` tool's repository and commit, its indexers' npm versions, and the container's base image, which `scripts/deslop-install.sh` and `scripts/deslop-run.sh` read. |
 | `config/deslop-please.Dockerfile` | The image `scripts/deslop-run.sh` builds, `deslop-please:<pinned commit>`, holding the pinned tool and indexers. |
 | `.claude-plugin/marketplace.json` | The plugin marketplace `my-harness-wrapper`. It lists the two plugins under `plugins/`. `claude plugin marketplace add` reads it. |
-| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup`, `research-workflow`, `glossary-authoring`, `experiment-monitoring`, `baseline-selection`, `decision-records`, `pull-request-comments` and `pictures` skills, the project templates under `skills/repository-setup/templates/`, the decision record templates under `skills/decision-records/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, the governance guard `hooks/governance-guard.sh`, the denial log helper `hooks/denial-log.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
+| `plugins/my-harness/` | The `my-harness` plugin: the `task-delegation`, `python-property-model-tests`, `edit-russian-technical-text`, `quick-human-readable-review`, `python-fp-refactor`, `repository-setup`, `research-workflow`, `glossary-authoring`, `experiment-monitoring`, `baseline-selection`, `decision-records`, `pull-request-comments`, `pictures` and `analysis-work` skills, the knowledge store reference under `skills/analysis-work/references/`, the project templates under `skills/repository-setup/templates/`, the decision record templates under `skills/decision-records/templates/`, the `executor` and `analyst` agents, a `UserPromptSubmit` hook, the Modern Web Guidance gate `hooks/web-guidance-gate.sh`, the governance guard `hooks/governance-guard.sh`, the role hook `hooks/thread-role.sh`, which records a Claude Code Project's analysis thread for the guard, the denial log helper `hooks/denial-log.sh`, and an eval suite under `evals/`. `plugins/my-harness/README.md` describes it. |
 | `plugins/deslop-please/` | The `deslop-please` plugin: the `deslop-please` skill, which runs the deslop pass with the third-party linter `deslop-please`, and an eval suite under `evals/`. It has no hook. `plugins/deslop-please/README.md` describes it. |
 | `env/setup.sh` | The init script pasted into the environment dialog. It clones this repository and is the only version source. |
 | `scripts/bootstrap.sh` | The delivery step. Run by the init script, and by hand only in a disposable session, since it mutates the live config directory. |
@@ -143,6 +144,7 @@ every session.
 | `scripts/test-pr-comment-rules.sh` | Checks the `my-harness:pull-request-comments` skill and the Pull request comments section of a `config/CLAUDE.md`, its own tree's unless arguments name others, for the subscription, the 30-minute check, the rules issue #113 adds and the cloud and local paths issue #111 adds, one line per check. Run by hand only. |
 | `scripts/test-orchestrator-rules.sh` | Checks the Harness, Git workflow, A/B probes and Pull request comments sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `task-delegation` and `pull-request-comments` skills, for the orchestrator, nested-session, combined-branch and probe rules issue #137 adds, the subagent path's agents, and checks that the file names no model, one line per check. Run by hand only. |
 | `scripts/test-project-rules.sh` | Checks the Harness section of a `config/CLAUDE.md`, its own tree's unless an argument names another, the `task-delegation` skill's project path and `config/project-instructions.md` with its size, for the rules issue #317 adds, one line per check. Run by hand only. |
+| `scripts/test-analysis-rules.sh` | Checks the `my-harness:analysis-work` skill and its knowledge store reference, its own tree's unless an argument names another skill directory, for the rules issues #377 and #378 add, one line per check. Run by hand and by the A/B probe. |
 | `scripts/test-team-practice-rules.sh` | Checks the Language, Claims, Documentation, Writing code, Harness, Git workflow, Pull request comments and Issues sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `pull-request-comments` skill, for the team practice and label rules issue #146 adds, one line per check. Run by hand only. |
 | `scripts/test-research-rules.sh` | Checks the `research-workflow` skill with its references, the `glossary-authoring`, `experiment-monitoring` and `baseline-selection` skills and the glossary pointer in the `repository-setup` skill, its own tree's unless an argument names another skills directory, for the rules issue #346 adds, one line per check. Run by hand and by the A/B probe. |
 | `scripts/labels.sh` | Syncs a repository's `.github/labels.json` to the forge with `sync`, and applies its labels to one pull request or issue with `apply`, refusing a label a workflow triggers on or tests. Run by sessions from the deployed copy, and by hand. |

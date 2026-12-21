@@ -900,6 +900,7 @@ rule, of the `~/` form, for a stand-in settings file:
 | The same line as a tool error in a headless session | Claude Code denied the `"ask"`. | Make the change yourself, if it is needed. |
 | A tool error with `governance-guard: B4 settings write, ...` in a `bypassPermissions` session | The guard denies a write to a project's `.claude/settings.json`, `.claude/settings.local.json` or `.mcp.json` in `bypassPermissions` mode. | Make the settings change yourself, or run the step in a session that asks. |
 | `governance-guard: jq is not on PATH, ...` or `could not read the hook input, ...` | That call was not checked. | Install `jq`, or report the input. |
+| A refused call with `governance-guard: B6 analysis thread write, ...` | The session is recorded as an analysis thread, which changes no repository and no forge, and the guard denied a commit, push, merge, tag, pull request or issue write, a writing `gh api` call, a GitHub MCP write, or a call naming the role files. | Have the coordinator start a thread that may make the step. Where the session is not an analysis thread, its role file under `my-harness/roles/` in the Claude config directory says `analysis-thread`; report it. |
 
 What an `"ask"` does in a nested desktop session is not established.
 
@@ -1057,8 +1058,9 @@ place. `config/project-instructions.md` and the project path of the
 
 A Project runs the project path: the coordinator in the project conversation,
 the combinator on the PC, or in the cloud where the PC cannot take it, cloud
-threads for the task threads and the deslop thread, and test threads on the
-PC. `docs/environment.md`, "Claude Code Projects", holds
+threads for the task threads, the deslop thread and analysis threads, and test
+threads on the PC. Analysis threads keep the knowledge store in the Project's
+memory and files. `docs/environment.md`, "Claude Code Projects", holds
 the documented facts these steps rest on and the questions the live trial has
 yet to answer.
 
@@ -1084,6 +1086,13 @@ yet to answer.
    size against 32,768.
 4. In **Project settings > Environment**, pick the cloud environment whose
    setup script is `env/setup.sh`, kept under "Deploying a change".
+   Turn memory on in the claude.ai settings: with it off, no thread reads or
+   saves project memory, and the knowledge store has no index. Upload
+   `project-instruction.md`, your Cowork instruction, to the Project's
+   **Context** tab, where cloud threads read it at
+   `/mnt/project-files/project-instruction.md`. The coordinator asks for an
+   analysis thread at effort `xhigh`, and stops where the thread tool refuses
+   it.
 5. On the PC, in the desktop app, set the Remote Control dropdown to
    **Continue and start new sessions** or **Only start new sessions**, add to
    the app's **Folders** list the folder of every repository the Project
@@ -1112,7 +1121,11 @@ yet to answer.
    Windows checkout's CRLF endings broke scripts in the Linux container, and
    `core.autocrlf=false` still writes CRLF under a `text` attribute.
 6. In the project conversation, send the task: the issue or the change, the
-   repository, and the base branch where it is not `main`.
+   repository, and the base branch where it is not `main`. A question, a
+   change request, a pasted report or a reported merge goes to an analysis
+   thread, which answers or writes a task prompt. The coordinator starts a
+   combinator for a task prompt only after you name that prompt and tell it to
+   start, in your own words in the project conversation.
 7. It worked where the combinator thread's brief opens with `combinator-thread
    -> base: <base branch>`, the combinator's first report names its model,
    where it runs and the code facts, the coordinator's reply then carries
@@ -1228,6 +1241,8 @@ the second. Each exits 0 only where every check passes.
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
 | `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
 | `config/project-instructions.md`, `config/CLAUDE.md`'s Harness section, or the `task-delegation` skill | `scripts/test-project-rules.sh` |
+| `plugins/my-harness/hooks/thread-role.sh` | `scripts/test-governance-guard.sh` |
+| The `analysis-work` skill or its `references/knowledge-store.md` | `scripts/test-analysis-rules.sh` |
 
 Run `scripts/test-session-check.sh` before
 committing a change to `scripts/session-check.sh`, to
