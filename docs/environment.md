@@ -1488,6 +1488,30 @@ Read on 2026-12-15 from the Claude Code docs pages
 | `DISABLE_TELEMETRY` and `DO_NOT_TRACK` | With only either set, Remote Control stays available unless the organization requires Trusted Devices, and then it is unavailable while either is set. Remote Control with either set needs Claude Code v2.1.283 or later, or v2.1.304 or later in the desktop app. With either set, sessions do not auto-connect through the organization's admin default or Claude Code's own default. | [Remote Control](https://code.claude.com/docs/en/remote-control) |
 | A Project's work on the user's computer, observed | The coordinator reports that Claude Code refused a test thread while `DISABLE_TELEMETRY` and `DO_NOT_TRACK` were set; "Trial results" holds the details and the start once both were removed. The Projects and Remote Control pages state only the Trusted Devices and version conditions. | the live trial, 2026-12-16 |
 
+### Analysis threads and the knowledge store
+
+Read on 2026-12-21 from the
+[Projects](https://code.claude.com/docs/en/claude-projects) and
+[Memory](https://code.claude.com/docs/en/memory) pages, as the task of issues
+#377 and #378 records. The analysis thread and the knowledge store of
+`my-harness:analysis-work` rest on them.
+
+| Subject | Documented fact | Page |
+| --- | --- | --- |
+| Project memory | Notes Claude keeps, stored as files. Every cloud thread reads the index `MEMORY.md` when it starts and opens the other files when it needs them. Claude in the conversation or any cloud thread remembers or forgets a note when asked. The user reads the files, and deletes any except `MEMORY.md`, in **Project settings > Memory**. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Memory off | With memory off in the claude.ai settings, Claude can neither read nor save project memory. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| The conversation's context | It works from recent messages, recent threads and project memory, not from its full history, and Claude saves preferences to project memory on its own. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Project files | Cloud threads read the project's files and folders under `/mnt/project-files`. Files a thread produced appear in the Context tab beside the files the user added. Uploads are copies, limited to 1,000 files and 2 GB at a time, 480 MB per file and 10 folders. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| `MEMORY.md` size | For local auto memory, the first 200 lines or 25 KB of `MEMORY.md` load at a session's start. The Projects page states no limit for project memory. | [Memory](https://code.claude.com/docs/en/memory) |
+
+An analysis thread's marker is `analysis-thread -> base: <base branch>`. It
+runs as a cloud thread in the cloud environment whose setup script is
+`env/setup.sh`, since a thread on the user's computer starts without the
+memory files loaded, on `opus` at effort `xhigh`. Model configuration lists
+`xhigh` among Opus 5.5's efforts. Whether the thread tool accepts it for a
+thread is not established, and a refusal stops the coordinator until the user
+answers. The role hook and B6 are under "Native governance controls".
+
 ### Trial results
 
 Three live trials in a Claude Code Project, on a private repository, answer
@@ -1548,7 +1572,7 @@ Evidence cell that says checked names a value the orchestrator checked. The Date
 
 ### Not established
 
-The three live trials, the last on 2026-12-17, left these open.
+The three live trials, the last on 2026-12-17, left these open. The last eight rows are the questions the live trial of #377 and #378 is to answer.
 
 | Question | State |
 | --- | --- |
@@ -1564,6 +1588,14 @@ The three live trials, the last on 2026-12-17, left these open.
 | Whether a combinator on the computer follows the skill's project path. | not shown: the third trial's computer had `main` installed |
 | Whether the coordinator had to read the 32,768-character instructions from the project settings. | not answered |
 | Whether a combinator on the user's computer can read a message id back from the project. | not shown; where it cannot, the rules count the app's copy as missing, and the user approves in the combinator's thread |
+| Which tools the coordinator and a cloud thread use to write, read and delete project memory files, and whether any limit applies to them. | not tried; for the live trial of #377 and #378 |
+| Whether the coordinator loads a memory file other than `MEMORY.md` when it needs one. | not tried; for the live trial of #377 and #378 |
+| Whether a cloud thread can write, replace, move and delete files under `/mnt/project-files`, and whether what it writes there shows in the Context tab. | not tried; for the live trial of #377 and #378; where a step is refused, the thread lists it for the user |
+| Whether the coordinator can read the project files. | not tried; for the live trial of #377 and #378 |
+| Whether the role hook sees the analysis thread's marker as the first line of the coordinator's brief when the app puts context before it. | not tried; `scripts/test-governance-guard.sh` covers a relay with a `<note>` brief and `-&gt;` |
+| How the coordinator learns that the user merged a combined pull request: from the combinator's watch, or only from the user. | not tried; for the live trial of #377 and #378 |
+| Whether an analysis thread's report carries a task prompt of about 30 KB to the coordinator whole. | not tried; for the live trial of #377 and #378 |
+| Whether the thread tool accepts `xhigh` effort for a thread, and whether the thread runs at it. | not tried; earlier threads could not read their own effort, so the evidence is the session record or the thread tool's answer |
 
 ### The control record for the project path
 
@@ -1661,9 +1693,9 @@ with that ADR's row.
 
 ## Native governance controls
 
-The records for B1 to B5 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
+The records for B1 to B6 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
 
-Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour was run on Linux, and no live session is part of these records.
+Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour of B1 to B5 was run on Linux, and no live session is part of these records. The B6 record names its own host.
 
 A call the guard's cheap check clears returns before `jq` runs, with no process started beyond the hook's own `bash`. `docs/scripts.md` lists what the check clears.
 
@@ -1740,6 +1772,23 @@ Measured on 2026-11-30 with CLI 2.1.317 on Windows 11, with the guard returning 
 | Bypass | The accepted bypasses above. The `>\|` redirection. Writers the guard does not name, such as `sed -i`. Profiles it does not name, such as `~/.zshenv`. `git config core.hooksPath`. |
 | Host and revision | The host above, at `49b1785`. The headless result of an `"ask"` is under "A hook's "ask" in a headless session". |
 | Cost | False blocks: a write to any file named `.bashrc`, `.bash_profile`, `.profile` or `.zshrc`, inside a project too. A headless session cannot approve an `"ask"`, and a `bypassPermissions` session gets a denial, so the settings change becomes the user's step. Latency: the guard times above. Upkeep: a new path needs a change to `protected` or `settings` and a test case. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B6, an analysis thread's writes
+
+The control is B6 of `plugins/my-harness/hooks/governance-guard.sh` with the
+role hook `plugins/my-harness/hooks/thread-role.sh`. `docs/scripts.md` lists
+what B6 denies and allows.
+
+| Field | Record |
+| --- | --- |
+| Incident | None. Issue #377 asks for it, under the user's decision D6. |
+| Blocked input | For a session whose first prompt was `analysis-thread -> base: main`: `git push origin HEAD`, exit 2 with `governance-guard: B6 analysis thread write, Bash call: git push.`, and `gh api repos/o/r/issues -f title=t`, exit 2 with `... Bash call: gh api -X POST.`, each writing one denial-log line with rule `B6-analysis-write`. |
+| Permitted neighbour | The same two commands for a session whose first prompt was `task-thread -> base: main`, exit 0; `git log --oneline -1` for the analysis session, exit 0. |
+| Bypass | A role file removed or rewritten without naming `my-harness/roles`, as in `cd ~/.claude/my-harness && rm roles/<id>` or a glob. A role the hook failed to record on the first prompt, for want of `jq` or by its timeout, is set by the next prompt, the marker quoted there included. A literal `<note>` in the brief after the marker shifts the parse, and the role is `none`. Commands outside B6's rows are allowed: `git pull`, `revert`, `am`, `reset`, `gh release`, `gh workflow run`, `gh repo` and `gh label`. An interpreter or an encoded command, as for B1 to B4. Where `jq` is missing the call goes unchecked. |
+| Host and revision | Linux 6.18.44 x86_64 in a Claude Code cloud container, GNU bash 5.2.21 and jq 1.7, on 2026-12-21, at `7c304fe`. No live analysis thread ran it: the app's first message to the hook is not shown. |
+| Cost | False denies for an analysis thread: a command that only names a forbidden form, as in `echo git push` or `git log --grep push`; `gh api repos/$REPO/issues`, for its `$`; a program run from a path in a variable, as in `$HOME/bin/tool`; and any `Bash` command that names `my-harness/roles`, a read such as `cat ~/.claude/my-harness/roles/x` included. Latency: an analysis thread skips the cheap check, and an allowed `ls -la src` took a median of 22.5 ms over 30 calls against 6.1 ms for a task thread, on the host above. Upkeep: the role files are never removed and grow by one per session; a new write command or MCP tool name needs a change to B6 and a test case. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
