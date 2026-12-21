@@ -374,7 +374,7 @@ Rows marked live trial were probed by three live trials in a Claude Code Project
 | The Cowork instruction stays the user's and ranks above the harness for a Cowork chat; the skill states this. | `scripts/test-analysis-rules.sh`, the Cowork instruction's rank |
 | In a Cowork chat, a deliverable is sent to the user; in an analysis thread, it is written to `kb/active/<slug>/` and carried whole in the thread's report. | `scripts/test-analysis-rules.sh`, where a deliverable goes; live trial: pending, whether a report carries a task prompt of about 30 KB whole |
 | The knowledge store's rules are the skill's reference file `references/knowledge-store.md`, and no skill of their own. | `scripts/test-analysis-rules.sh`, the reference file |
-| The payload's invoke-by-name bullet names `my-harness:analysis-work`, and its analysis-only routing points to the skill. | `scripts/test-analysis-rules.sh`, the payload's text |
+| The payload's invoke-by-name bullet names `my-harness:analysis-work`, and its analysis-only routing points to the skill. | `scripts/test-project-rules.sh`, the payload's text |
 
 ## Knowledge store
 
@@ -763,7 +763,7 @@ The subjects of its check lines are `index acronym`, `<path> name`, `<path> head
 
 ## Governance guard
 
-The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 credential reads, B2 metadata endpoints, B3 downloads piped to a shell and B4 protected writes, B6 an analysis thread's writes; B5 is the denial log. Its credential paths are `.env` files, SSH keys, `~/.aws`, `~/.azure`, the gcloud config, `gh`'s `hosts.yml`, `~/.docker/config.json`, `~/.kube/config`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`, `secrets.json`, `/proc/<pid>/environ`, each path a `Read` entry of `permissions.deny` in `config/settings.json` names, `~/.claude/.credentials.json`, and `.credentials.json` under `CLAUDE_CONFIG_DIR`.
+The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 credential reads, B2 metadata endpoints, B3 downloads piped to a shell, B4 protected writes and B6 an analysis thread's writes; B5 is the denial log. Its credential paths are `.env` files, SSH keys, `~/.aws`, `~/.azure`, the gcloud config, `gh`'s `hosts.yml`, `~/.docker/config.json`, `~/.kube/config`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`, `secrets.json`, `/proc/<pid>/environ`, each path a `Read` entry of `permissions.deny` in `config/settings.json` names, `~/.claude/.credentials.json`, and `.credentials.json` under `CLAUDE_CONFIG_DIR`.
 
 | Requirement | Test |
 | --- | --- |
@@ -814,7 +814,7 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | The guard's `"ask"` writes no line. | `scripts/test-denial-log.sh` |
 | The web gate's and the attribution guard's decisions are the same with the log as without it. | `scripts/test-web-guidance-gate.sh`; `scripts/test-attribution-guard.sh` |
 | A `scripts/verify.sh` run writes no line to the live denial log. | `scripts/test-install-settings.sh` |
-| Each B6 denial of an analysis thread's write appends one line, with the rule `B6`. | `scripts/test-denial-log.sh` |
+| Each B6 denial of an analysis thread's write appends one line, with the rule `B6-analysis-write`. | `scripts/test-denial-log.sh` |
 
 ## Plugin inventory
 
