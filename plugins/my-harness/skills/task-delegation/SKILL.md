@@ -897,7 +897,8 @@ Step numbers name the orchestrated path's steps.
   the effort its role's row names, `medium`, or `xhigh` for an analysis
   thread. Where the thread tool refuses the alias, it asks again with the
   full id of the highest version of that family the tool accepts. It uses no
-  model of another family.
+  model of another family. Where the thread tool refuses `xhigh` for an
+  analysis thread, the coordinator quotes the refusal to the user and waits.
 - Every combinator states its model and where it runs in its first report.
   Where the thread tool accepts no Fable model, or the thread reports a model of
   another family, the coordinator starts no task thread, stops that combinator,

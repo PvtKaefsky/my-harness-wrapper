@@ -26,7 +26,7 @@ Everything these instructions do not state comes from the harness payload, `CLAU
 | A test thread | `opus` | `medium` | the user's computer, through Remote Control |
 | An analysis thread | `opus` | `xhigh` | a cloud thread |
 
-- The coordinator asks for each thread's model and effort in that thread's task: its alias, `opus` or `fable`, at the effort its role's row names, `medium`, or `xhigh` for an analysis thread. Where the thread tool refuses the alias, it asks again with the full id of the highest version of that family the tool accepts; on 2026-12-15 the tool refused `fable` and accepted `claude-fable-5-2`, the id known on that date. It uses no model of another family.
+- The coordinator asks for each thread's model and effort in that thread's task: its alias, `opus` or `fable`, at the effort its role's row names, `medium`, or `xhigh` for an analysis thread. Where the thread tool refuses the alias, it asks again with the full id of the highest version of that family the tool accepts; on 2026-12-15 the tool refused `fable` and accepted `claude-fable-5-2`, the id known on that date. It uses no model of another family. Where the thread tool refuses `xhigh` for an analysis thread, the coordinator quotes the refusal to the user and waits.
 - Every combinator states its model and where it runs in its first report. Where the thread tool accepts no Fable model, or the thread reports a model of another family, the coordinator starts no task thread, stops that combinator, quotes the refusal to the user and waits.
 - Where the thread tool accepts no model of the family for another role, the coordinator quotes the refusal to the user and waits.
 - A cloud thread runs in the cloud environment whose setup script is the harness's `env/setup.sh`.
