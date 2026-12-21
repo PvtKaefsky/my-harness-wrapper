@@ -1014,12 +1014,9 @@ Step numbers name the orchestrated path's steps.
 
 ### Order
 
-A task that changes files reaches step 1 only as a task prompt with the
-user's go, under "The coordinator".
-
-1. For a task that changes files, the coordinator starts the combinator thread
-   first, with the task, the issues it names and the user's words, and no
-   decomposition.
+1. For a task prompt that has the user's go, under "The coordinator", the
+   coordinator starts the combinator thread first, with the task, the issues it
+   names and the user's words, and no decomposition.
 2. The combinator's first report holds its model and the code facts the split
    needs: the files the task reaches, which of them depend on each other, the
    test and check commands, and the repository's conventions, its ADR acronym
