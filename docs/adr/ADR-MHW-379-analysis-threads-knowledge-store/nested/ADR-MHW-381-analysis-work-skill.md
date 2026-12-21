@@ -1,6 +1,6 @@
 # ADR-MHW-381: навык analysis-work и справочник хранилища знаний
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-21
 - Pull request: [#381](https://github.com/PvtKaefsky/my-harness-wrapper/pull/381)
 - Задачи: #377, #378
