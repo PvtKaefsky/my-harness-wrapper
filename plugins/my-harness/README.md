@@ -61,9 +61,8 @@ repository with its own ADR convention keeps it.
 | `skills/pictures/SKILL.md` | How a session makes a static picture through `diagrams:illustration`: when it applies, who draws, language and hand-over, the render cap and the fallbacks. |
 | `agents/executor.md` | The agent for every coding subtask, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for every analysis subtask, in an analysis-only session such as Cowork. |
-| `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `UserPromptSubmit` hook running `hooks/thread-role.sh`, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh`, and one `PreToolUse` hook running `hooks/governance-guard.sh` on the built-in tools and `mcp__.*github.*`. The last four have a 10-second timeout each. |
-| `hooks/governance-guard.sh` | The governance guard, rules B1 to B4 and B6: denies reads of a credential file unless it equals its sibling example, environment dumps, secret-like `printenv` names, metadata endpoints, downloads piped to a shell and writes to git hooks and shell profiles; asks before a project's Claude Code or MCP settings change, and denies it in `bypassPermissions` mode; for an analysis thread, denies repository and forge writes and writes to the role files. |
-| `hooks/thread-role.sh` | Records a session's role once, `analysis-thread` or `none`, from the first line of the coordinator's brief in its first prompt, in `my-harness/roles/<session id>` under the Claude config directory. |
+| `hooks/hooks.json` | A `UserPromptSubmit` hook printing one line that points every prompt at the `task-delegation` skill, a `PreToolUse` hook with matcher `Skill\|Bash`, and a `PostToolUse` hook with matcher `Skill`, each running `hooks/web-guidance-gate.sh`, and one `PreToolUse` hook running `hooks/governance-guard.sh` on the built-in tools and `mcp__.*github.*`. The last three have a 10-second timeout each. |
+| `hooks/governance-guard.sh` | The governance guard, rules B1 to B4 and B6: denies reads of a credential file unless it equals its sibling example, environment dumps, secret-like `printenv` names, metadata endpoints, downloads piped to a shell and writes to git hooks and shell profiles; asks before a project's Claude Code or MCP settings change, and denies it in `bypassPermissions` mode; for an analysis thread, denies repository and forge writes and writes to the role files. At a session's first guarded call it records the session's role, `analysis-thread` or `none`, from the opening messages of its transcript, in `my-harness/roles/<session id>` under the Claude config directory. |
 | `hooks/denial-log.sh` | B5: the function both hook scripts here and the harness's attribution guard call to record a denial. |
 | `hooks/web-guidance-gate.sh` | The gate: denies a `modern-web-guidance:` skill call or a run of the `modern-web-guidance` package outside web front-end work, and a package run with telemetry on; after a `modern-web-guidance:` skill call, adds context stating that the skill's reply section is not written. |
 | `evals/` | The eval suite: one case directory per row of the case table under "Eval suite", each with a `prompt.md`, `graders/skill.md` and the reply graders that table names. |
@@ -83,11 +82,6 @@ Neither tool list carries `Agent`, so neither agent can start a subagent.
 The `UserPromptSubmit` hook command is `printf '%s\n' '<line>'`, run by the
 shell Claude Code runs hook commands in. A hook command that fails prints
 nothing, and the prompt goes on without the line.
-
-The role hook's command is
-`bash "${CLAUDE_PLUGIN_ROOT}/hooks/thread-role.sh"`. It needs `bash` and `jq`,
-writes no output and always exits 0. `docs/scripts.md` carries its rules, and
-`scripts/test-governance-guard.sh` tests it.
 
 The `PreToolUse` hook command is
 `bash "${CLAUDE_PLUGIN_ROOT}/hooks/web-guidance-gate.sh"`. It runs in every

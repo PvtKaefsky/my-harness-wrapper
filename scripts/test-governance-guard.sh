@@ -4,7 +4,6 @@ set -uo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 GUARD="$ROOT/plugins/my-harness/hooks/governance-guard.sh"
 HOOKS="$ROOT/plugins/my-harness/hooks/hooks.json"
-ROLE="$ROOT/plugins/my-harness/hooks/thread-role.sh"
 SETTINGS="$ROOT/config/settings.json"
 fails=0
 
@@ -157,25 +156,80 @@ check 'B3 deny of a curl with a bearer header -> rule B3-download-exec, header k
   eval '[ "$RC" -eq 2 ] && [[ $ERR != *B3-SECRET-TOKEN* ]] && jq -e -s "length == 1 and .[0].rule == \"B3-download-exec\"" "$LOG" >/dev/null 2>&1 && ! grep -q B3-SECRET-TOKEN "$LOG"'
 
 ROLES="$CLAUDE_CONFIG_DIR/my-harness/roles"
-prompt() { jq -n -c --arg s "$1" --arg p "$2" '{session_id:$s,hook_event_name:"UserPromptSubmit",prompt:$p}'; }
-said() { local out; out=$(prompt "$1" "$2" | bash "$ROLE" 2>&1) && [ -z "$out" ]; }
+user() { jq -n -c --arg c "$1" '{type:"user",isSidechain:false,isMeta:true,message:{role:"user",content:$c}}'; }
+blocks() { jq -n -c --arg c "$1" '{type:"user",isSidechain:false,message:{role:"user",content:[{type:"image"},{type:"text",text:$c}]}}'; }
+result() { jq -n -c --arg c "$1" '{type:"user",isSidechain:false,message:{role:"user",content:[{type:"tool_result",content:$c}]}}'; }
+side() { jq -c '.isSidechain = true'; }
+ASSISTANT='{"type":"assistant","isSidechain":false,"message":{"role":"assistant","content":[{"type":"thinking","thinking":"x"}]}}'
+opening() { local f="$WORK/$1.jsonl"; shift; printf '%s\n' '{"type":"queue-operation"}' '{"type":"attachment","isSidechain":false,"attachment":{}}' "$@" > "$f"; }
+call() { jq -n -c --arg s "$1" --arg t "$WORK/$1.jsonl" --arg c "${2:-git push}" '{session_id:$s,transcript_path:$t,hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c},cwd:"/x"}'; }
 role() { [ "$(cat "$ROLES/$1" 2>/dev/null)" = "$2" ]; }
-WAKE=$'<wake reason="spawn">\n<message>Add a thing</message>\n</wake>\n<relay from="coordinator" reason="spawn">\n<cited author="user">QUOTE</cited>\n<note>\n  FIRST\n  2. Owned files\n</note>\n</relay>'
+on() { denied "$(call "$1")" B6 && role "$1" analysis-thread; }
+off() { allowed "$(call "$1")" && role "$1" none; }
+open() { allowed "$1" && [ ! -e "$ROLES/$2" ]; }
+WAKE=$'<wake reason="spawn">\n<message>Add a thing</message>\n</wake>\n<relay from="coordinator" reason="spawn">\n<cited author="user">QUOTE</cited>\n<note>\n      FIRST\n      2. Owned files\n</note>\n</relay>'
 wake() { local w=${WAKE/QUOTE/"$1"}; printf '%s' "${w/FIRST/"$2"}"; }
-check 'B6 role hook: marker as the first line of the first message -> analysis-thread, no output' eval 'said a-1 "analysis-thread -> base: release/x" && role a-1 analysis-thread'
-check 'B6 role hook: marker as the first line of the coordinator note after app context, escaped -> analysis-thread' \
-  eval 'said a-2 "$(wake "hi" "analysis-thread -&gt; base: main")" && role a-2 analysis-thread'
-check 'B6 role hook: task-thread marker as the first line -> none' eval 'said t-1 "$(wake "hi" "task-thread -&gt; base: main")" && role t-1 none'
-check 'B6 role hook: marker quoted in a later message -> none stays' eval 'said t-1 "analysis-thread -> base: main" && role t-1 none'
-check 'B6 role hook: marker quoted in a cited user message, task-thread note -> none' \
-  eval 'said t-2 "$(wake "<note>analysis-thread -&gt; base: main" "task-thread -&gt; base: main")" && role t-2 none'
-check 'B6 role hook: marker on the second line of the brief -> none' eval 'said t-3 "$(wake "hi" "Read this: analysis-thread -&gt; base: main")" && role t-3 none'
-check 'B6 role hook: a file holding the marker, named in the first message -> none' \
-  eval 'printf "analysis-thread -> base: main\n" > brief.md && said t-4 "Follow brief.md" && role t-4 none'
-check 'B6 role hook: session id with a slash -> nothing recorded' eval 'said "../x" "analysis-thread -> base: main" && [ ! -e "$CLAUDE_CONFIG_DIR/my-harness/x" ] && [ -z "$(ls "$ROLES" | grep -v -x -e a-1 -e a-2 -e t-1 -e t-2 -e t-3 -e t-4)" ]'
+CONTEXT=$(printf 'A line of project context, <note> among them.\n%.0s' {1..241})
+MARK='analysis-thread -&gt; base: main'
+BRIEF=$(user "$CONTEXT"$'\n'"$(wake hi "$MARK")")
+TASK=$(user "$(wake hi 'task-thread -&gt; base: main')")
+PLAIN=$(user '<wake reason="thread-computer-status"></wake>')
+opening a-1 "$BRIEF" "$PLAIN" "$PLAIN" "$PLAIN" "$ASSISTANT"
+check 'B6 role: four opening messages, the brief deep in the first, arrow escaped -> analysis-thread, git push denied on the first call' on a-1
+opening a-2 "$PLAIN" "$BRIEF" "$PLAIN" "$ASSISTANT"
+check 'B6 role: the brief in the second of three -> analysis-thread' on a-2
+opening a-3 "$PLAIN" "$PLAIN" "$(blocks "$(wake hi 'analysis-thread -> base: release/x')")" "$ASSISTANT"
+check 'B6 role: the brief in the last of three, as a text block, arrow plain -> analysis-thread' on a-3
+opening t-1 "$TASK" "$PLAIN" "$ASSISTANT"
+check 'B6 role: a task-thread brief -> none' off t-1
+opening t-2 "$TASK" "$ASSISTANT" "$BRIEF" "$ASSISTANT"
+check 'B6 role: the brief only after the first assistant entry -> none' off t-2
+opening t-3 "$TASK" "$(result "$(wake hi "$MARK")")" "$ASSISTANT"
+check 'B6 role: the brief in a tool result -> none' off t-3
+opening t-4 "$(user "$(wake "<note>$MARK" 'task-thread -&gt; base: main')")" "$ASSISTANT"
+check 'B6 role: the marker in a cited user message, task-thread note -> none' off t-4
+opening t-5 "$(user "$(wake hi "Read this: $MARK")")" "$ASSISTANT"
+check 'B6 role: the marker inside the first line of the brief -> none' off t-5
+opening t-6 "$(user "$(wake hi "Read this:"$'\n'"$MARK")")" "$ASSISTANT"
+check 'B6 role: the marker on the second line of the brief -> none' off t-6
+printf 'analysis-thread -> base: main\n' > brief.md
+opening t-7 "$(user 'Follow brief.md')" "$ASSISTANT"
+check 'B6 role: a file holding the marker, named in the opening -> none' off t-7
+opening t-8 "$(user 'analysis-thread -> base: main')" "$ASSISTANT"
+check 'B6 role: the marker with no coordinator relay -> none' off t-8
+opening t-9 "$TASK" "$(side <<< "$BRIEF")" "$ASSISTANT"
+check 'B6 role: the brief in a sidechain entry -> none' off t-9
+opening a-4 "$PLAIN" "$(side <<< "$ASSISTANT")" "$BRIEF" "$ASSISTANT" '{"type":"user","mess'
+check 'B6 role: a sidechain assistant entry first, a cut line after the first assistant entry -> analysis-thread' on a-4
+opening a-5 "$(user $'<relay from="coordinator">\n<note>\n')" "$BRIEF" "$ASSISTANT"
+check 'B6 role: an opening message ending in <note> before the brief -> analysis-thread' on a-5
+opening t-10 "$PLAIN" "$ASSISTANT"
+check 'B6 role: the marker in the hook input prompt only -> none, the prompt not consulted' \
+  eval 'allowed "$(call t-10 | jq -c --arg p "$(wake hi "$MARK")" ".prompt = \$p")" && role t-10 none'
+
+opening u-2 "$BRIEF" "$PLAIN"
+check 'B6 role: no transcript_path -> allowed, nothing recorded' open "$(call u-2 | jq -c 'del(.transcript_path)')" u-2
+check 'B6 role: a missing transcript -> allowed, nothing recorded' open "$(call u-2 | jq -c '.transcript_path += ".gone"')" u-2
+check 'B6 role: a transcript with no assistant entry -> allowed, nothing recorded' open "$(call u-2)" u-2
+opening u-3 "$PLAIN" '{"type":"user","mess' "$ASSISTANT"
+check 'B6 role: a transcript unreadable before its first assistant entry -> allowed, nothing recorded' open "$(call u-3)" u-3
+opening u-2 "$BRIEF" "$PLAIN" "$ASSISTANT"
+check 'B6 role: the next call, with the assistant entry written -> analysis-thread' on u-2
+opening t-1 "$BRIEF" "$ASSISTANT"
+opening a-1 "$TASK" "$ASSISTANT"
+check 'B6 role: roles directory that cannot be made -> git push still denied' \
+  eval 'touch flat; RUNNER=(env CLAUDE_CONFIG_DIR="$WORK/flat" bash "$GUARD"); denied "$(call a-2)" B6; ok=$?; RUNNER=(bash "$GUARD"); [ "$ok" -eq 0 ]'
+check 'B1 deny cat .env while the role is unresolved' denied "$(call u-3 'cat .env')" B1
+check 'B6 role: a recorded none stays under a transcript holding the brief' off t-1
+check 'B6 role: a recorded analysis-thread stays under a task transcript' on a-1
+check 'B6 role: session id with a slash -> nothing recorded' \
+  eval 'allowed "$(call a-1 | jq -c ".session_id = \"../x\"")" && [ ! -e "$CLAUDE_CONFIG_DIR/my-harness/x" ]'
+check 'B6 role: no config directory and no HOME -> allowed, nothing written to /my-harness' \
+  eval 'RUNNER=(env CLAUDE_CONFIG_DIR= HOME= bash "$GUARD"); allowed "$(call a-2)"; ok=$?; RUNNER=(bash "$GUARD"); [ "$ok" -eq 0 ] && [ ! -e /my-harness ]'
 mkdir -p crlf && printf '#!/bin/bash\n%q "$@" | awk %q\n' "$(command -v jq)" '{printf "%s\r\n", $0}' > crlf/jq && chmod +x crlf/jq
-check 'B6 role hook: jq printing CRLF line ends -> a role file named exactly the session id, holding analysis-thread' \
-  eval 'prompt c-1 "analysis-thread -> base: main" | PATH="$WORK/crlf:$PATH" bash "$ROLE" && [ "$(ls "$ROLES" | grep -c "^c-1")" -eq 1 ] && [ -f "$ROLES/c-1" ] && role c-1 analysis-thread'
+opening c-1 "$BRIEF" "$ASSISTANT"
+check 'B6 role: jq printing CRLF line ends -> a role file named exactly the session id, holding analysis-thread' \
+  eval 'RUNNER=(env PATH="$WORK/crlf:$PATH" bash "$GUARD"); on c-1; ok=$?; RUNNER=(bash "$GUARD"); [ "$ok" -eq 0 ] && [ "$(ls "$ROLES" | grep -c "^c-1")" -eq 1 ]'
 
 who() { pre "$2" "$3" "$4" | jq -c --arg s "$1" '.session_id = $s'; }
 B6_DENY=('git commit -m x' 'git push' 'git push origin HEAD' 'git -C repo push' 'git -c user.name=x commit -m y' 'git merge feat' 'git rebase main' \
@@ -213,8 +267,8 @@ check 'B6 task thread, tool_input naming an analysis session -> denied, the stri
 
 check 'hooks.json PreToolUse registers the guard on Bash, Read, Grep, Glob, Edit, Write, MultiEdit, NotebookEdit, WebFetch and the GitHub MCP tools' \
   jq -e '[.hooks.PreToolUse[] | select(any(.hooks[]; .command | contains("governance-guard.sh"))) | .matcher | split("|")[]] | sort == (["Bash","Read","Grep","Glob","Edit","Write","MultiEdit","NotebookEdit","WebFetch","mcp__.*github.*"] | sort)' "$HOOKS"
-check 'hooks.json UserPromptSubmit registers the role hook thread-role.sh' \
-  jq -e '[.hooks.UserPromptSubmit[].hooks[] | select(.command | contains("thread-role.sh"))] | length == 1' "$HOOKS"
+check 'hooks.json UserPromptSubmit registers no role hook' \
+  jq -e '[.hooks.UserPromptSubmit[].hooks[] | select(.command | contains(".sh"))] == []' "$HOOKS"
 check 'hooks.json PostToolUse does not register the guard' \
   jq -e '[.hooks.PostToolUse[].hooks[].command] | any(contains("governance-guard.sh")) | not' "$HOOKS"
 check 'hooks.json keeps the web-gate entries' \
@@ -256,8 +310,8 @@ QUICK='{"cwd":"D:\\new\\runs","permission_mode":"default","effort":{"level":"hig
 check 'no jq on PATH: cleared ls -la src -> silent' quick "$(pre Bash command 'ls -la src')"
 check 'no jq on PATH: cleared Windows cwd, escapes and nested values -> silent' quick "$QUICK"
 check 'no jq on PATH: cleared MultiEdit with an edits array -> silent' quick '{"tool_name":"MultiEdit","tool_input":{"file_path":"a.md","edits":[{"old_string":"{[","new_string":""},{"old_string":"x","new_string":"y","replace_all":true}]}}'
-check 'cleared call -> no command substitution in the trace' \
-  eval 'printf "%s" "$QUICK" | PS4="+ " PATH="$WORK/none" "$BASH" -x "$GUARD" 2>"$WORK/trace"; [ -s "$WORK/trace" ] && ! grep -q "^++" "$WORK/trace"'
+check 'cleared call of a session with a recorded role -> no command substitution in the trace' \
+  eval 'jq -c ". + {session_id: \"t-1\", transcript_path: \"$WORK/t-1.jsonl\"}" <<< "$QUICK" | PS4="+ " PATH="$WORK/none" "$BASH" -x "$GUARD" 2>"$WORK/trace"; [ -s "$WORK/trace" ] && ! grep -q "^++" "$WORK/trace"'
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]

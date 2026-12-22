@@ -1061,8 +1061,8 @@ the combinator on the PC, or in the cloud where the PC cannot take it, cloud
 threads for the task threads, the deslop thread and analysis threads, and test
 threads on the PC. Analysis threads keep the knowledge store in the Project's
 memory and files. `docs/environment.md`, "Claude Code Projects", holds
-the documented facts these steps rest on and the questions the live trial has
-yet to answer.
+the documented facts these steps rest on, the live trials' answers and the
+questions they left open.
 
 1. At claude.ai/code or in the desktop app's Code tab, select **Projects**,
    then **New project**, with **Project coordinator** on. Add the repositories
@@ -1241,7 +1241,6 @@ the second. Each exits 0 only where every check passes.
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
 | `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
 | `config/project-instructions.md`, `config/CLAUDE.md`'s Harness section, or the `task-delegation` skill | `scripts/test-project-rules.sh` |
-| `plugins/my-harness/hooks/thread-role.sh` | `scripts/test-governance-guard.sh` |
 | The `analysis-work` skill or its `references/knowledge-store.md` | `scripts/test-analysis-rules.sh` |
 
 Run `scripts/test-session-check.sh` before
