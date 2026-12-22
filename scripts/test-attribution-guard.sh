@@ -509,6 +509,11 @@ run_case "$COMMENT -F body=@clean-big.md, 900,000 clean bytes, within 10 s" 0 "$
 mkdir -p "$WORK/no-tsv/scripts" "$WORK/no-tsv/git-hooks/lib" && cp "$GUARD" "$WORK/no-tsv/scripts/" && cp "$ROOT/git-hooks/lib/attribution.ere" "$ROOT/git-hooks/lib/hidden-chars.sh" "$WORK/no-tsv/git-hooks/lib/"
 run_no_tsv() { bash "$WORK/no-tsv/scripts/attribution-guard.sh"; }
 run_case 'pull request tool body, hidden-chars.tsv absent' 2 "$(tool_in "$CLEAN")" 'hidden-chars.tsv could not be applied, so the body was not checked' run_no_tsv
+mkdir -p "$WORK/no-awk" && printf '#!/bin/sh\nexit 127\n' > "$WORK/no-awk/awk" && chmod +x "$WORK/no-awk/awk"
+run_no_awk() { PATH="$WORK/no-awk:$PATH" bash "$GUARD"; }
+run_case 'gh pr create --body, awk fails' 2 "$(bash_in "gh pr create --title t --body '$CLEAN
+
+$TRAILER_CLAUDE'")" 'so the body was not checked' run_no_awk
 run_case 'echo U+202E, not a gh write' 0 "$(bash_in "echo $RLO")"
 
 run_quiet() {
@@ -596,6 +601,23 @@ run_case 'added gh write, gh api .../contents/a.md with the fields on a continue
 -f message=\"$CLEAN
 
 $TRAILER_CLAUDE\"")"
+run_case 'added gh write, gh pr create split before each word by line continuations' 2 "$(bash_in "gh \\
+  pr \\
+  create --title t --body '$CLEAN
+
+$TRAILER_CLAUDE'")"
+run_case 'added gh write, gh pr create with --body-file by.md split by a line continuation' 2 "$(bash_in 'gh pr create --title t --body-file \
+  by.md')"
+run_case 'added gh write, gh pr create split by a line continuation that ends in CRLF' 2 "$(bash_in "gh pr \\"$'\r'"
+  create --title t --body '$CLEAN
+
+$TRAILER_CLAUDE'")"
+run_case 'gh pr create, a single-quoted body whose Co-Authored-By line follows a backslash and a newline' 2 "$(bash_in "gh pr create --title t --body 'text \\
+$TRAILER_CLAUDE'")"
+run_case 'permitted neighbour, gh pr view split by a line continuation' 0 "$(bash_in "gh pr \\
+  view 5 && echo '$CLEAN
+
+$TRAILER_CLAUDE'")"
 for args in 'pr close 5 -F' 'pr reopen 5 -F' 'pr merge 5 -F' 'pr revert 5 -F' 'issue close 5 -F' 'issue reopen 5 -F' '-R o/r pr merge 5 --body-file'; do
   run_case "added gh write, gh $args by.md" 2 "$(bash_in "gh $args by.md")"
 done
@@ -637,6 +659,8 @@ gh api graphql -f query='@'
 EOF
 printf '%s "%s" -f message="\n%s\n"' "$CONTENTS" "$(printf '%900000s' '' | sed 's/   /\\"|/g')" "$TRAILER_CLAUDE" > quoted.cmd
 run_case 'added gh write, 900,000 bytes of quoted text before the fields, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' quoted.cmd)" "$MARK" run_timed
+{ printf 'gh pr '; printf '%900000s' '' | sed 's/  /\\\n/g'; printf "create --body '\n%s'" "$TRAILER_CLAUDE"; } > continued.cmd
+run_case 'added gh write, 450,000 line continuations inside the command, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' continued.cmd)" "$MARK" run_timed
 
 printf '%300000s\n' '' | tr ' ' a > clean-300k.txt
 jq -n --rawfile b clean-300k.txt '{body:$b}' > clean-300k.json
