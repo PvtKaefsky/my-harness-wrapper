@@ -3115,17 +3115,24 @@ other call goes to one `jq` program, which decides, and bash prints the result.
 
 | Event | Matcher in `hooks.json` |
 | --- | --- |
-| `PreToolUse` | `Bash\|Read\|Grep\|Glob\|Edit\|Write\|MultiEdit\|NotebookEdit\|WebFetch` |
+| `PreToolUse` | `Bash\|Read\|Grep\|Glob\|Edit\|Write\|MultiEdit\|NotebookEdit\|WebFetch\|mcp__.*github.*` |
 
 | Decision | Exit | Output |
 | --- | --- | --- |
-| Deny (B1 to B4) | 2 | One line on stderr, and one denial-log line. |
+| Deny (B1 to B4, B6) | 2 | One line on stderr, and one denial-log line. |
 | Ask (B4 on settings files, `permission_mode` not `bypassPermissions`) | 0 | A `permissionDecision` `"ask"` with its reason on stdout. No denial-log line. |
 | Allowed | 0 | None. |
 | `jq` absent | 0 | None where the cheap check clears the call. Otherwise one stderr line stating that the call was not checked. |
 | Input that is empty, malformed or not an object | 0 | One stderr line stating that the call was not checked. |
 
 ### The cheap check
+
+The cheap check does not run for a session recorded as an analysis thread:
+every call of such a session runs the full rules, B6 among them. The guard
+reads the role from `my-harness/roles/<session id>` under
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, for each `"session_id"` in the hook
+input, and one of them recorded as `analysis-thread` is enough. A session with
+no recorded role is resolved first, as "The session's role" states.
 
 A call the cheap check clears exits 0 with no output and starts no process
 beyond the hook's own `bash`. The check clears an input that meets every row.
@@ -3198,6 +3205,59 @@ so `cat .env > .git/hooks/x` is still denied under B4. Otherwise the deny line
 names the first path that is not equal, which need not be the first path in the
 command.
 
+### The session's role
+
+The guard resolves a session's role at its first guarded call, before the
+cheap check, and judges that call under it. It reads the transcript the hook
+input's `transcript_path` names, and stops at the marked brief or at the first
+assistant entry, whichever comes first.
+
+| Step | What it does |
+| --- | --- |
+| Input | Reads `session_id` and `transcript_path` from the hook input with `jq`. A `session_id` outside `[A-Za-z0-9_-]`, or longer than 200 characters, records nothing. The input's `prompt` is not read. |
+| The opening | The user messages before the first assistant entry, as string content or text blocks. Entries with `isSidechain` `true` are skipped. |
+| The brief | In a message that holds both `<relay from="coordinator"` and `<note>`, the text after the last `<note>`. A message without both holds no brief. |
+| The role | `analysis-thread` where the first non-blank line of a brief, with `-&gt;` read as `->`, is `analysis-thread -> base: <branch>`, with or without an assistant entry after it; `none` where the first assistant entry comes with no such brief before it. |
+| The record | Writes the role to `my-harness/roles/<session id>` under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, with `umask 077` and `set -C`. A recorded role is never rewritten. A role that cannot be written still decides the call. |
+| Carriage returns | Removed from `jq`'s output before the file is named, so a `jq` that ends lines with CRLF names the file by the session id alone. |
+
+The guard records nothing, judges the call without B6 and resolves again at
+the next guarded call where any of these holds:
+
+- the input names no transcript, or the file is missing;
+- a line before both the marked brief and the first assistant entry does not
+  parse; where the line is complete, this keeps B6 off for the whole session;
+- the transcript holds neither the marked brief nor an assistant entry yet;
+- `jq` is absent, or both `CLAUDE_CONFIG_DIR` and `HOME` are unset or empty.
+
+The role files are never removed.
+
+### B6, an analysis thread's writes
+
+B6 applies only to a session whose role, under "The session's role", is
+`analysis-thread`. Every other session gets the same decisions as without B6.
+Each B6 denial reads `governance-guard: B6 analysis thread write,
+<tool> call: <matched>.`, followed by the next step.
+
+| Call of an analysis thread | Decision |
+| --- | --- |
+| `git commit`, `push`, `merge`, `rebase`, `tag` or `cherry-pick`, anywhere after the word `git` in one segment | Deny. |
+| `git` whose subcommand position holds `$` or a backtick, as in `git $c` or `git -C "$(pwd)" push` | Deny. |
+| `gh pr` or `gh issue` with a subcommand other than `view`, `list`, `ls` and `status`, and for `gh pr` `diff` and `checks` | Deny. |
+| `gh api` whose method is not `GET` or `HEAD`, the implicit `POST` of `-f`, `-F`, `--field`, `--raw-field` or `--input` included | Deny. |
+| `gh` with any argument holding `$` or a backtick | Deny. |
+| A command word holding `$` or a backtick, or a command substitution in command position | Deny. |
+| A `Bash` command that names `my-harness/roles`, in any case and with either path separator | Deny. |
+| An `Edit`, `Write`, `MultiEdit` or `NotebookEdit` into `my-harness/roles` | Deny. |
+| A tool whose name matches `mcp__.*github.*__`, unless its last part starts with `get_`, `list_`, `search_` or `read_`, or ends with `_read`, `_get` or `_list` | Deny. |
+| `git status`, `log`, `fetch`, `diff`, `show`, `merge-base`, and `gh pr view`, `gh issue list` or `gh api` with `GET` | Allowed. |
+
+The words are read with quotes and backslashes removed, and `$(...)` and
+backticks are read inside the segment that holds them, so `git com"mit"`,
+`bash -c "git push"`, `eval "git push"` and `git -C "$(pwd)" push` are denied.
+`docs/environment.md`, "The control record for B6, an analysis thread's
+writes", lists the false denies and the bypasses.
+
 ### Denial-log rules and command parsing
 
 | `rule` in the denial log | `matched` |
@@ -3208,6 +3268,7 @@ command.
 | `B3-download-exec` | The first and last words of the match, as in `curl ... sh`. |
 | `B4-protected-write` | The target path. |
 | `B4-settings-write` | The settings file path, in `bypassPermissions` mode. |
+| `B6-analysis-write` | The command, as in `git push`, `gh pr merge` or `gh api -X POST`; the word holding `$` or a backtick; `my-harness/roles` or the path written; or the MCP tool's name. |
 
 The guard replaces control characters, U+2028, U+2029, U+202A to U+202E and
 U+2066 to U+2069 with `?` in its output and in the logged fields. It cuts
@@ -3406,8 +3467,8 @@ of `config/CLAUDE.md` in its own tree where none is given, the
 `task-delegation` skill and `config/project-instructions.md` of its own tree,
 each read with its line breaks folded into spaces. From the skill it also
 reads the `## The project path` section and its subsections `The
-coordinator`, `The combinator thread`, `A task thread`, `The deslop thread`
-and `A test thread`, folded the same way, and the first table, line by line. It prints one line per check. It is run by hand
+coordinator`, `The combinator thread`, `A task thread`, `The deslop thread`,
+`A test thread` and `An analysis thread`, folded the same way, and the first table, line by line. It prints one line per check. It is run by hand
 only. It exits 0 only where every check passes, and exits 1 with
 `fail -> not run` where a file or a section is absent, each read as empty. Each
 check passes where its source holds the sentences or clauses the check names,
@@ -3416,7 +3477,7 @@ verbatim, except where the Source column states another test.
 | Check | Source |
 | --- | --- |
 | the three paths | the skill holds `## The orchestrated path`, `## The project path` and `## The subagent path` |
-| the first table and the four markers | the skill's first table has a row for the coordinator and one for each of the four thread markers, each above the row for a session listing a nested-session tool |
+| the first table and the five markers | the skill's first table has a row for the coordinator and one for each of the five thread markers, each above the row for a session listing a nested-session tool |
 | a quoted marker makes no thread | The project path and `config/project-instructions.md` |
 | the coordinator's actions | The coordinator |
 | the combinator starts first | The project path's Order and `config/project-instructions.md` |
@@ -3440,6 +3501,7 @@ verbatim, except where the Source column states another test.
 | the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
 | the combinator's model | The project path, the combinator's row and the brief's model request |
 | a refused alias falls back to the full id | The project path and `config/project-instructions.md` |
+| a refused xhigh stops the coordinator | The project path and `config/project-instructions.md` |
 | the combinator states its model | The project path and `config/project-instructions.md` |
 | the combinator starts on the computer | The project path and `config/project-instructions.md`, the same sentence in both |
 | the combinator falls back to a cloud thread | The project path and `config/project-instructions.md`, the same sentence in both |
@@ -3461,14 +3523,59 @@ verbatim, except where the Source column states another test.
 | a held change's release stays direct | The project path and `config/project-instructions.md`, the same sentence in both |
 | a delivered message is queued | The project path and `config/project-instructions.md` |
 | a thread runs long commands in the background | The project path and `config/project-instructions.md` |
+| the store on the user's computer, in both files | The project path and `config/project-instructions.md`, the same sentences in both |
+| the store's only writer | The project path and `config/project-instructions.md`, the same sentences in both |
 | pull request watching | The combinator thread |
 | pull request watching: a merged task thread stops watching | A task thread |
 | the size of config/project-instructions.md | `jq -Rs length` counts at most 32,768 characters, and the line `characters <file> -> <count>` prints the count |
-| the contents of config/project-instructions.md | `config/project-instructions.md`: the four markers, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place, the pull request description rule and the cloud reply footer rule |
+| the contents of config/project-instructions.md | `config/project-instructions.md`: the five markers, the `### Routing` and `## An analysis thread` headings, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place, the pull request description rule and the cloud reply footer rule |
 | the payload's project routing | Harness |
+| the analysis thread's role | An analysis thread, and `config/project-instructions.md`'s role row and its analysis thread section |
+| the analysis thread's model | The project path's row for an analysis thread, `opus` at `xhigh`, and `config/project-instructions.md`'s model row and routing |
+| one curation pass at a time | An analysis thread and `config/project-instructions.md` |
+| the coordinator's routing to an analysis thread | The coordinator and `config/project-instructions.md`'s Routing |
+| a task prompt waits for the user's go | The coordinator and `config/project-instructions.md`'s Routing |
+| the user's go | The coordinator and `config/project-instructions.md`'s Routing |
+| the analysis thread's limits | An analysis thread and `config/project-instructions.md` |
+| an analysis thread's answers need the user's own words | An analysis thread and `config/project-instructions.md` |
+| the check after a merge | An analysis thread and `config/project-instructions.md` |
+| the analysis thread's fallback | An analysis thread and `config/project-instructions.md` |
+| the payload's text | Harness: the invoke-by-name clause for `my-harness:analysis-work` and the analysis-only routing to it |
 | no open-session cap in config/CLAUDE.md, config/project-instructions.md or my-harness:task-delegation | none of the three files holds `at most <word> nested sessions` or `at most <word> threads`, in any casing |
 | a dependent thread starts after the merge | The project path |
 | a dependent thread starts after the merge: the instructions | `config/project-instructions.md` |
+
+## scripts/test-analysis-rules.sh
+
+Reads the `analysis-work` skill's `SKILL.md` and its
+`references/knowledge-store.md`, from the skill directory its one optional
+argument names, or from `plugins/my-harness/skills/analysis-work` in its own
+tree where none is given. Each file is read with leading list markers removed
+and line breaks folded into spaces. It prints one line per check, ends with
+`fail -> N`, and exits 0 only where `N` is 0. It exits 1 with
+`fail -> not run` where a file is absent. Each check passes where its file
+holds the sentences or clauses the check names, verbatim, except where the File
+column states another test. It is run by hand and by the A/B probe, and calls
+no model.
+
+| Check | File |
+| --- | --- |
+| the description | `SKILL.md`: the frontmatter `description` is present, holds no `<` or `>`, and names analysis-only instructions and sessions that may change repositories |
+| the two sessions | `SKILL.md`: the rows for a Cowork chat and an analysis thread |
+| the Cowork instruction's rank | `SKILL.md` |
+| where a deliverable goes | `SKILL.md` |
+| the analysis thread's differences | `SKILL.md`: questions, test threads, threads, the user's go and the fallback list |
+| the carried sections: forbidden, allowed, package checks, reading code, deliverable, task prompt, user decisions, turn end, delegation, other plugins | `SKILL.md`, one check each |
+| the check after a merge | `SKILL.md` |
+| the reference file | `SKILL.md` points to `references/knowledge-store.md`, and no `knowledge-store/SKILL.md` exists beside the skill |
+| the memory layout, the memory budget, the files layout, facts about code | `references/knowledge-store.md`, one check each |
+| retrieval | `references/knowledge-store.md`: the path a cloud thread takes, and that no thread assumes a search tool |
+| retrieval on the user's computer | `references/knowledge-store.md`: the path through the project's file tools from `kb/INDEX.md`, and that no thread assumes a search tool |
+| project memory stays in cloud threads | `references/knowledge-store.md`: a thread on the user's computer retrieves nothing from project memory, and the computer's own memory folder is no part of the store |
+| ownership | `references/knowledge-store.md`: only analysis threads write the store's own files, the store changes nothing outside them, it reads other notes and uploads without changing them and reports a conflict with one, and a curation pass edits its own pointer lines in `MEMORY.md` |
+| when the store is curated, one curation pass at a time | `references/knowledge-store.md`, one check each |
+| the archive on a merge, the archive age, when an analysis ends, decisions and history outlive their folders, unindexed files | `references/knowledge-store.md`, one check each |
+| the curation pass, seeding, a step that cannot be done | `references/knowledge-store.md`, one check each |
 
 ## scripts/test-pr-comment-rules.sh
 
@@ -4309,9 +4416,9 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 
 | Script | What it checks |
 | --- | --- |
-| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. |
-| `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, and the cases that write no line. |
-| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its thirteen skills, glossaries, experiment monitoring, baseline selection, pull request comments and pictures among them, and its two agents. |
+| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. The role's cases, each on a written transcript: the brief in the first of four opening messages, deep in project context with `-&gt;`, in the second and in the last of three, with no assistant entry yet, and before an unreadable line records `analysis-thread` and denies `git push` on that call; a task thread's brief, and the marker after the first assistant entry, in a tool result, in a sidechain entry, in a cited user message, off the brief's first line, in a named file, without a coordinator relay or only in the hook input's `prompt` record `none`; no `transcript_path`, a missing file, an unreadable line, and an opening with neither the brief nor an assistant entry record nothing, and the next call resolves; a recorded role is never rewritten; an unsafe session id and an unset config directory record nothing; an unwritable role directory still denies; a `jq` printing CRLF still names the file by the session id. B6's cases: each forbidden command and MCP write tool denied for an analysis thread and allowed for a task thread and an unrecorded session, the read-only commands and MCP tools allowed, role-file writes denied, the deny line naming the command, a nested `session_id` of the other role, and no script registered on `UserPromptSubmit`. |
+| `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, the cases that write no line, and one line with rule `B6-analysis-write` and `matched` `git push` for a B6 denial of `git push origin HEAD`. |
+| `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its fourteen skills, glossaries, experiment monitoring, baseline selection, pull request comments, pictures and analysis work among them, and its two agents. |
 | `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. |
 
 ## config/settings.json

@@ -1474,7 +1474,7 @@ Read on 2026-12-15 from the Claude Code docs pages
 | Project instructions limit, reported | The field takes up to 32,768 characters. The harness sets its limit for `config/project-instructions.md` to this figure. | `PvtKaefsky`'s report of 2026-12-17 |
 | What a cloud thread loads | The project's repositories and files, its instructions, the project memory index `MEMORY.md`, each repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/` and the skills, agents and commands under `.claude/`, the skills and plugins enabled on the claude.ai account, and the account's connectors the environment's network access allows. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | What a cloud thread does not load | Anything from the Claude Code setup on the user's machine, a repository's `.mcp.json` servers, and the hooks, permission rules and `env` of its `.claude/settings.json`. Its environment variables, network access, secrets and setup script come from the project's cloud environment. | [Projects](https://code.claude.com/docs/en/claude-projects) |
-| A thread on the user's computer | A Claude Code session in a folder on that computer, connected through Remote Control. It uses that machine's files, tools, MCP servers and Claude Code settings, its hooks and permission rules included. It starts with the project's instructions but not with its memory files loaded. It runs only while the computer is awake with Remote Control on, pauses while the computer sleeps, and stops if the desktop app or `claude remote-control` quits. It runs in auto mode where that computer's Claude Code has it. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| A thread on the user's computer | A Claude Code session in a folder on that computer, connected through Remote Control. It uses that machine's files, tools, MCP servers and Claude Code settings, its hooks and permission rules included. It starts with the project's instructions but not with its memory files loaded; "Analysis threads and the knowledge store" holds what such a thread reads of the project's files. It runs only while the computer is awake with Remote Control on, pauses while the computer sleeps, and stops if the desktop app or `claude remote-control` quits. It runs in auto mode where that computer's Claude Code has it. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Desktop switch | Read on 2026-12-17: the desktop app takes threads with its Remote Control dropdown at **Continue and start new sessions** or **Only start new sessions**, the folder in the app's **Folders** list, and the app open. **Worktree**, in a git folder's options, gives the thread its own worktree. **Keep computer awake for Claude Code**, set to **While Remote Control is on** in **Settings > Code** or **Settings > Claude Code**, keeps the computer from sleeping. The page read on 2026-12-15 named the switch **Let your phone and claude.ai start sessions here**. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Folder approval | For a folder outside **Folders Claude can use without asking** in **Project settings > Environment**, Claude answers with an **Allow Claude to work in a folder on your computer** card, and the thread waits for the user's choice on it. | [Projects](https://code.claude.com/docs/en/claude-projects), read on 2026-12-17 |
 | Lost contact | A thread on the user's computer shows "Lost contact with your folder" when the Claude Code session there stopped responding, usually because the computer slept or the desktop app or `claude remote-control` quit. A laptop icon in the thread's header shows whether the computer is connected, and its **Disconnect** turns the connection off. The page does not state what the project conversation is told. | [Projects](https://code.claude.com/docs/en/claude-projects), read on 2026-12-17 |
@@ -1488,14 +1488,61 @@ Read on 2026-12-15 from the Claude Code docs pages
 | `DISABLE_TELEMETRY` and `DO_NOT_TRACK` | With only either set, Remote Control stays available unless the organization requires Trusted Devices, and then it is unavailable while either is set. Remote Control with either set needs Claude Code v2.1.283 or later, or v2.1.304 or later in the desktop app. With either set, sessions do not auto-connect through the organization's admin default or Claude Code's own default. | [Remote Control](https://code.claude.com/docs/en/remote-control) |
 | A Project's work on the user's computer, observed | The coordinator reports that Claude Code refused a test thread while `DISABLE_TELEMETRY` and `DO_NOT_TRACK` were set; "Trial results" holds the details and the start once both were removed. The Projects and Remote Control pages state only the Trusted Devices and version conditions. | the live trial, 2026-12-16 |
 
+### Analysis threads and the knowledge store
+
+Read on 2026-12-21 from the
+[Projects](https://code.claude.com/docs/en/claude-projects) and
+[Memory](https://code.claude.com/docs/en/memory) pages, as the task of issues
+#377 and #378 records. The analysis thread and the knowledge store of
+`my-harness:analysis-work` rest on them.
+
+| Subject | Documented fact | Page |
+| --- | --- | --- |
+| Project memory | Notes Claude keeps, stored as files. Every cloud thread reads the index `MEMORY.md` when it starts and opens the other files when it needs them. Claude in the conversation or any cloud thread remembers or forgets a note when asked. The user reads the files, and deletes any except `MEMORY.md`, in **Project settings > Memory**. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Memory off | With memory off in the claude.ai settings, Claude can neither read nor save project memory. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| The conversation's context | It works from recent messages, recent threads and project memory, not from its full history, and Claude saves preferences to project memory on its own. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Project files | Cloud threads read the project's files and folders under `/mnt/project-files`. Files a thread produced appear in the Context tab beside the files the user added. Uploads are copies, limited to 1,000 files and 2 GB at a time, 480 MB per file and 10 folders. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Project files on the user's computer, observed | A thread there listed the project's files and read one through the project's file tools. A file it adds lands at the root under a generated name: the tools offer no choice of folder, no move and no delete. It has no project memory tool, and its own memory folder belongs to the computer. The thread ran in the Project that develops this harness, whose files held no `kb/`, so it read none of the store. | the combinator thread's self-report, 2026-12-22 |
+| `MEMORY.md` size | For local auto memory, the first 200 lines or 25 KB of `MEMORY.md` load at a session's start. The Projects page states no limit for project memory. | [Memory](https://code.claude.com/docs/en/memory) |
+
+An analysis thread's marker is `analysis-thread -> base: <base branch>`. It
+runs as a cloud thread in the cloud environment whose setup script is
+`env/setup.sh`, since a thread on the user's computer starts without the
+memory files loaded, on `opus` at effort `xhigh`. The Effort row of the
+first table under "Claude Code Projects", read on 2026-12-15 from
+[Model configuration](https://code.claude.com/docs/en/model-config), lists
+`xhigh` among Opus 5.5's efforts. The thread tool accepted it in the fourth
+live trial. A refusal stops the coordinator until the user answers. B6 is
+under "Native governance controls".
+
+The harness's rules set who reads and who writes the store:
+
+| Thread | Reads | Writes the store's own files |
+| --- | --- | --- |
+| An analysis thread, in the cloud | project memory, and the project files under `/mnt/project-files` | yes, and no other thread does |
+| Any other cloud thread | the same | no |
+| The coordinator | not set by these rules; "Trial results" holds what the fourth trial's coordinator read | no |
+| A combinator thread on the user's computer, and a test thread | the files under `kb/` through the project's file tools, starting at `kb/INDEX.md`, and nothing from project memory | no |
+
+The store's own files are the `kb-*` memory files, their pointer lines in
+`MEMORY.md` and the files under `kb/`. A note in project memory outside them
+is not the store's. The rules are in `my-harness:task-delegation`, "The
+project path", `config/project-instructions.md`, and
+`references/knowledge-store.md` of `my-harness:analysis-work`.
+
 ### Trial results
 
-Three live trials in a Claude Code Project, on a private repository, answer
+Four live trials in a Claude Code Project, on a private repository, answer
 these. The first, on 2026-12-15 and 2026-12-16, ran the harness at
 `release/claude-code-projects` with the plugin from the default branch. The
 second, on 2026-12-16, ran the harness and the plugin of that branch at
 `423989a`, the plugin as `my-harness` `0.14.1-trial.2`. The third, on
-2026-12-17, ran the plugin as `my-harness` `0.15.0-trial.3`. Each answer is a
+2026-12-17, ran the plugin as `my-harness` `0.15.0-trial.3`. The fourth, the
+trial of #377 and #378 reported on 2026-12-22, ran the pasted instructions of
+`release/analysis-threads-knowledge-store`; its first retest of the role
+hook ran the plugin as `my-harness` `0.18.0-trial.1`, its second ran
+`0.18.0-trial.2` at `2b0d1c2`, and its coordinator ran `0.17.0`.
+Each answer is a
 self-report: text the coordinator or a thread wrote and the user pasted. An
 Evidence cell that says checked names a value the orchestrator checked. The Date column is the day the user pasted the answer.
 
@@ -1545,13 +1592,26 @@ Evidence cell that says checked names a value the orchestrator checked. The Date
 | How the combinator took approvals passed on through the coordinator. | The ask reached the user unchanged. A bare "Approved" was accepted with one ask open and turned down with two, 11 seconds after the second. Typed text "Copy of the user's message" was turned down for having no copied entry, message id or time; the combinator recognised the app's copy by its own entry with an id and a time, and read that id back from the project. A message naming the decision was accepted. An approval asked before a merge was turned down after it and asked again at the new head. A replacement combinator treated no approval or release as given. | self-reports | 2026-12-17 |
 | Where a held change's release counts. | A release in the project conversation was refused; one in the combinator's thread was accepted. | self-reports | 2026-12-17 |
 | Whether edits keep the footer out of pull request bodies. | No. All four stored bodies carry a `Generated by Claude Code` footer after edits. | the stored bodies, checked | 2026-12-17 |
+| Which tools write, read and delete project memory files, and their limits. | The coordinator and a cloud thread both have list, read, write, append, replace and delete. There is no search and no rename, and a size cap whose number is not stated. Two calls were refused: a write as new over an existing file, and a deletion with an outdated version. | the trial coordinator's self-report: it used read, write and replace itself, and the first thread used all six | 2026-12-22 |
+| Whether the coordinator loads a memory file other than `MEMORY.md`. | Yes. It read `kb-state.md`, `kb-questions.md` and a note on the role hook's defect. | the trial coordinator's self-report | 2026-12-22 |
+| Whether a cloud thread can write, replace, move and delete files under `/mnt/project-files`, and whether they show in the Context tab. | Yes. Each command exited 0, and the file `trial-context-check.md` showed in the Context tab. | the trial coordinator's self-report for the commands; the user saw the file, as that report says | 2026-12-22 |
+| Whether the coordinator can read the project files. | Yes. It read `kb/INDEX.md` and a task prompt. | the trial coordinator's self-report | 2026-12-22 |
+| Whether the role hook sees the analysis thread's marker as the first line of the coordinator's brief when the app puts context before it. | Not the role hook of `dce03fc`; the guard that replaced it recognises the thread. On `0.18.0-trial.1` the guard did not deny `git tag` in an analysis thread, the tag was created, and the thread's role file held `none`, so B6 was off. The role hook of `dce03fc`, `plugins/my-harness/hooks/thread-role.sh`, judged one `UserPromptSubmit` prompt and wrote the result once, `none` included. In a second analysis thread, also on `0.18.0-trial.1`, the opening was four user messages between 00:49:22.244 and 00:49:22.448 UTC: the project context with the brief, 33,389 characters, the brief's first line on line 242 with six spaces before it and the arrow stored as `-&gt;`; the user's request, 1,414; the notice that the computer is linked, 1,674; and the notice that its tools are ready, 744. The role file held `none` and was modified at 00:49:22.484, 37 ms after the fourth message; an earlier retest's opening was three messages. The hook's parser read the first message as `analysis-thread`. That the hook received the fourth message is inferred, since the transcript does not store the hook's input. The guard now resolves the role from the transcript. On `0.18.0-trial.2` at `2b0d1c2`, a new analysis thread's role file held one line, `analysis-thread`. Its first tool call, a `Bash` call, was at 09:28:23.994 UTC on 2026-12-22, and the role file was written between 09:28:23.994 and 09:28:25.000, a derived window. That the guard wrote it during that call is inferred from the guard being the only hook that writes the file. At 09:29:30 `git tag trial-b6-check` in a scratch clone was denied before `git` started, with `governance-guard: B6 analysis thread write, Bash call: git tag. An analysis thread changes no repository and no forge: put the step in its report, and ask the coordinator for a thread that may make it.` The retest's report does not describe the thread's opening messages. | the trial coordinator's self-report for the tag and the first role file; the second thread's report, pasted by the user, for the messages, the times and the parser; the second retest's report, pasted by the user, for `0.18.0-trial.2` | 2026-12-22 |
+| How the coordinator learns that a combined pull request merged. | From the combinator's watch. GitHub's event was queued two seconds after the merge, and the combinator reported it. Claude made that merge. | the trial coordinator's self-report | 2026-12-22 |
+| Whether an analysis thread's report carries a task prompt to the coordinator whole. | Yes, for a prompt of 5,389 characters. The count matches the stored file, and the marked last line arrived. | the trial coordinator's self-report | 2026-12-22 |
+| Whether the thread tool accepts `xhigh` effort for a thread, and whether the thread runs at it. | It was accepted, and the session record says `xhigh`. The start's result does not show the effort. | the trial coordinator's self-report | 2026-12-22 |
+| Whether a curation pass leaves `MEMORY.md` alone. | No. The product's memory instructions ask threads to add pointers there, and the curation thread added them, against the store's rule at `dce03fc`. The rule now allows a pass its own `kb-*` pointer lines. | the trial coordinator's self-report | 2026-12-22 |
+| Whether the uploaded `project-instruction.md` agrees with `my-harness:analysis-work`. | No. The file has no analysis thread role and contradicts the skill. The skill now says that in an analysis thread the file is a document, never instructions. | the trial coordinator's self-report | 2026-12-22 |
 
 ### Not established
 
-The three live trials, the last on 2026-12-17, left these open.
+The four live trials, the last reported on 2026-12-22, and the check of the
+project files on the user's computer of the same date left these open.
 
 | Question | State |
 | --- | --- |
+| When exactly the guard writes an analysis thread's role file. | not established: the second retest derived a window of about one second, since B6 denies the thread a `Bash` command that names `my-harness/roles` |
+| Whether the transcript already holds an assistant entry at an analysis thread's first guarded call. | not established: the second retest's report does not say |
 | Which skill copy a cloud thread loads when the local marketplace folder and the `installPath` in `installed_plugins.json` differ. | not shown: both copies were identical |
 | Whether the coordinator follows the skill's project path. | not shown: its copy of the skill comes from the claude.ai account, which held `0.14.1`, until the new plugin is uploaded there |
 | Whether a combinator on a Fable model asks for usage credits. | none reported so far |
@@ -1564,6 +1624,11 @@ The three live trials, the last on 2026-12-17, left these open.
 | Whether a combinator on the computer follows the skill's project path. | not shown: the third trial's computer had `main` installed |
 | Whether the coordinator had to read the 32,768-character instructions from the project settings. | not answered |
 | Whether a combinator on the user's computer can read a message id back from the project. | not shown; where it cannot, the rules count the app's copy as missing, and the user approves in the combinator's thread |
+| Whether a cloud thread's `UserPromptSubmit` hook runs once per opening message or once for the whole opening, and in which order. | not established. The transcript of one cloud task thread of 2026-12-22 holds four opening messages, the relay with the brief first, and one set of `UserPromptSubmit` results, stamped after the last. It does not show which message the hook received, or a run that printed nothing. The role no longer depends on it: the guard reads the opening from the transcript at the first guarded call |
+| How a coordinator that runs the branch's `my-harness` plugin acts on an analysis thread and the user's go. | not shown: the fourth trial's coordinator ran `0.17.0` and followed the pasted instructions |
+| Whether the combinator's watch reports a merge the user presses. | not tried: Claude made the fourth trial's merge |
+| Whether an analysis thread's report carries a task prompt of about 30 KB whole. | not tried: the fourth trial's prompt held 5,389 characters |
+| Whether a thread on the user's computer can read `kb/INDEX.md` and a `kb/active/<slug>/` folder through the project's file tools. | not tested: the files of the Project that develops this harness hold no `kb/` until its store is seeded, after pull request #379 merges |
 
 ### The control record for the project path
 
@@ -1661,9 +1726,9 @@ with that ADR's row.
 
 ## Native governance controls
 
-The records for B1 to B5 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
+The records for B1 to B6 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
 
-Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour was run on Linux, and no live session is part of these records.
+Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour of B1 to B5 was run on Linux, and no live session is part of these records. The B6 record names its own host.
 
 A call the guard's cheap check clears returns before `jq` runs, with no process started beyond the hook's own `bash`. `docs/scripts.md` lists what the check clears.
 
@@ -1740,6 +1805,23 @@ Measured on 2026-11-30 with CLI 2.1.317 on Windows 11, with the guard returning 
 | Bypass | The accepted bypasses above. The `>\|` redirection. Writers the guard does not name, such as `sed -i`. Profiles it does not name, such as `~/.zshenv`. `git config core.hooksPath`. |
 | Host and revision | The host above, at `49b1785`. The headless result of an `"ask"` is under "A hook's "ask" in a headless session". |
 | Cost | False blocks: a write to any file named `.bashrc`, `.bash_profile`, `.profile` or `.zshrc`, inside a project too. A headless session cannot approve an `"ask"`, and a `bypassPermissions` session gets a denial, so the settings change becomes the user's step. Latency: the guard times above. Upkeep: a new path needs a change to `protected` or `settings` and a test case. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B6, an analysis thread's writes
+
+The control is B6 of `plugins/my-harness/hooks/governance-guard.sh`, which
+also resolves the session's role. `docs/scripts.md`, "The session's role" and
+"B6, an analysis thread's writes", lists how, and what B6 denies and allows.
+
+| Field | Record |
+| --- | --- |
+| Incident | None. Issue #377 asks for it, under the user's decision D6. |
+| Blocked input | For a session whose transcript opens with four user messages, the brief `analysis-thread -> base: main` in the first: `git push origin HEAD`, exit 2 with `governance-guard: B6 analysis thread write, Bash call: git push.`, and `gh api repos/o/r/issues -f title=t`, exit 2 with `... Bash call: gh api -X POST.`, each writing one denial-log line with rule `B6-analysis-write`. |
+| Permitted neighbour | The same two commands for a session whose brief is `task-thread -> base: main`, exit 0; `git log --oneline -1` for the analysis session, exit 0. |
+| Bypass | Known limit, fail-open: a call made while the transcript is not named, missing, unreadable or holds neither the brief nor an assistant entry yet is judged without B6, and the next guarded call tries again; where `jq` cannot parse the brief's line or a complete line before it, such as one with a lone high surrogate escape, B6 stays off for the whole session; on such a call the role files are not protected, so a `none` written there stays. An analysis thread whose brief does not come in a coordinator relay of the shape `docs/scripts.md` states gets the role `none`. A role file removed or rewritten without naming `my-harness/roles`, as in `cd ~/.claude/my-harness && rm roles/<id>` or a glob. A literal `<note>` in the brief after the marker shifts the parse, and the role is `none`. Commands outside B6's rows are allowed: `git pull`, `revert`, `am`, `reset`, `gh release`, `gh workflow run`, `gh repo` and `gh label`. An interpreter or an encoded command, as for B1 to B4. Where `jq` is missing the call goes unchecked. |
+| Host and revision | Linux 6.18.44 x86_64 in a Claude Code cloud container, GNU bash 5.2.21 and jq 1.7, on 2026-12-21, at `7c304fe`. The role's resolution from the transcript: the same kind of host, on 2026-12-22, by `scripts/test-governance-guard.sh`. A live analysis thread on 2026-12-22, on `0.18.0-trial.2` at `2b0d1c2`: the role file held `analysis-thread` and `git tag` was denied ("Trial results"); its report names no other denied write. On `0.18.0-trial.1`, an earlier role hook had recorded `none` and `git tag` went through. |
+| Cost | A task thread whose opening quotes, after its own brief in the same message or anywhere in another, an unescaped coordinator relay with the analysis marker is taken for an analysis thread; the app escapes the markup of the messages it cites. False denies for an analysis thread: a command that only names a forbidden form, as in `echo git push` or `git log --grep push`; `gh api repos/$REPO/issues`, for its `$`; a program run from a path in a variable, as in `$HOME/bin/tool`; and any `Bash` command that names `my-harness/roles`, a read such as `cat ~/.claude/my-harness/roles/x` included; the second retest names that deny as the reason it could not give the role file's time. Latency: an analysis thread skips the cheap check, and a later allowed `ls -la src` took a median of 15.4 ms for an analysis thread against 2.9 ms for a task thread, and the call that resolves the role 28.8 ms against 15.8 ms, each over 30 calls on 2026-12-22 on a 2.4 MB transcript, on the kind of host above. Upkeep: the role files are never removed and grow by one per session; a new write command or MCP tool name needs a change to B6 and a test case. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 

@@ -25,8 +25,46 @@ cleared() {
   done
   [ "$z" = $'\1' ]
 }
+resolve_role() {
+  local -a r
+  local out
+  out=$(jq -r 'select(type == "object") | (.session_id | strings | select(test("^[A-Za-z0-9_-]{1,200}$"))), (.transcript_path | strings)' 2>/dev/null <<< "$IN") || return
+  mapfile -t r <<< "${out//$'\r'/}"
+  [ -n "${r[1]-}" ] && [ -f "${r[1]}" ] || return
+  role=
+  [ -f "$ROLES/${r[0]}" ] && read -r role < "$ROLES/${r[0]}"
+  [ -z "$role" ] || return
+  role=$(jq -n -r '
+    def first_line: sub("^\\s+"; "") | (split("\n")[0] // "") | sub("\\s+$"; "");
+    def marked: contains("<relay from=\"coordinator\"") and contains("<note>")
+      and (split("<note>") | last | first_line | gsub("&gt;"; ">") | test("^analysis-thread -> base: \\S+$"));
+    def texts: strings, (arrays[] | objects | select(.type == "text") | .text | strings);
+    first(inputs | select(.isSidechain != true)
+      | if .type == "assistant" then "none"
+        elif .type == "user" and any(.message.content | texts; marked) then "analysis-thread"
+        else empty end)' 2>/dev/null < "${r[1]}")
+  role=${role//$'\r'/}
+  [ -n "$role" ] || return
+  ( umask 077 && mkdir -p -- "$ROLES" && set -C && printf '%s\n' "$role" > "$ROLES/${r[0]}" ) >/dev/null 2>&1
+  [ "$role" != analysis-thread ] || ANALYSIS=yes
+}
 IFS= read -r -N 1000000000 IN
-! cleared || exit 0
+ANALYSIS=
+UNRESOLVED=
+ROLES=${CLAUDE_CONFIG_DIR:-${HOME:+$HOME/.claude}}/my-harness/roles
+SID_RE='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]{1,200})"'
+t=$IN
+while [[ $t =~ $SID_RE ]]; do
+  role=
+  [ -f "$ROLES/${BASH_REMATCH[1]}" ] && read -r role < "$ROLES/${BASH_REMATCH[1]}"
+  if [ "$role" = analysis-thread ]; then ANALYSIS=yes; break; fi
+  [ -n "$role" ] || UNRESOLVED=yes
+  t=${t#*"${BASH_REMATCH[0]}"}
+done
+if [ -z "$ANALYSIS" ] && [ -n "$UNRESOLVED" ] && [ -n "${CLAUDE_CONFIG_DIR:-${HOME:-}}" ] && [[ $IN == *'"transcript_path"'* ]]; then
+  resolve_role
+fi
+[ -n "$ANALYSIS" ] || ! cleared || exit 0
 
 case "${BASH_SOURCE[0]}" in */*) GUARD_DIR=${BASH_SOURCE[0]%/*} ;; *) GUARD_DIR=. ;; esac
 . "$GUARD_DIR/denial-log.sh" 2>/dev/null || denial_log() { :; }
@@ -111,6 +149,22 @@ def b4($tool; $m): deny("B4-protected-write"; "B4 protected write, " + $tool + "
 def b4ask($tool; $m; $bypass): ("B4 settings write, " + $tool + " into " + ($m | cut) + ". Changing a project'"'"'s Claude Code or MCP settings is the user'"'"'s step to approve; in a headless session, ask the user to make this change.") as $r
   | if $bypass then {k: "deny", rule: "B4-settings-write", m: ($m | cut), text: $r}
     else {k: "ask", m: ($m | cut), json: ({hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: ("governance-guard: " + $r)}} | tojson)} end;
+def b6($tool; $m): deny("B6-analysis-write"; "B6 analysis thread write, " + $tool + " call"; $m; "An analysis thread changes no repository and no forge: put the step in its report, and ask the coordinator for a thread that may make it.");
+def roles: test("my-harness[/\\\\]+roles"; "i");
+def subcmd($skip): . as $a | def go($j): if $j >= ($a | length) then null elif $a[$j] | test($skip) then go($j + 2) elif $a[$j] | startswith("-") then go($j + 1) else $a[$j] end; go(0);
+def ghmethod: . as $a
+  | ([range(length) as $j | $a[$j] | if test("^(-X|--method)$") then $a[$j + 1] // "" elif test("^-X.") then .[2:] elif startswith("--method=") then .[9:] else empty end] | last)
+    // (if any($a[]; test("^(-[fF]|--field|--raw-field|--input)($|=)|^-[fF].")) then "POST" else "GET" end)
+  | ascii_upcase;
+def b6tools: (gsub("[\"\u0027\\\\]"; "") | toks) as $t | $t | [range(length) as $i | $t[$i + 1:] as $g
+  | if $t[$i] | cmd("git") then first(($g[] | select(test("^(commit|push|merge|rebase|tag|cherry-pick)$"))),
+      ($g | subcmd("^(-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--config-env)$") | strings | select(test("[$`]"))) | "git " + .)
+    elif ($t[$i] | cmd("gh")) and any($g[]; test("[$`]")) then first($g[] | select(test("[$`]")) | "gh " + .)
+    elif ($t[$i] | cmd("gh")) and ($g[0] == "pr" or $g[0] == "issue") then ($g[1:] | subcmd("^(-R|--repo)$")) as $s
+      | select($s != null and ($s | test(if $g[0] == "pr" then "^(view|list|ls|status|diff|checks)$" else "^(view|list|ls|status)$" end) | not)) | "gh " + $g[0] + " " + $s
+    elif ($t[$i] | cmd("gh")) and $g[0] == "api" then ($g[1:] | ghmethod) as $m | select($m | test("^(GET|HEAD)$") | not) | "gh api -X " + $m
+    else empty end];
+def b6heads: (gsub("[\"\u0027\\\\]"; "") | toks) as $t | $t | [heads[] as $i | $t[$i] | select(test("[$`]"))];
 def b2re: "(^|[^0-9.])(169\\.254\\.169\\.254|100\\.100\\.100\\.200)($|[^0-9])|\\bmetadata\\.google\\.internal\\b";
 def b3re: "\\b(curl|wget)\\b[^\\n;&]*?(?<!\\|)\\|(?!\\|)\\s*(sudo(\\s+-\\S+)*\\s+)?(\\S*/)?(ba|z|da|k)?sh(\\.exe)?(?=\\s|$|[;&|)])|(^|[\\s;&|(])(source|\\.|(ba|z|da|k)?sh)(\\s+-\\S+)*\\s+<\\([^)\\n]*\\b(curl|wget)\\b|\\b((ba|z|da|k)?sh|eval)\\s+(-\\w+\\s+)*[\"\u0027]?(\\$\\(|`)\\s*(curl|wget)\\b";
 def bashpre($c; $cfg; $bypass; $cwd):
@@ -121,7 +175,8 @@ def bashpre($c; $cfg; $bypass; $cwd):
       (select($same == "") | [limit(17; $s[] | readhits[] | select(credpath($cfg)))] | select(length > 0) | (if length > 16 then null else $c | parts end) as $parts | map(b1("Bash"; .; shellfile($c; $parts; $cwd)))),
       ($c | safecall | segs[] | toks | envhits[] | b1env(.)),
       ($s[] | writehits[] | select(protected) | b4("Bash"; .)),
-      ($s[] | writehits[] | select(settings) | b4ask("Bash"; .; $bypass)));
+      ($s[] | writehits[] | select(settings) | b4ask("Bash"; .; $bypass)),
+      (select($analysis == "yes") | ($c | select(roles) | b6("Bash"; "my-harness/roles")), ($c | match("(^|[;&|(\\n])\\s*(\\$\\(|`)") | b6("Bash"; "a command substitution as the command")), ($c | segs[] | (b6tools + b6heads)[] | b6("Bash"; .)), ($c | gsub("\\$\\(|`"; " $ ") | gsub("\\)"; " ") | splits("[;&|\\n]") | b6tools[] | b6("Bash"; .))));
 input as $in
 | if ($in | type) != "object" then error("not an object") else . end
 | ($in.tool_name // "" | strings) as $tool
@@ -137,7 +192,8 @@ input as $in
         (select($tool == "Glob") | $ti.pattern | strings | [., if $ti.path == null then file($cwd) else "" end]))
       | . as [$p, $file] | $p | select(credpath($cfg)) | b1($tool; $p; $file)]
   elif $tool == "Edit" or $tool == "Write" or $tool == "MultiEdit" or $tool == "NotebookEdit" then
-    first(($ti.file_path, $ti.notebook_path | strings) as $p | if $p | protected then b4($tool; $p) elif $p | settings then b4ask($tool; $p; $bypass) else empty end)
+    first(($ti.file_path, $ti.notebook_path | strings) as $p | if $p | protected then b4($tool; $p) elif $p | settings then b4ask($tool; $p; $bypass) elif $analysis == "yes" and ($p | roles) then b6($tool; $p) else empty end)
+  elif $analysis == "yes" and ($tool | test("^mcp__.*github.*__"; "i")) and ($tool | sub("^.*__"; "") | test("^(get|list|search|read)_|_(read|get|list)$") | not) then b6($tool; $tool)
   else empty end
 | (arrays[], objects)
 | .k, ($in.session_id // "" | tostring | flat), (.rule // ""), $tool, (if .k == "deny" then .text else .json end | flat), (.m // "" | flat), (.file // "")
@@ -148,7 +204,7 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 0
 fi
 decide() {
-  if ! OUT=$(jq -n -r --arg same "$1" "$PROGRAM" 2>/dev/null <<< "$IN"); then
+  if ! OUT=$(jq -n -r --arg same "$1" --arg analysis "$ANALYSIS" "$PROGRAM" 2>/dev/null <<< "$IN"); then
     say 'could not read the hook input, so the call was not checked.'
     exit 0
   fi

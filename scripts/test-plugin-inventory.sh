@@ -133,8 +133,8 @@ for skill in "$DIR"/../plugins/*/skills/*/SKILL.md; do
   check "$rel description is present and holds no < or >" eval '[ -z "$tags" ]'
 done
 MH_DESCRIPTION=$(jq -r '.description' "$DIR/../plugins/my-harness/.claude-plugin/plugin.json" 2>/dev/null | tr -d '\r')
-names_shipped() { local part; for part in 'Thirteen skills (' 'glossaries' 'experiment monitoring' 'baseline selection' 'pull request comments' 'pictures' 'two agents for the subagent path'; do grep -q -F -- "$part" <<< "$MH_DESCRIPTION" || return 1; done; }
-check "the my-harness description names its thirteen skills, glossaries, experiment monitoring, baseline selection, pull request comments and pictures included" names_shipped
+names_shipped() { local part; for part in 'Fourteen skills (' 'glossaries' 'experiment monitoring' 'baseline selection' 'pull request comments' 'pictures' 'analysis work' 'two agents for the subagent path'; do grep -q -F -- "$part" <<< "$MH_DESCRIPTION" || return 1; done; }
+check "the my-harness description names its fourteen skills, glossaries, experiment monitoring, baseline selection, pull request comments, pictures and analysis work included" names_shipped
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
