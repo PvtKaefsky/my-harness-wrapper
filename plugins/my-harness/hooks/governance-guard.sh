@@ -39,9 +39,10 @@ resolve_role() {
     def marked: contains("<relay from=\"coordinator\"") and contains("<note>")
       and (split("<note>") | last | first_line | gsub("&gt;"; ">") | test("^analysis-thread -> base: \\S+$"));
     def texts: strings, (arrays[] | objects | select(.type == "text") | .text | strings);
-    first(foreach (inputs | select(.isSidechain != true)) as $e (false;
-      . or any($e | select(.type == "user") | .message.content | texts; marked);
-      if $e.type == "assistant" then (if . then "analysis-thread" else "none" end) else empty end))' 2>/dev/null < "${r[1]}")
+    first(inputs | select(.isSidechain != true)
+      | if .type == "assistant" then "none"
+        elif .type == "user" and any(.message.content | texts; marked) then "analysis-thread"
+        else empty end)' 2>/dev/null < "${r[1]}")
   role=${role//$'\r'/}
   [ -n "$role" ] || return
   ( umask 077 && mkdir -p -- "$ROLES" && set -C && printf '%s\n' "$role" > "$ROLES/${r[0]}" ) >/dev/null 2>&1

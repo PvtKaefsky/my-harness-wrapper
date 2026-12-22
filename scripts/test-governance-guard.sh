@@ -207,14 +207,18 @@ opening t-10 "$PLAIN" "$ASSISTANT"
 check 'B6 role: the marker in the hook input prompt only -> none, the prompt not consulted' \
   eval 'allowed "$(call t-10 | jq -c --arg p "$(wake hi "$MARK")" ".prompt = \$p")" && role t-10 none'
 
-opening u-2 "$BRIEF" "$PLAIN"
+opening u-2 "$BRIEF" "$PLAIN" "$PLAIN" "$PLAIN"
 check 'B6 role: no transcript_path -> allowed, nothing recorded' open "$(call u-2 | jq -c 'del(.transcript_path)')" u-2
 check 'B6 role: a missing transcript -> allowed, nothing recorded' open "$(call u-2 | jq -c '.transcript_path += ".gone"')" u-2
-check 'B6 role: a transcript with no assistant entry -> allowed, nothing recorded' open "$(call u-2)" u-2
+check 'B6 role: four opening messages with the brief, no assistant entry -> analysis-thread, git push denied' on u-2
+opening u-4 "$PLAIN" "$PLAIN" "$PLAIN" "$PLAIN"
+check 'B6 role: four opening messages without the brief, no assistant entry -> allowed, nothing recorded' open "$(call u-4)" u-4
 opening u-3 "$PLAIN" '{"type":"user","mess' "$ASSISTANT"
 check 'B6 role: a transcript unreadable before its first assistant entry -> allowed, nothing recorded' open "$(call u-3)" u-3
-opening u-2 "$BRIEF" "$PLAIN" "$ASSISTANT"
-check 'B6 role: the next call, with the assistant entry written -> analysis-thread' on u-2
+opening u-4 "$PLAIN" "$BRIEF"
+check 'B6 role: the next call, with the brief written -> analysis-thread' on u-4
+opening a-6 "$BRIEF" '{"type":"user","mess' "$ASSISTANT"
+check 'B6 role: the brief before an unreadable line -> analysis-thread' on a-6
 opening t-1 "$BRIEF" "$ASSISTANT"
 opening a-1 "$TASK" "$ASSISTANT"
 check 'B6 role: roles directory that cannot be made -> git push still denied' \

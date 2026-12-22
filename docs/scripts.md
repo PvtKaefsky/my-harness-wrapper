@@ -3209,14 +3209,15 @@ command.
 
 The guard resolves a session's role at its first guarded call, before the
 cheap check, and judges that call under it. It reads the transcript the hook
-input's `transcript_path` names, and stops at the first assistant entry.
+input's `transcript_path` names, and stops at the marked brief or at the first
+assistant entry, whichever comes first.
 
 | Step | What it does |
 | --- | --- |
 | Input | Reads `session_id` and `transcript_path` from the hook input with `jq`. A `session_id` outside `[A-Za-z0-9_-]`, or longer than 200 characters, records nothing. The input's `prompt` is not read. |
 | The opening | The user messages before the first assistant entry, as string content or text blocks. Entries with `isSidechain` `true` are skipped. |
 | The brief | In a message that holds both `<relay from="coordinator"` and `<note>`, the text after the last `<note>`. A message without both holds no brief. |
-| The role | `analysis-thread` where the first non-blank line of a brief, with `-&gt;` read as `->`, is `analysis-thread -> base: <branch>`; `none` otherwise. |
+| The role | `analysis-thread` where the first non-blank line of a brief, with `-&gt;` read as `->`, is `analysis-thread -> base: <branch>`, with or without an assistant entry after it; `none` where the first assistant entry comes with no such brief before it. |
 | The record | Writes the role to `my-harness/roles/<session id>` under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, with `umask 077` and `set -C`. A recorded role is never rewritten. A role that cannot be written still decides the call. |
 | Carriage returns | Removed from `jq`'s output before the file is named, so a `jq` that ends lines with CRLF names the file by the session id alone. |
 
@@ -3224,9 +3225,9 @@ The guard records nothing, judges the call without B6 and resolves again at
 the next guarded call where any of these holds:
 
 - the input names no transcript, or the file is missing;
-- a line before the first assistant entry does not parse; where the line is
-  complete, this keeps B6 off for the whole session;
-- the transcript has no assistant entry yet;
+- a line before both the marked brief and the first assistant entry does not
+  parse; where the line is complete, this keeps B6 off for the whole session;
+- the transcript holds neither the marked brief nor an assistant entry yet;
 - `jq` is absent, or both `CLAUDE_CONFIG_DIR` and `HOME` are unset or empty.
 
 The role files are never removed.
@@ -4409,7 +4410,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 
 | Script | What it checks |
 | --- | --- |
-| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. The role's cases, each on a written transcript: the brief in the first of four opening messages, deep in project context with `-&gt;`, in the second and in the last of three records `analysis-thread` and denies `git push` on that call; a task thread's brief, and the marker after the first assistant entry, in a tool result, in a sidechain entry, in a cited user message, off the brief's first line, in a named file, without a coordinator relay or only in the hook input's `prompt` record `none`; no `transcript_path`, a missing file, an unreadable line and no assistant entry record nothing, and the next call resolves; a recorded role is never rewritten; an unsafe session id and an unset config directory record nothing; an unwritable role directory still denies; a `jq` printing CRLF still names the file by the session id. B6's cases: each forbidden command and MCP write tool denied for an analysis thread and allowed for a task thread and an unrecorded session, the read-only commands and MCP tools allowed, role-file writes denied, the deny line naming the command, a nested `session_id` of the other role, and no script registered on `UserPromptSubmit`. |
+| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. The role's cases, each on a written transcript: the brief in the first of four opening messages, deep in project context with `-&gt;`, in the second and in the last of three, with no assistant entry yet, and before an unreadable line records `analysis-thread` and denies `git push` on that call; a task thread's brief, and the marker after the first assistant entry, in a tool result, in a sidechain entry, in a cited user message, off the brief's first line, in a named file, without a coordinator relay or only in the hook input's `prompt` record `none`; no `transcript_path`, a missing file, an unreadable line, and an opening with neither the brief nor an assistant entry record nothing, and the next call resolves; a recorded role is never rewritten; an unsafe session id and an unset config directory record nothing; an unwritable role directory still denies; a `jq` printing CRLF still names the file by the session id. B6's cases: each forbidden command and MCP write tool denied for an analysis thread and allowed for a task thread and an unrecorded session, the read-only commands and MCP tools allowed, role-file writes denied, the deny line naming the command, a nested `session_id` of the other role, and no script registered on `UserPromptSubmit`. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, the cases that write no line, and one line with rule `B6-analysis-write` and `matched` `git push` for a B6 denial of `git push origin HEAD`. |
 | `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its fourteen skills, glossaries, experiment monitoring, baseline selection, pull request comments, pictures and analysis work among them, and its two agents. |
 | `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. |
