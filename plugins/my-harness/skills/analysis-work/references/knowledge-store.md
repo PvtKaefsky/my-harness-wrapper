@@ -32,7 +32,7 @@ Retrieval goes from `MEMORY.md` to the `kb-*` files to `kb/INDEX.md`, plus `grep
 
 - The store changes, moves and deletes only `kb-*` memory files and files under `kb/`. Nothing outside the store's own files is moved or deleted.
 - The store reads other memory notes and the files the user uploaded, and never changes them. A conflict with one is reported to the user.
-- The store does not edit `MEMORY.md`. Where `MEMORY.md` does not point to a `kb-*` file, the pass reports it to the user.
+- One exception: a curation pass adds, updates or removes its own `kb-*` pointer lines in `MEMORY.md`, and leaves every other line alone.
 
 ## Facts about code
 
@@ -62,7 +62,7 @@ A curation pass runs these steps in order:
 
 1. Archive: move each unindexed file, judged against `kb/INDEX.md` as it stands when the pass starts, and each `kb/active/<slug>/` that has ended, under "The archive".
 2. Delete what has passed its age: each archive folder older than 30 days.
-3. Rebuild `kb/INDEX.md` from the folders and files left under `kb/active/`, and update the `kb-*` summaries. A pass never removes a decision from `kb-decisions.md` or a history entry from `kb-state.md`.
+3. Rebuild `kb/INDEX.md` from the folders and files left under `kb/active/`, and update the `kb-*` summaries and their pointer lines in `MEMORY.md`. A pass never removes a decision from `kb-decisions.md` or a history entry from `kb-state.md`.
 4. Check the store:
    - every index entry resolves to a file or folder that exists;
    - every `kb/` file is indexed, a file under `kb/archive/` through the archive's row;
@@ -70,7 +70,7 @@ A curation pass runs these steps in order:
    - `MEMORY.md` stays within its budget, under 200 lines and 25 KB, and points to each `kb-*` file.
 5. Report each check's result, and each change the pass made.
 
-A check that fails is fixed in the same pass where the fix lies in the store's own files; otherwise the pass reports it to the user.
+A check that fails is fixed in the same pass where the fix lies in the store's own files or its pointer lines in `MEMORY.md`; otherwise the pass reports it to the user.
 
 ## Seeding
 
@@ -78,4 +78,9 @@ The first curation pass builds the store from the default branch `main`, its doc
 
 ## Where a step cannot be done
 
-The tools that write, move and delete project memory files and project files, and whether those files show in the Project's Context tab, are not established. Where a write, move or deletion is refused, the thread does what it can and lists for the user what it could not do: the files to write, move or delete by hand, each with its path and its intended content or destination.
+The project memory tools list, read, write, append, replace and delete. They have no search and no rename, and a size cap whose number they do not state. Two refusals are known:
+
+- a write of a file as new where the file exists;
+- a deletion with an outdated version of the file.
+
+After either refusal, the thread reads the file again and works from its current version. Where any other write, move or deletion is refused, the thread does what it can and lists for the user what it could not do: the files to write, move or delete by hand, each with its path and its intended content or destination.
