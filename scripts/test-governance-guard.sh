@@ -86,14 +86,14 @@ deny_text 'false heredoc' "(( 1 $HD ))"$'\nenv' "cat <<$Q$HD"$'\nenv' "x=\$(cat 
 deny_text 'substitution' 'echo `env`' 'echo "a;$(env)"' 'echo "a;`env`"' $'cat <<X\n$(env)\nX' 'echo "$(echo "a;b"; env)"' 'echo "$(env)" '"'a;b'"
 deny_text 'string operand' "ssh h 'x; env'" "cat $HD | bash"$'\nenv\nX' $'bash <<X\nenv\nX' "ba\"sh\" -c 'x; env'" "b\\ash -c 'x; env'" $'ba\\\nsh -c \'x; env\'' \
   "/usr/bin/python3.11 -c 'x; env'" "C:/Git/bin/bash.exe -c 'x; env'" "'C:\\Git\\bin\\bash.exe' -c 'x; env'" "cat > f $HD"$'\nenv\nX\n. ./f' "cat > f $HD"$'\nenv\nX\nif true; then . ./f; fi' "cat > f $HD"$'\nenv\nX\nA=1 command . ./f'
-for w in sh bash zsh dash ksh pwsh powershell cmd eval source ssh su xargs watch parallel trap python perl ruby php node awk docker podman; do deny_text 'string operand' "$w 'x; env'"; done
-deny_text 'quoted assignment' "IFS=';' env" 'A="x ;" env' "A='a && ' B+=';' env" "A='x > y;' env" $'A=\'x\ny;\' env' 'A="x \" ;" env' $'echo \'a\\\'\nenv' "A=a\\ \\;' ;' env"
+for w in sh bash zsh dash ash ksh csh tcsh fish '$SHELL -c' '${SHELL} -c' '"$SHELL" -c' '${SHELL-bash} -c' '${SHELL/x/y} -c' pwsh powershell cmd eval source ssh su xargs watch parallel trap python perl ruby php node awk gawk mawk nawk 'flock l -c' docker podman; do deny_text 'string operand' "$w 'x; env'"; done
+deny_text 'quoted assignment' "IFS=';' env" 'A="x ;" env' "A='a && ' B+=';' env" "A='x > y;' env" $'A=\'x\ny;\' env' 'A="x \" ;" env' $'echo \'a\\\'\nenv' "A=a\\ \\;' ;' env" 'A+=1 env; echo fish'
 deny_text 'string operand' ">f . /dev/stdin $HD"$'\nenv\nX' "A+='x y' . /dev/stdin $HD"$'\nenv\nX' "A=\"\$(true) x\" . /dev/stdin $HD"$'\nenv\nX' \
   "A=1 0$HD . /dev/stdin"$'\nenv\nX' "{fd}$HD . /dev/fd/10"$'\nenv\nX' "A=\$'x y' . /dev/stdin $HD"$'\nenv\nX' "A=\${v:-x y} . /dev/stdin $HD"$'\nenv\nX' "command -p . /dev/stdin $HD"$'\nenv\nX'
 allow_text 'quoted text' "cat > a $HD"$'\nRun it with `env -i`, then read the log.\nX' "cat > a $HD"$'\nit\'s `printenv`\nX' "cat >> a <<-'X'"$'\n\tRun `env -i`.\n\tX' \
   "grep -n 'env|printenv' docs/x.md" 'grep -n "env|printenv" docs/x.md' "echo 'a;env'" $'echo \'a\nenv\n\'' $'echo "a\nenv\n"' 'ls # ; env' $'# it\'s; env\nls' \
   $'cat > a <<\\X\nenv\nX' $'cat > a <<"X"\nenv\nX' "cat $HD <<'Y'"$'\nenv\nX\nenv\nY\nls' "git commit -m \"\$(cat $HD"$'\nit\'s "x"; run `env -i`\nX\n)"' \
-  "cat > a.sh $HD"$'\nbash x\nenv\nX' "x=\"\$(pwd)\"; echo '; env'" 'echo "$(basename "$PWD")"; echo "; env"'
+  "grep 'SHELL|env' Makefile"'$SHELL -c '"'ls | wc -l'" "cat > a.sh $HD"$'\nbash x\nenv\nX' "x=\"\$(pwd)\"; echo '; env'" 'echo "$(basename "$PWD")"; echo "; env"'
 
 EQ="$WORK/eq"
 mkdir -p "$EQ/sub" "$EQ/a b/sub"
@@ -293,6 +293,7 @@ check 'B6 quoted heredoc, allow analysis thread Bash: a document naming git push
 check 'B6 quoted heredoc, deny analysis thread Bash: git push piped to bash' denied "$(who a-1 Bash command "cat $HD | bash"$'\ngit push\nX')" B6
 for c in 'git push origin x' '"git" push' "g='git'; \$g push" 'g=git; $g push' 'bash -c "git push"' "bash -c 'x|\$g push'" 'eval "git push"' 'gh pr merge 5' 'gh api repos/o/r/issues -f title=x' \
   '"$HOME/bin/tool" x' 'echo "$(git push)"' 'grep x f | xargs git push' 'grep -rn "gh pr merge" docs/' "grep -E 'x|gh pr merge' docs/" "git -C 'a;b' \$c" 'A="x ;" $g push' "flock l -c 'true; git push'" "flock l -c 'true; g\"\"it push'" \
+  "flock l -c 'git -C \$(pwd) push'" "\$SHELL -c 'x|\$g push'" \
   "gh api repos/o/r/issues/1/comments -X POST -f body='1) read with -X GET'"; do
   check "B6 quoted write, deny analysis thread Bash: $c" denied "$(who a-1 Bash command "$c")" B6
 done

@@ -161,9 +161,9 @@ def quiet: lexer as $lexer
             else .o += "\n" | .body = (.docs != [] and (.joined | not)) end
         end;
       .o // "")] | join("") | swap("+="; "=");
-def runner: "(^|[^\\w.-])(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|eval|source|ssh|su|xargs|watch|parallel|trap|python|perl|ruby|php|node|awk|docker|podman)[\\d.]*(\\.exe)?(?![\\w./-])";
+def runner: "(^|[^\\w.-])(sh|bash|zsh|dash|ash|ksh|csh|tcsh|fish|pwsh|powershell|cmd|eval|source|ssh|su|xargs|watch|parallel|trap|python|perl|ruby|php|node|awk|gawk|mawk|nawk|flock|docker|podman)[\\d.]*(\\.exe)?(?![\\w./-])|(?-i:\\$\\{?!?SHELL\\b)";
 def runs_text: gsub("\\\\\\r?\\n"; "") | test(runner; "i") or (bare | test(runner; "i")) or test("(^|[;&|()`{!\\n]|\\b(if|then|else|elif|do|while|until|time|command|builtin)\\s)\\s*(\\w+=(\"[^\"]*\"|\\$\u0027[^\u0027]*\u0027|\\$\\{[^}]*\\}|\\S)*+\\s+|(\\d+|\\{\\w+\\}|-p)\\s+|\\d*[<>]++&?+\\s*+\\S++\\s+)*[\"\u0027\\\\]?\\.[\"\u0027]?\\s");
-def live: quiet as $q | if $q | runs_text then . else $q end;
+def live: quiet as $q | if $q | runs_text then swap("+="; "=") else $q end;
 def readhits: . as $t | [heads[] as $i | select($t[$i] | cmd("cat|less|more|head|tail|sed|awk|grep|cp|base64|xxd") or test("^(get-content|gc|type)$"; "i"))
   | ($t[$i + 1:] | args) as $g | ($g | map(startswith("-")) | index(false)) as $k
   | (if $t[$i] | cmd("cp") then $g[:-1] elif ($t[$i] | cmd("grep|sed|awk")) and ($g | any(test("^(-e|-f|--regexp|--file)$|^--(regexp|file)="))) then [range($g | length) as $j | select(($j == 0) or ($g[$j - 1] | test("^(-e|-f|--regexp|--file)$") | not)) | $g[$j]]
