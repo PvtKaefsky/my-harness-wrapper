@@ -53,7 +53,7 @@ case $path in
     [ -e "$FIX/wf-error" ] && { echo "gh: Server Error (HTTP 500)" >&2; exit 1; }
     ref=${path##*ref=}
     [ -d "$FIX/wf/$ref" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-    for f in "$FIX/wf/$ref"/*; do jq -n --arg p ".github/workflows/${f##*/}" '{type: "file", path: $p}'; done | jq -s . ;;
+    for f in "$FIX/wf/$ref"/*; do jq -n --arg p ".github/workflows/${f##*/}" --arg t "$([ -d "$f" ] && echo dir || echo file)" '{type: $t, path: $p}'; done | jq -s . ;;
   'repos/{owner}/{repo}/contents/.github/workflows/'*)
     ref=${path##*ref=} name=${path%%\?*}
     cat "$FIX/wf/$ref/${name##*/}" ;;
@@ -332,10 +332,17 @@ run apply pr 7 $L --remove 'x,y'
 expect 'apply refuses to remove a name holding a comma' 1 \
   out 'label x,y -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character' nocall ' -X '
 
-fixture "$HAVE" '[{"name":".."}]'
-run apply pr 7 $L --remove ..
-expect 'apply refuses to remove a name that is a dot segment' 1 \
-  out 'label .. -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character' nocall ' -X '
+for name in . ..; do
+  fixture "$HAVE" "[{\"name\":\"$name\"}]"
+  run apply pr 7 $L --remove "$name"
+  expect "apply refuses to remove a name that is the dot segment [$name]" 1 \
+    out "label $name -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character" nocall ' -X '
+done
+
+fixture "$HAVE" '[{"name":"x\u001by"}]'
+run apply pr 7 $L --remove $'x\ey'
+expect 'apply refuses to remove a name holding an escape character' 1 \
+  out $'label x\ey -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character' nocall ' -X '
 
 fixture "$HAVE"
 run apply issue 3 $L --add hyp/12 --add hyp/0 --add hyp/x
@@ -388,7 +395,20 @@ workflow main README.md 'Runs when labeled'
 run sync $L
 expect 'sync ignores a file that is no workflow' 1 out 'label size/M -> created' nocall 'README.md'
 
+fixture "$HAVE"
+mkdir -p "$FIX/wf/main/nested.yml"
+run sync $L
+expect 'sync ignores a directory in the workflow listing' 1 out 'workflow scan -> complete' \
+  out 'label size/M -> created' nocall 'nested.yml'
+
 HELD='a workflow on the default branch runs on the label event'
+fixture "$HAVE"
+workflow main CI.YML 'on: label'
+run sync $L
+expect 'sync scans a workflow file with an upper-case extension' 1 \
+  out 'workflow .github/workflows/CI.YML at main -> label trigger=0, label test=0, label event=1' \
+  out "label size/M -> refused: $HELD" nocall ' -X '
+
 for wf in 'on: label' 'jobs:'; do
   fixture "$HAVE"
   workflow main label.yml "$wf"

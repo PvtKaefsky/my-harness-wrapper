@@ -111,7 +111,7 @@ pages() {
 encode() { jqr -rn --arg n "$1" '$n | @uri'; }
 
 badname() {
-  [[ -z $1 || $1 == . || $1 == .. || $1 == -* || $1 == *[,$'\n\r\t']* ]] && echo "name is empty, a dot segment, starts with a dash or holds a comma or control character"
+  [[ -z $1 || $1 == . || $1 == .. || $1 == -* || $1 == *[,[:cntrl:]]* ]] && echo "name is empty, a dot segment, starts with a dash or holds a comma or control character"
 }
 
 refusal() {
