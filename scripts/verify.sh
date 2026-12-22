@@ -315,6 +315,42 @@ plugin_version_check() {
     echo "compare the installed version of $id_show against $man_show -> yes, both $(sanitize "$want")"
   fi
 }
+ecc_hooks_check() {
+  local dir="$LIVE_DIR/projects" out rc read what
+  what=$(sanitize "ECC hooks that failed with a SyntaxError in the transcripts of the last 24 hours under $dir")
+  if [ ! -d "$dir" ]; then echo "$what -> none, 0 transcripts read"; return; fi
+  out=$(exec 2>/dev/null; find -L "$dir" -type f -name '*.jsonl' -mmin -1440 | LC_ALL=C TRANSCRIPTS="$dir/" awk '
+    index($0, ENVIRON["TRANSCRIPTS"]) != 1 { unread++; next }
+    {
+      file = $0
+      while ((got = (getline line < file)) > 0) if (index(line, "hook_non_blocking_error")) print line
+      close(file)
+      if (got < 0) unread++; else count++
+    }
+    END { print count + 0; print unread + 0 }' | jq -n -R -r '
+    (now - 86400 | floor | todate) as $since
+    | [inputs | fromjson? | numbers, (objects
+        | select(.timestamp | strings | test("^[0-9T:.-]+Z\\z") and . >= $since)
+        | select(.attachment | objects | .type == "hook_non_blocking_error"
+          and (.stderr | strings | contains("SyntaxError"))
+          and any(.command, .stderr | strings; contains("resolve-ecc-root")))
+        | {timestamp, sessionId, version: (.version | tostring | if test("^[0-9A-Za-z.+-]{1,32}\\z") then . else "unknown" end)})] as $rows
+    | [$rows[] | numbers] as [$count, $unread]
+    | [$rows[] | objects] as $failed
+    | "\($count) transcripts read" + (if $unread > 0 then ", \($unread) unreadable" else "" end),
+      if $failed == [] then empty
+      else "\([$failed[].sessionId] | unique | length) sessions, \($failed | length) records, CLI \([$failed[].version] | unique | join(" ")), the newest at \([$failed[].timestamp] | max)" end'); rc=$?
+  out=${out//$'\r'/}
+  read=${out%%$'\n'*}
+  if [ "$out" != "$read" ]; then
+    echo "FAIL ECC hooks: expected no $what, actual ${out#*$'\n'}; $read"
+    fail=1
+  elif [ "$rc" -ne 0 ] || [ -z "$out" ] || [[ $read == *unreadable ]]; then
+    echo "NOTE $what -> not determined (exit=$rc)${out:+, $out}; not counted into the exit status"
+  else
+    echo "$what -> none, $read"
+  fi
+}
 
 DIAGRAMS_PROBE='import os, sys
 out = os.dup(1)
@@ -800,6 +836,8 @@ else
   echo "FAIL config/plugins.tsv: expected a file at $REPO/config/plugins.tsv, actual absent"
   fail=1
 fi
+
+ecc_hooks_check
 
 git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; REPO_RC=$?
 echo "git -C $REPO rev-parse --git-dir -> exit=$REPO_RC"
