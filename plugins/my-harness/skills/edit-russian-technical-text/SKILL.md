@@ -29,7 +29,8 @@ Where this skill and the `humanizer` skill meet on Russian prose, this skill dec
 | --- | --- | --- |
 | Replace a verbal noun or bureaucratic phrase with a verb. | Сервис осуществляет проверку токена. | Сервис проверяет токен. |
 | Break a chain of genitives. | Проверка корректности заполнения полей формы. | Проверка того, правильно ли заполнены поля формы. |
-| Use the active voice where an actor exists. | Агентом производится запуск сервиса. | Агент запускает сервис. |
+| Use the active voice where an actor exists, except where the next row applies. | Агентом производится запуск сервиса. | Агент запускает сервис. |
+| In text about a person, turn a past-tense verb or another form that agrees in gender with a login or a name into a passive or a noun form, also where the verbal-noun row above would ask for a verb. | Решения утвердил `PvtKaefsky`. | Решения утверждены `PvtKaefsky`. |
 | Drop empty words such as "данный", "является" and "на текущий момент". | Данный модуль на текущий момент является частью ядра. | Сейчас этот модуль входит в ядро. |
 | Drop empty phrases such as "в рамках" and "в целях". | В рамках релиза в целях ускорения сборки включён кэш. | В релизе включён кэш, чтобы ускорить сборку. |
 | Replace a calque from English with the native Russian phrase. | Резервная копия создаётся на ежедневной основе. | Резервная копия создаётся ежедневно. |
