@@ -21,18 +21,30 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/gh" <<'STUB'
 #!/bin/bash
 echo "gh $*" >> "$CALLS"
-path=${!#}
-case "$1 ${2:-}" in
-  "label list") cat "$FIX/labels.json"; exit ;;
-  "label create")
-    [ -e "$FIX/no-create" ] && { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }
-    exit 0 ;;
-  "pr view" | "issue view") cat "$FIX/item.json"; exit ;;
-  "pr edit" | "issue edit") exit 0 ;;
-  "pr diff") cat "$FIX/diff.txt"; exit ;;
-esac
 [ "$1" = api ] || { echo "stub gh: unexpected call" >&2; exit 1; }
+shift
+method=GET path=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -X) method=$2; shift ;;
+    -f | -H) shift ;;
+    *) path=$1 ;;
+  esac
+  shift
+done
+deny() { [ ! -e "$FIX/$1" ] || { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }; }
+page() { jq --argjson n "${path##*=}" '.[($n - 1) * 100:$n * 100]'; }
+case "$method $path" in
+  'POST repos/{owner}/{repo}/labels' | 'PATCH repos/{owner}/{repo}/labels/'*) deny no-create; exit ;;
+  'POST repos/{owner}/{repo}/issues/'[37]/labels) deny no-add; exit ;;
+  'DELETE repos/{owner}/{repo}/issues/'[37]/labels/*) deny no-remove; exit ;;
+  'GET '*) ;;
+  *) echo "stub gh: unexpected method" >&2; exit 1 ;;
+esac
 case $path in
+  'repos/{owner}/{repo}/labels?per_page=100&page='*) page < "$FIX/labels.json" ;;
+  'repos/{owner}/{repo}/pulls/7/files?per_page=100&page='*) jq -R '{filename: .}' "$FIX/diff.txt" | jq -s . | page ;;
+  'repos/{owner}/{repo}/pulls/7' | 'repos/{owner}/{repo}/issues/3') cat "$FIX/item.json" ;;
   'repos/{owner}/{repo}') echo '{"default_branch":"main"}' ;;
   'repos/{owner}/{repo}/commits/'*)
     [ -e "$FIX/no-commit-${path##*/}" ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
@@ -76,7 +88,7 @@ fixture() {
   mkdir -p "$FIX"
   : > "$CALLS"
   printf '%s\n' "$1" > "$FIX/labels.json"
-  printf '{"labels": %s, "headRefOid": "%s", "baseRefName": "release"}\n' "${2:-[]}" "$SHA" > "$FIX/item.json"
+  printf '{"labels": %s, "head": {"sha": "%s"}, "base": {"ref": "release"}}\n' "${2:-[]}" "$SHA" > "$FIX/item.json"
 }
 
 workflow() {
@@ -106,17 +118,18 @@ expect() {
   echo "$label -> $verdict"
 }
 
+R='repos/{owner}/{repo}'
 L='--file '"$WORK/labels.json"
 HAVE='[{"name":"type/feat","color":"A2EEEF","description":"Type feat"},{"name":"type/fix","color":"000000","description":"Type fix"},{"name":"keep-me","color":"111111","description":"Unlisted"},{"name":"size/L","color":"f9c48c","description":"Band L"}]'
 
 fixture "$HAVE"
 run sync $L
 expect 'sync creates missing labels, updates changed ones and leaves unlisted ones' 1 \
-  call 'gh label create size/M --color fef2c0 --description Band M' \
-  call 'gh label create type/fix --color d73a4a --description Type fix --force' \
+  call "gh api -X POST $R/labels -f name=size/M -f color=fef2c0 -f description=Band M" \
+  call "gh api -X PATCH $R/labels/type%2Ffix -f color=d73a4a -f description=Type fix" \
   out 'label type/feat -> unchanged' \
   out 'label agent/reviewed -> refused: name or description refers to AI, an agent, Claude or a model' \
-  nocall 'create type/feat' nocall 'keep-me' nocall 'agent/reviewed' nocall 'delete' nocall 'edit'
+  nocall 'type/feat' nocall 'type%2Ffeat' nocall 'keep-me' nocall 'agent' nocall 'DELETE' nocall '/issues/'
 
 jq '.families[0].labels += [{"name": "keep-me", "description": "Unlisted"}]' "$WORK/labels.json" > "$WORK/nocolour.json"
 fixture "$HAVE"
@@ -127,14 +140,31 @@ expect 'sync reports a listed label without a colour' 1 \
 fixture "$HAVE" '[{"name":"type/fix"},{"name":"size/M"},{"name":"review/escalation"},{"name":"keep-me"}]'
 run apply pr 7 $L --add type/feat --add size/L --remove review/escalation
 expect 'apply replaces the label of each single family and removes a cleared signal' 0 \
-  call 'gh pr edit 7 --add-label=type/feat --add-label=size/L --remove-label=type/fix --remove-label=size/M --remove-label=review/escalation' \
-  nocall 'keep-me' nocall 'label create'
+  call "gh api -X POST $R/issues/7/labels -f labels[]=type/feat -f labels[]=size/L" \
+  call "gh api -X DELETE $R/issues/7/labels/type%2Ffix" call "gh api -X DELETE $R/issues/7/labels/size%2FM" \
+  call "gh api -X DELETE $R/issues/7/labels/review%2Fescalation" nocall 'keep-me' nocall 'name='
+[ "$(grep -n -m1 ' -X POST ' "$CALLS" | cut -d: -f1)" -lt "$(grep -n -m1 ' -X DELETE ' "$CALLS" | cut -d: -f1)" ] || CODE=9
+expect 'apply adds labels before it removes any' 0
+
+fixture "$HAVE" '[{"name":"type/fix"}]'
+touch "$FIX/no-add"
+run apply pr 7 $L --add type/feat --add size/L
+expect 'apply removes no label where the addition fails, and names each label' 1 \
+  out 'label type/feat -> not added: exit=1: HTTP 403: Resource not accessible by integration' \
+  out 'label size/L -> not added: exit=1: HTTP 403: Resource not accessible by integration' \
+  out 'label type/fix -> not removed: the addition failed' out 'labels apply -> refused or failed=3' nocall 'DELETE'
+
+fixture "$HAVE" '[{"name":"type/fix"}]'
+touch "$FIX/no-remove"
+run apply pr 7 $L --add type/feat
+expect 'apply names a label whose removal fails' 1 out 'label type/feat -> added' \
+  out 'label type/fix -> not removed: exit=1: HTTP 403: Resource not accessible by integration' out 'labels apply -> refused or failed=1'
 
 fixture "$HAVE"
 run apply pr 7 $L --add size/L --add size/M
 expect 'apply refuses a second label of one single family in one call' 1 \
   out 'label size/M -> refused: family size already takes size/L in this call' \
-  call 'gh pr edit 7 --add-label=size/L'
+  call "gh api -X POST $R/issues/7/labels -f labels[]=size/L"
 
 fixture "$HAVE"
 run apply pr 7 $L --add agent/reviewed --add wontfix --add unlisted --add type/feat
@@ -142,7 +172,7 @@ expect 'apply refuses attribution, never-apply and unlisted labels' 1 \
   out 'label agent/reviewed -> refused: name or description refers to AI, an agent, Claude or a model' \
   out 'label wontfix -> refused: on the never-apply list' \
   out "label unlisted -> refused: not listed in $WORK/labels.json" \
-  call 'gh pr edit 7 --add-label=type/feat' nocall 'agent/reviewed' nocall 'wontfix'
+  call "gh api -X POST $R/issues/7/labels -f labels[]=type/feat" nocall 'agent/reviewed' nocall 'wontfix'
 
 fixture "$HAVE"
 workflow "$SHA" label.yml 'on:
@@ -155,9 +185,9 @@ jobs:
     runs-on: ubuntu-latest'
 run apply pr 7 $L --add type/feat --add size/L
 expect 'apply refuses every label while a head workflow triggers on labeled' 1 \
-  out 'workflow .github/workflows/label.yml at '"$SHA"' -> label trigger=1, label test=1' \
+  out 'workflow .github/workflows/label.yml at '"$SHA"' -> label trigger=1, label test=1, label event=0' \
   out 'label type/feat -> refused: a workflow triggers on or tests this label' \
-  out 'label size/L -> refused: a workflow triggers on or tests this label' nocall ' edit '
+  out 'label size/L -> refused: a workflow triggers on or tests this label' nocall ' -X '
 
 fixture "$HAVE"
 workflow "$SHA" gate.yml 'on: pull_request
@@ -166,9 +196,9 @@ jobs:
     if: contains(github.event.pull_request.labels.*.name, '"'"'TYPE/FEAT'"'"')'
 run apply pr 7 $L --add type/feat --add size/L
 expect 'apply refuses only the label a workflow tests, matching its name case-insensitively' 1 \
-  out 'workflow .github/workflows/gate.yml at '"$SHA"' -> label trigger=0, label test=1' \
+  out 'workflow .github/workflows/gate.yml at '"$SHA"' -> label trigger=0, label test=1, label event=0' \
   out 'label type/feat -> refused: a workflow triggers on or tests this label' \
-  call 'gh pr edit 7 --add-label=size/L' nocall '--add-label=type/feat'
+  call "gh api -X POST $R/issues/7/labels -f labels[]=size/L" nocall 'type/feat'
 
 mkdir -p "$WORK/badgrep" && printf '#!/bin/bash\nexit 134\n' > "$WORK/badgrep/grep" && chmod +x "$WORK/badgrep/grep"
 : > "$CALLS"
@@ -177,7 +207,7 @@ expect 'apply refuses the label a workflow tests, never-apply and attribution la
   out 'label type/feat -> refused: a workflow triggers on or tests this label' \
   out 'label wontfix -> refused: on the never-apply list' \
   out 'label agent/reviewed -> refused: name or description refers to AI, an agent, Claude or a model' \
-  call 'gh pr edit 7 --add-label=size/L' nocall '--add-label=type/feat' nocall 'wontfix' nocall 'agent/reviewed'
+  call "gh api -X POST $R/issues/7/labels -f labels[]=size/L" nocall 'type/feat' nocall 'wontfix' nocall 'agent/reviewed'
 
 jq '.families[1].labels += [{"name": "size/[L]", "color": "ffffff", "description": "Band [L]"}, {"name": "size/*", "color": "ffffff", "description": "Band *"}]' "$WORK/labels.json" > "$WORK/glob.json"
 for g in 'size/[L]' 'size/*'; do
@@ -188,15 +218,15 @@ jobs:
     if: github.event.label.name == '"'"'size/L'"'"''
   run apply pr 7 --file "$WORK/glob.json" --add "$g"
   expect "apply matches the label [$g] only to itself while a workflow tests size/L" 0 \
-    call "gh pr edit 7 --add-label=$g"
+    call "gh api -X POST $R/issues/7/labels -f labels[]=$g"
 done
 
 fixture "$HAVE"
 workflow "$SHA" ci.yml 'on: push'
 run apply pr 7 $L --add size/L
 expect 'apply refuses nothing while no workflow names a label' 0 \
-  out 'workflow .github/workflows/ci.yml at '"$SHA"' -> label trigger=0, label test=0' \
-  call 'gh pr edit 7 --add-label=size/L'
+  out 'workflow .github/workflows/ci.yml at '"$SHA"' -> label trigger=0, label test=0, label event=0' \
+  call "gh api -X POST $R/issues/7/labels -f labels[]=size/L"
 
 fixture "$HAVE"
 workflow "$SHA" prefix.yml 'on:
@@ -207,7 +237,7 @@ jobs:
     if: startsWith(github.event.label.name, '"'"'size/'"'"')'
 run apply pr 7 $L --add type/feat
 expect 'apply refuses every label while a workflow tests label names other than by a literal compare' 1 \
-  out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' edit '
+  out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' -X '
 
 fixture "$HAVE"
 workflow "$SHA" big.yml "on: pull_request
@@ -218,8 +248,8 @@ jobs:
 $(printf '      - run: echo %06d\n' $(seq 1 8000))"
 run apply pr 7 $L --add type/feat
 expect 'apply refuses every label while a workflow over 64 KiB tests label names near its start' 1 \
-  out 'workflow .github/workflows/big.yml at '"$SHA"' -> label trigger=0, label test=1' \
-  out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' edit '
+  out 'workflow .github/workflows/big.yml at '"$SHA"' -> label trigger=0, label test=1, label event=0' \
+  out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' -X '
 
 for case in "github.event.label.name != 'size/L'" "!contains(github.event.pull_request.labels.*.name, 'size/L')" \
   "github.event.label.name == 'size/L' || true" "github.event['label'].name == 'size/L'"; do
@@ -232,7 +262,7 @@ jobs:
     if: $case"
   run apply pr 7 $L --add type/feat
   expect "apply refuses every label while a labeled workflow tests [$case]" 1 \
-    out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' edit '
+    out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' -X '
 done
 
 fixture "$HAVE"
@@ -241,8 +271,8 @@ workflow release target.yml 'on:
     types: [labeled]'
 run apply pr 7 $L --add size/L
 expect 'apply refuses a label a base-branch workflow triggers on' 1 \
-  out 'workflow .github/workflows/target.yml at release -> label trigger=1, label test=0' \
-  out 'label size/L -> refused: a workflow triggers on or tests this label' nocall ' edit '
+  out 'workflow .github/workflows/target.yml at release -> label trigger=1, label test=0, label event=0' \
+  out 'label size/L -> refused: a workflow triggers on or tests this label' nocall ' -X '
 
 fixture "$HAVE"
 workflow main issues.yml 'on:
@@ -251,19 +281,19 @@ workflow main issues.yml 'on:
     types: [opened]'
 run apply issue 3 $L --add type/feat
 expect 'apply refuses issue labels while a workflow names the issues event' 1 \
-  out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' edit '
+  out 'label type/feat -> refused: a workflow triggers on or tests this label' nocall ' -X '
 
 fixture "$HAVE"
 touch "$FIX/no-commit-$SHA"
 run apply pr 7 $L --add size/L
 expect 'apply refuses labels when the head commit cannot be read' 1 \
-  out 'label size/L -> refused: workflow scan incomplete' nocall ' edit '
+  out 'label size/L -> refused: workflow scan incomplete' nocall ' -X '
 
 fixture "$HAVE"
 workflow main any.yml 'on: { pull_request: { types: [opened, labeled] } }'
 run apply pr 7 $L --add size/L
 expect 'apply refuses every label while a default-branch workflow fires on any label' 1 \
-  out 'label size/L -> refused: a workflow triggers on or tests this label' nocall ' edit '
+  out 'label size/L -> refused: a workflow triggers on or tests this label' nocall ' -X '
 
 fixture "$HAVE" '[{"name":"size/M"}]'
 workflow main ci.yml 'on: push
@@ -272,20 +302,20 @@ jobs:
     if: contains(github.event.pull_request.labels.*.name, '"'"'size/M'"'"')'
 run apply pr 7 $L --add size/L
 expect 'apply refuses a label whose removal a workflow tests' 1 \
-  out 'label size/L -> refused: removing another size label: a workflow triggers on or tests this label' nocall ' edit '
+  out 'label size/L -> refused: removing another size label: a workflow triggers on or tests this label' nocall ' -X '
 
 fixture "$HAVE"
 touch "$FIX/wf-error"
 run apply pr 7 $L --add size/L
 expect 'apply refuses labels when the workflow scan fails' 1 \
-  out 'label size/L -> refused: workflow scan incomplete' nocall ' edit '
+  out 'label size/L -> refused: workflow scan incomplete' nocall ' -X '
 
 fixture "$HAVE"
 touch "$FIX/no-create"
 run apply pr 7 $L --add hyp/12 --add size/L
 expect 'without permission to create labels apply adds only existing ones' 1 \
   out 'label hyp/12 -> refused: missing from the repository and not created: exit=1: HTTP 403: Resource not accessible by integration' \
-  call 'gh pr edit 7 --add-label=size/L'
+  call "gh api -X POST $R/issues/7/labels -f labels[]=size/L"
 run sync $L
 expect 'without permission to create labels sync reports each one' 1 \
   out 'label size/M -> not created: exit=1: HTTP 403: Resource not accessible by integration'
@@ -295,18 +325,23 @@ touch "$FIX/no-create"
 run apply pr 7 $L --add size/M --add size/L
 expect 'a single-family label that cannot be created leaves the family label in place' 1 \
   out 'label size/M -> refused: missing from the repository and not created: exit=1: HTTP 403: Resource not accessible by integration' \
-  out 'label size/L -> already present' nocall ' edit '
+  out 'label size/L -> already present' nocall '/issues/'
 
 fixture "$HAVE" '[{"name":"x,y"}]'
 run apply pr 7 $L --remove 'x,y'
 expect 'apply refuses to remove a name holding a comma' 1 \
-  out 'label x,y -> refused: name is empty, starts with a dash or holds a comma or control character' nocall ' edit '
+  out 'label x,y -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character' nocall ' -X '
+
+fixture "$HAVE" '[{"name":".."}]'
+run apply pr 7 $L --remove ..
+expect 'apply refuses to remove a name that is a dot segment' 1 \
+  out 'label .. -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character' nocall ' -X '
 
 fixture "$HAVE"
 run apply issue 3 $L --add hyp/12 --add hyp/0 --add hyp/x
 expect 'apply creates a pattern label on an issue, scanning the default branch only' 1 \
-  call 'gh label create hyp/12 --color 006b75 --description Works on hypothesis HYP-12' \
-  call 'gh issue view 3 --json labels' call 'gh issue edit 3 --add-label=hyp/12' \
+  call "gh api -X POST $R/labels -f name=hyp/12 -f color=006b75 -f description=Works on hypothesis HYP-12" \
+  call "gh api $R/issues/3" call "gh api -X POST $R/issues/3/labels -f labels[]=hyp/12" \
   out "label hyp/0 -> refused: not listed in $WORK/labels.json" nocall "ref=$SHA" nocall 'ref=release'
 
 git init -q "$WORK/repo" && cd "$WORK/repo" || { echo "git init -> failed, not run"; exit 1; }
@@ -318,26 +353,128 @@ fixture "$HAVE" '[{"name":"area/docs"},{"name":"area/config"}]'
 printf 'config/x\nscripts/y\n' > "$FIX/diff.txt"
 run apply pr 7 $L --areas
 expect 'apply sets the area labels from the pull request diff, not the local checkout' 0 \
-  out 'area labels from gh pr diff 7 -> area/config area/scripts' \
-  call 'gh pr diff 7 --name-only' \
-  call 'gh pr edit 7 --add-label=area/scripts --remove-label=area/docs' \
-  call 'gh label create area/scripts --color 1d76db --description Changes under scripts/'
+  out 'area labels from the files of pull request 7 -> area/config area/scripts' \
+  call "gh api -X POST $R/issues/7/labels -f labels[]=area/scripts" \
+  call "gh api -X DELETE $R/issues/7/labels/area%2Fdocs" \
+  call "gh api -X POST $R/labels -f name=area/scripts -f color=1d76db -f description=Changes under scripts/"
+
+{ seq -f 'other/%g' 1 100; echo docs/z; } > "$FIX/diff.txt"
+run apply pr 7 $L --areas
+expect 'apply reads the second page of the changed files' 0 \
+  out 'area labels from the files of pull request 7 -> area/docs' call "gh api $R/pulls/7/files?per_page=100&page=2" nocall 'page=3'
 
 printf 'docs/z\n' > "$FIX/diff.txt"
 run apply pr 7 $L --areas
 expect 'apply ignores the paths the local HEAD changes' 0 \
-  out 'area labels from gh pr diff 7 -> area/docs' \
-  call 'gh pr edit 7 --remove-label=area/config'
+  out 'area labels from the files of pull request 7 -> area/docs' \
+  call "gh api -X DELETE $R/issues/7/labels/area%2Fconfig"
 
 run apply issue 3 $L --areas
-expect 'apply refuses --areas on an issue' 2 nocall 'issue view'
+expect 'apply refuses --areas on an issue' 2 nocall 'issues/3'
 
 jq 'del(.families[].paths)' "$WORK/labels.json" > "$WORK/nopaths.json"
 fixture "$HAVE" '[{"name":"keep-me"},{"name":"area/docs"}]'
 printf 'config/x\n' > "$FIX/diff.txt"
 run apply pr 7 --file "$WORK/nopaths.json" --areas
 expect 'apply --areas with no path map removes no label' 0 \
-  out 'area labels from gh pr diff 7 -> none' nocall ' edit '
+  out 'area labels from the files of pull request 7 -> none' nocall ' -X '
+
+fixture "$(jq -n '[range(100) | {name: "x\(.)", color: "111111", description: ""}] + [{name: "type/feat", color: "a2eeef", description: "Type feat"}]')"
+run sync $L
+expect 'sync reads the second page of the labels' 1 out 'label type/feat -> unchanged' call "gh api $R/labels?per_page=100&page=2" nocall 'page=3'
+
+fixture "$HAVE"
+workflow main README.md 'Runs when labeled'
+run sync $L
+expect 'sync ignores a file that is no workflow' 1 out 'label size/M -> created' nocall 'README.md'
+
+HELD='a workflow on the default branch runs on the label event'
+for wf in 'on: label' 'jobs:'; do
+  fixture "$HAVE"
+  workflow main label.yml "$wf"
+  run sync $L
+  expect "sync creates and updates no label while the default branch holds [$wf]" 1 out "label size/M -> refused: $HELD" \
+    out "label type/fix -> refused: $HELD" out 'label type/feat -> unchanged' nocall ' -X '
+done
+
+fixture "$HAVE"
+touch "$FIX/wf-error"
+run sync $L
+expect 'sync creates and updates no label while the workflow scan is incomplete' 1 \
+  out 'label size/M -> refused: workflow scan incomplete' out 'label type/fix -> refused: workflow scan incomplete' nocall ' -X '
+
+fixture "$HAVE"
+workflow main label.yml 'on: label'
+run apply pr 7 $L --add type/feat --add size/M
+expect 'apply adds an existing label and creates none while a default-branch workflow runs on label' 1 \
+  out "label size/M -> refused: missing from the repository and not created: $HELD" \
+  call "gh api -X POST $R/issues/7/labels -f labels[]=type/feat" nocall 'name='
+
+fixture "$HAVE"
+workflow "$SHA" label.yml 'on: label'
+run apply pr 7 $L --add size/M
+expect 'apply creates a label while only the head holds a workflow on label' 0 out 'label size/M -> created' out 'label size/M -> added'
+
+on_block() {
+  local label=$1 trigger=$2 event=$3 want=1 result='refused: a workflow triggers on or tests this label'
+  fixture "$HAVE"
+  workflow main on.yml "$4"
+  run apply issue 3 $L --add hyp/12
+  case $trigger$event in
+    00) want=0 result=created ;;
+    01) result="refused: missing from the repository and not created: $HELD" ;;
+  esac
+  expect "on block: $label" "$want" out "label hyp/12 -> $result" \
+    out "workflow .github/workflows/on.yml at main -> label trigger=$trigger, label test=0, label event=$event"
+}
+on_block 'labeled in comments, a step name and issues in permissions do not count' 0 0 $'# runs when labeled\non: # labeled\n  push: # unlabeled, issues\n# labeled\npermissions:\n  issues: write\njobs:\n  x:\n    steps:\n      - name: list labeled items\n        run: gh issue list'
+on_block 'an input named label or issues does not count' 0 0 $'on:\n  workflow_dispatch:\n    inputs:\n      label:\n        description: Don\'t use [x], use "a: b"\n      issues:\n        type: string\njobs:'
+on_block 'an input named label in braces does not count' 0 0 'on: { workflow_dispatch: { inputs: { label: { type: string } } }, push: { branches: ["x}"] } }'
+on_block 'cron and glob strings can be read' 0 0 $'on:\r\n  schedule:\r\n    - cron: \'0 0 * * *\' # labeled\r\n  push:\r\n    branches: [\'v*\', "!x"]\r\njobs:\r'
+on_block 'a double-quoted key' 1 0 $'"on":\n  pull_request:\n    types: ["labeled"]'
+on_block 'a single-quoted key' 1 0 $'\'on\' :\n  pull_request:\n    types:\n    - unlabeled'
+on_block 'the block goes on after a blank line, a comment and items in column 0' 1 0 $'on:\n- push\n\n# x\n- issues\njobs:'
+on_block 'the block ends at the next key in column 0' 0 0 $'on:\n- push\nenv:\n  label: labeled'
+on_block 'label as a scalar' 0 1 'on: label # x'
+on_block 'label as a scalar on the next line' 0 1 $'on:\n  "label"'
+on_block 'label in a list' 0 1 $'on: [push,\n  \'label\']'
+on_block 'label as an item' 0 1 $'on:\n  - push\n  - label'
+on_block 'label as a key' 0 1 $'on:\n    push:\n        branches: [a]\n    label :\n        types: [created]'
+on_block 'label as a key in braces' 0 1 $'on:\n  { push: { branches: [a, b] }, label: { types: [created] } }'
+on_block 'issues as a key' 1 0 $'on:\n  issues:\n    types: [opened]'
+on_block 'no on key counts as triggering' 1 1 $'name: x\njobs:'
+on_block 'two on keys count as triggering' 1 1 $'on: push\n"on": push'
+on_block 'an empty block counts as triggering' 1 1 $'on:\njobs:'
+on_block 'an alias counts as triggering' 1 1 $'x: &a [labeled]\non:\n  pull_request:\n    types: *a'
+on_block 'an explicit key counts as triggering' 1 1 $'on:\n  push:\n  ? label'
+on_block 'an anchored event counts as triggering' 1 1 'on: [push, &a label]'
+on_block 'a map in a list counts as triggering' 1 1 'on: [push, { label: { types: [created] } }]'
+on_block 'a map in an item counts as triggering' 1 1 $'on:\n  - push\n  - { label: { types: [created] } }'
+on_block 'a quote inside plain text hides no event' 0 1 $'on: {push: {branches: [a \']}, label: null, release: {branches: [b \']}}'
+on_block 'a quote inside plain text hides no labeled type' 1 0 $'on: {pull_request: {branches: [a \'], types: [labeled], paths: [b \']}}'
+on_block 'a quote after a colon inside plain text counts as triggering' 1 1 "on: {push: {branches: [a:'b]}, label: {types: [c:']}}"
+on_block 'a Unicode line separator counts as triggering' 1 1 $'on:\n  push: # x\xe2\x80\xa8  label:'
+on_block 'a Unicode next line counts as triggering' 1 1 $'on:\n  push: # x\xc2\x85  label:'
+on_block 'a wide space before # starts no comment' 0 1 $'on: {push: null, x: a\xe3\x80\x80#, label: null,\n  y: null}'
+on_block 'a merge key counts as triggering' 1 1 $'on:\n  <<: {label: null}\n  push:'
+on_block 'an escaped key beside an on line inside a string counts as triggering' 1 1 $'name: "x\non: push\ny"\n"o\\u006E": label'
+on_block 'an aliased key beside an on line inside a string counts as triggering' 1 1 $'k: &a on\nname: "x\non: push\ny"\n*a : label'
+on_block 'a map after a document marker counts as triggering' 1 1 $'--- {name: "x\non: push\ny", "o\\x6e": label}'
+on_block 'a document marker alone can be read' 0 0 $'---\non: push'
+on_block 'a block over 16 KiB counts as triggering' 1 1 "on: [$(printf 'push, %.0s' {1..3000})push]"
+on_block 'a line of a list that starts with a quote after plain text counts as triggering' 1 1 $'on: [push\n  \', label, a \']'
+on_block 'a line of a list that starts with a dash and a quote after plain text counts as triggering' 1 1 $'on: {push: {branches: [a\n    - \']}, label: null, release: {branches: [b \']}}'
+on_block 'quoted items and keys after a closed list can be read' 0 0 $'on:\n  push:\n    branches: [main]\n    paths:\n      - \'a/**\'\n      - "b"\n  "release":'
+on_block 'closing brackets before their opening ones count as triggering' 1 1 $'on:\n  workflow_dispatch:\n    inputs: { x: a }\n    y: a ]]\n  pull_request: {branches: [a\n      - \'], types: [labeled], paths: [b \']}\n  schedule: b [['
+on_block 'a quote right after a colon counts as triggering' 1 1 $'on: {"push":\'x} # \', label: }'
+on_block 'a byte order mark before the key' 0 0 $'\xef\xbb\xbfon: push'
+on_block 'a # right after a closing quote counts as triggering' 1 1 $'on: \'label\'# x'
+on_block 'a # inside quotes counts as triggering' 1 1 $'on:\n  push:\n    branches: ["a # b"]'
+on_block 'a # after a doubled quote counts as triggering' 1 1 $'on: { push: { branches: [\'a\'\' # b\'] }, label: }'
+on_block 'an escape in double quotes counts as triggering' 1 1 'on: "lab\u0065l"'
+on_block 'a string over two lines counts as triggering' 1 1 $'on:\n  push:\n    branches: ["a\n      b"]'
+on_block 'a bracket closed in column 0 counts as triggering' 1 1 $'on: [\n  push,\nlabel\n]'
+on_block 'an item on the line after its dash counts as triggering' 1 1 $'on:\n  - push\n  -\n    label'
 
 fixture '[]'
 run sync --file "$REAL"
