@@ -8,7 +8,7 @@ tested() { if [ "$1" "$2" ]; then echo "test $1 ${3-$2} -> yes"; else echo "test
 run() { echo "\$ $*"; "$@" 2>&1; echo "exit=$?"; }
 sanitize() { local LC_ALL=C; set -- "${1//$'\n'/ }"; printf '%s' "${1//[[:cntrl:]]/?}"; }
 cap() { local LC_ALL=C; set -- "${1%%$'\n'*}"; printf '%s' "${1:0:120}"; }
-lower() { local LC_ALL=C; printf '%s' "${1,,}"; }
+lower() { local LC_ALL=C; printf '%s' "${1,,[ABCDEFGHIJKLMNOPQRSTUVWXYZ]}"; }
 line_count() {
   local -a lines=()
   [ -z "$1" ] || mapfile -t lines <<< "${1%$'\n'}"
