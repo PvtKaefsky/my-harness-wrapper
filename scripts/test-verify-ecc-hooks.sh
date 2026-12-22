@@ -22,7 +22,8 @@ check() {
 }
 
 {
-  printf 'set -uo pipefail\nfail=0\nLIVE_DIR=$1\n'
+  sed -n '/^set -/p' "$VERIFY"
+  printf 'fail=0\nLIVE_DIR=$1\n'
   sed -n -e '/^sanitize() {.*}$/p' -e '/^ecc_hooks_check() {$/,/^}$/p' "$VERIFY"
   printf 'PS4='\''+$BASHPID '\''\n[ -z "${TRACE:-}" ] || { exec 9> "$TRACE"; BASH_XTRACEFD=9; set -x; }\necc_hooks_check\n{ set +x; } 2>/dev/null\necho "fail=$fail"\n'
 } > "$WORK/step.sh"
@@ -115,6 +116,16 @@ transcripts
 step
 check "a version or a time of another form is not printed" reports "1 sessions, 2 records, CLI unknown, the newest at $NOW; 1 transcripts read"
 
+failed "$NOW" s "$(printf '%033d' 0)" > "$FILE"
+step
+check "a version of 33 characters is not printed" reports "1 sessions, 1 records, CLI unknown, the newest at $NOW; 1 transcripts read"
+failed "$NOW" s "$(printf '%032d' 0)" > "$FILE"
+step
+check "a version of 32 characters is printed" reports "1 sessions, 1 records, CLI $(printf '%032d' 0), the newest at $NOW; 1 transcripts read"
+{ failed "$NOW" s 2.1.353 | jq -c 'del(.version)'; failed "$NOW" s 2.1.353 | jq -c '.version = 2'; } > "$FILE"
+step
+check "a record without a version text gives unknown" reports "1 sessions, 2 records, CLI unknown, the newest at $NOW; 1 transcripts read"
+
 CONFIG="$WORK/absent"
 step
 check "no projects directory gives no FAIL" clean 0
@@ -125,10 +136,13 @@ printf '#!/bin/bash\nexit 3\n' > "$WORK/bin/jq"
 OUT=$(PATH="$WORK/bin:$PATH" STARTED="$WORK/started" "$BASH" "$WORK/step.sh" "$CONFIG" 2>&1)
 undetermined() { [[ $OUT == "NOTE ECC hooks "*" -> not determined (exit=$1)$2; not counted into the exit status"$'\nfail=0' ]]; }
 check "a jq that fails gives a NOTE" undetermined 3 ""
+rm "$WORK/bin/jq"
+printf '#!/bin/bash\n%q "$@"\nexit 4\n' "$(type -P find)" > "$WORK/bin/find"
+failed "$OLD" s 2.1.353 > "$FILE"
+OUT=$(PATH="$WORK/bin:$PATH" STARTED="$WORK/started" "$BASH" "$WORK/step.sh" "$CONFIG" 2>&1)
+check "a find that fails gives a NOTE" undetermined 4 ", 1 transcripts read"
 printf '#!/bin/bash\n%q "$@"\necho %q\necho %q\n' "$(type -P find)" "$WORK/outside.jsonl" "$CONFIG/projects/gone.jsonl" > "$WORK/bin/find"
 failed "$NOW" s 2.1.353 > "$WORK/outside.jsonl"
-rm "$WORK/bin/jq"
-failed "$OLD" s 2.1.353 > "$FILE"
 OUT=$(PATH="$WORK/bin:$PATH" STARTED="$WORK/started" "$BASH" "$WORK/step.sh" "$CONFIG" 2>&1)
 check "a transcript that cannot be read gives a NOTE, and a path outside projects is not read" undetermined 0 ", 1 transcripts read, 2 unreadable"
 

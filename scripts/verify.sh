@@ -334,7 +334,7 @@ ecc_hooks_check() {
         | select(.attachment | objects | .type == "hook_non_blocking_error"
           and (.stderr | strings | contains("SyntaxError"))
           and any(.command, .stderr | strings; contains("resolve-ecc-root")))
-        | {timestamp, sessionId, version: (.version | tostring | if test("^[0-9A-Za-z.+-]{1,32}\\z") then . else "unknown" end)})] as $rows
+        | {timestamp, sessionId, version: ((.version | strings | select(test("^[0-9A-Za-z.+-]{1,32}\\z"))) // "unknown")})] as $rows
     | [$rows[] | numbers] as [$count, $unread]
     | [$rows[] | objects] as $failed
     | "\($count) transcripts read" + (if $unread > 0 then ", \($unread) unreadable" else "" end),
