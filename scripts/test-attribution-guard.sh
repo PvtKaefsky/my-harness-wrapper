@@ -539,5 +539,119 @@ verdict=pass
 if [ "$got" -ne 2 ] || [ "$stray" -ne 0 ] || [ "$(printf '%s\n' "$err" | wc -l)" -ne 2 ] || ! grep -a -q -F -- "$HIDDEN U+0000 on line 3" <<<"$err"; then verdict=FAIL; fails=$((fails + 1)); fi
 echo "$COMMENT -F body=@U+0000.md, stderr holds the two attribution-guard lines only -> expected exit=2 and 0 other lines, actual exit=$got and $stray other lines, $verdict"
 
+printf 'docs: x\n\n%s\n' "$TRAILER_CLAUDE" > message.txt
+jq -n --arg m "$CLEAN
+
+$TRAILER_CLAUDE" '{message:$m,content:"eA=="}' > message.json
+CONTENTS='gh api repos/o/r/contents/a.md'
+while IFS= read -r cmd; do
+  for mark in "$TRAILER_CLAUDE" "$FOOT_BY"; do
+    run_case "added gh write, $cmd, ${mark%%[: ]*}" 2 "$(bash_in "${cmd//@/$CLEAN
+
+$mark
+}")"
+  done
+done <<'EOF'
+gh pr comment 5 --body '@'
+gh pr close 5 --comment '@'
+gh pr close 5 -c '@'
+gh issue close 5 -c '@'
+gh pr reopen 5 --comment '@'
+gh issue reopen 5 -c '@'
+gh.exe pr create --title t --body '@'
+gh.exe api repos/o/r/issues -f body='@'
+"C:/Program Files/GitHub CLI/gh.exe" pr create --title t --body '@'
+"C:\Program Files\GitHub CLI\gh.exe" issue create --title t --body '@'
+'/usr/bin/gh' api repos/o/r/pulls -f body='@'
+gh -R o/r pr create --title t --body '@'
+gh pr -R o/r create --title t --body '@'
+gh --repo o/r issue comment 5 --body '@'
+gh issue --repo="o/r" close 5 --comment '@'
+gh -R "$(cat repo)" pr create --title t --body '@'
+gh pr new --title t --body '@'
+gh issue new --title t --body '@'
+gh pr merge 5 --squash --body "@"
+gh pr revert 5 --body '@'
+gh api repos/o/r/contents/a.md -X PUT -f message="@" -f content=eA==
+gh api "repos/o/r/contents/a.md?a=1&b=2" --raw-field message="@"
+gh api repos/o/r/contents/a.md --jq '.a | .b' --field message="@"
+gh api "repos/o/r/contents/a.md?message=@" --method=DELETE
+gh api repos/$(gh api user | jq -r .login)/r/contents/a.md -f message="@"
+gh api repos/`gh api user | jq -r .login`/r/contents/a.md -f message="@"
+gh api repos/o/r/git/commits -f message="@" -f tree=t
+gh api repos/o/r/git/commits 2>&1 -f message="@" -f tree=t
+gh api repos/o/r/git/commits &>log -f message="@" -f tree=t
+gh api repos/o/r/git/commits -if message="@" -f tree=t
+gh api repos/o/r/merges -f base=main -f head=x -f commit_message='@'
+"C:/Program Files/GitHub CLI/gh.exe" api repos/o/r/merges -f base=main -f commit_message='@'
+EOF
+run_case 'added gh write, gh api .../contents/a.md with the fields on a continued line' 2 "$(bash_in "$CONTENTS \\
+-f message=\"$CLEAN
+
+$TRAILER_CLAUDE\"")"
+for args in 'pr close 5 -F' 'pr reopen 5 -F' 'pr merge 5 -F' 'pr revert 5 -F' 'issue close 5 -F' 'issue reopen 5 -F' '-R o/r pr merge 5 --body-file'; do
+  run_case "added gh write, gh $args by.md" 2 "$(bash_in "gh $args by.md")"
+done
+for args in '-F message=@message.txt' '-Fmessage=@message.txt' '--field message=@message.txt' '--field=message=@message.txt' '--input message.json' '-X PUT --input=message.json'; do
+  run_case "added gh write, gh api .../contents/a.md $args" 2 "$(bash_in "$CONTENTS $args")"
+done
+run_case 'added gh write, gh api .../contents/a.md --input message.json through the delivered hook' 2 "$(bash_in "$CONTENTS --input message.json")" "$MARK" run_hook
+while IFS= read -r cmd; do
+  run_case "permitted neighbour, $cmd" 0 "$(bash_in "${cmd//@/$CLEAN
+
+$TRAILER_CLAUDE
+$FOOT_BY
+}")"
+done <<'EOF'
+echo '@'
+gh pr close 5 --comment 'plain'
+gh pr view 5; echo '@'
+gh.exe pr list; echo '@'
+gh -R o/r pr view 5; echo '@'
+gh pr closed 5 --comment '@'
+gh issue merge 5 --body '@'
+gh api repos/o/r/contents/a.md; echo '@'
+gh api repos/o/r/contents/a.md --jq .content | base64 -d | grep -F '@'
+gh api repos/o/r/contents/a.md --jq '.a -f b'; echo '@'
+gh api repos/o/r/git/commits/abc --jq .message | grep -f p.txt '@'
+gh api repos/o/r/contents/a.md -f message=plain -f content=eA==
+EOF
+run_case 'permitted neighbour, gh api .../contents/a.md, then grep -F on the next line' 0 "$(bash_in "$CONTENTS > a.json
+grep -F '$FOOT_BY' a.json")"
+while IFS= read -r cmd; do
+  run_case "path not scanned, $cmd" 0 "$(bash_in "${cmd//@/$CLEAN
+
+$TRAILER_CLAUDE
+}")"
+done <<'EOF'
+gh release create v1 --notes '@'
+gh api repos/o/r/commits/abc/comments -f body='@'
+gh api graphql -f query='@'
+EOF
+printf '%s "%s" -f message="\n%s\n"' "$CONTENTS" "$(printf '%900000s' '' | sed 's/   /\\"|/g')" "$TRAILER_CLAUDE" > quoted.cmd
+run_case 'added gh write, 900,000 bytes of quoted text before the fields, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' quoted.cmd)" "$MARK" run_timed
+
+printf '%300000s\n' '' | tr ' ' a > clean-300k.txt
+jq -n --rawfile b clean-300k.txt '{body:$b}' > clean-300k.json
+printf '%s%s' "$TRAILER_CLAUDE" "$(cat clean-300k.txt)" > long-hit.md
+CLEAN_COMMENT=$(mcp_in mcp__github__add_issue_comment '' "$REPLY_ARGS" | jq --rawfile b clean-300k.txt '.tool_input.body = $b')
+MARKED_COMMENT=$(jq --arg t "$TRAILER_CLAUDE" '.tool_input.body += $t' <<<"$CLEAN_COMMENT")
+MARKED_COMMAND=$(jq -n --rawfile b clean-300k.txt --arg t "$TRAILER_CLAUDE" '{tool_name:"Bash",tool_input:{command:("gh pr comment 5 --body \"" + $b + $t + "\"")}}')
+CREATED=$(jq -n --rawfile b clean-300k.txt '{hook_event_name:"PostToolUse",tool_name:"mcp__github__create_pull_request",tool_response:{body:$b}}')
+ASSIGNED=$({ grep -o -E '[A-Za-z_]+=' "$GUARD" | tr -d '='; sed -n -E 's/.*(read -r|local) ([A-Za-z_ ]+).*/\2/p' "$GUARD" | tr ' ' '\n'; } | grep -v -x -E 'LC_ALL|IFS|' | sort -u)
+run_inherited() { ( for name in $INHERITED; do export "$name=inherited"; done; exec bash "$GUARD" ); }
+run_inherited_cloud() { ( export CLAUDE_CODE_REMOTE=true; run_inherited ); }
+for INHERITED in BODY DECODED STRIPPED CMD INPUT "$ASSIGNED"; do
+  shown=$INHERITED
+  if [ "$INHERITED" = "$ASSIGNED" ]; then shown="every assigned name, $(wc -l <<<"$ASSIGNED") in all"; fi
+  run_case "inherited $shown, clean 300 KB --body-file" 0 "$(bash_in 'gh pr create --title t --body-file clean-300k.txt')" "$MARK" run_inherited
+  run_case "inherited $shown, clean 300 KB --input" 0 "$(bash_in 'gh api repos/o/r/issues --input clean-300k.json')" "$MARK" run_inherited
+  run_case "inherited $shown, clean 300 KB cloud reply" 0 "$CLEAN_COMMENT" "$MARK" run_inherited_cloud
+  run_case "inherited $shown, 300 KB command with Co-Authored-By" 2 "$MARKED_COMMAND" "$MARK" run_inherited
+  run_case "inherited $shown, 300 KB mcp__github__add_issue_comment with Co-Authored-By" 2 "$MARKED_COMMENT" "$MARK" run_inherited
+done
+run_case 'inherited every assigned name, a matched line of 300 KB' 2 "$(bash_in 'gh pr create --title t --body-file long-hit.md')" "$MARK $TRAILER_CLAUDE" run_inherited
+run_case 'inherited every assigned name, clean 300 KB create response' 0 "$CREATED" "$RESEND" run_inherited
+
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]
