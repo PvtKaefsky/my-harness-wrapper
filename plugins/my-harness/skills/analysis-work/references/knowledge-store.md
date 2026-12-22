@@ -33,7 +33,7 @@ Analysis threads curate it. A Cowork chat keeps none.
 
 ## Ownership
 
-- Only analysis threads write to the store. The coordinator, a combinator thread, a task thread, the deslop thread and a test thread add, change, move and delete nothing in it.
+- Only analysis threads write the knowledge store's own files, which are the `kb-*` memory files, their pointer lines in `MEMORY.md` and the files under `kb/`: the coordinator, a combinator thread, a task thread, the deslop thread and a test thread add, change, move and delete none of them. A note in project memory outside those files is not the store's.
 - The store changes, moves and deletes only `kb-*` memory files and files under `kb/`. Nothing outside the store's own files is moved or deleted.
 - The store reads other memory notes and the files the user uploaded, and never changes them. A conflict with one is reported to the user.
 - One exception: a curation pass adds, updates or removes its own `kb-*` pointer lines in `MEMORY.md`, and leaves every other line alone.
