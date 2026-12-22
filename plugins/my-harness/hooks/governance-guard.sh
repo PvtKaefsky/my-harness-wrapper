@@ -25,8 +25,32 @@ cleared() {
   done
   [ "$z" = $'\1' ]
 }
+resolve_role() {
+  local -a r
+  local out
+  out=$(jq -r 'select(type == "object") | (.session_id | strings | select(test("^[A-Za-z0-9_-]{1,200}$"))), (.transcript_path | strings)' 2>/dev/null <<< "$IN") || return
+  mapfile -t r <<< "${out//$'\r'/}"
+  [ -n "${r[1]-}" ] && [ -f "${r[1]}" ] || return
+  role=
+  [ -f "$ROLES/${r[0]}" ] && read -r role < "$ROLES/${r[0]}"
+  [ -z "$role" ] || return
+  role=$(jq -n -r '
+    def first_line: sub("^\\s+"; "") | (split("\n")[0] // "") | sub("\\s+$"; "");
+    def marked: contains("<relay from=\"coordinator\"") and contains("<note>")
+      and (split("<note>") | last | first_line | gsub("&gt;"; ">") | test("^analysis-thread -> base: \\S+$"));
+    def texts: strings, (arrays[] | objects | select(.type == "text") | .text | strings);
+    first(inputs | select(.isSidechain != true)
+      | if .type == "assistant" then "none"
+        elif .type == "user" and any(.message.content | texts; marked) then "analysis-thread"
+        else empty end)' 2>/dev/null < "${r[1]}")
+  role=${role//$'\r'/}
+  [ -n "$role" ] || return
+  ( umask 077 && mkdir -p -- "$ROLES" && set -C && printf '%s\n' "$role" > "$ROLES/${r[0]}" ) >/dev/null 2>&1
+  [ "$role" != analysis-thread ] || ANALYSIS=yes
+}
 IFS= read -r -N 1000000000 IN
 ANALYSIS=
+UNRESOLVED=
 ROLES=${CLAUDE_CONFIG_DIR:-${HOME:+$HOME/.claude}}/my-harness/roles
 SID_RE='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]{1,200})"'
 t=$IN
@@ -34,8 +58,12 @@ while [[ $t =~ $SID_RE ]]; do
   role=
   [ -f "$ROLES/${BASH_REMATCH[1]}" ] && read -r role < "$ROLES/${BASH_REMATCH[1]}"
   if [ "$role" = analysis-thread ]; then ANALYSIS=yes; break; fi
+  [ -n "$role" ] || UNRESOLVED=yes
   t=${t#*"${BASH_REMATCH[0]}"}
 done
+if [ -z "$ANALYSIS" ] && [ -n "$UNRESOLVED" ] && [ -n "${CLAUDE_CONFIG_DIR:-${HOME:-}}" ] && [[ $IN == *'"transcript_path"'* ]]; then
+  resolve_role
+fi
 [ -n "$ANALYSIS" ] || ! cleared || exit 0
 
 case "${BASH_SOURCE[0]}" in */*) GUARD_DIR=${BASH_SOURCE[0]%/*} ;; *) GUARD_DIR=. ;; esac

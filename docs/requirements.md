@@ -775,7 +775,7 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | The guard uses Bash and `jq` only. | `scripts/test-governance-guard.sh` |
 | `plugins/my-harness/hooks/hooks.json` registers the guard for `PreToolUse` on `Bash`, `Read`, `Grep`, `Glob`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` and `WebFetch`, and on the GitHub MCP write tools. | `scripts/test-governance-guard.sh` |
 | `plugins/my-harness/hooks/hooks.json` holds no `PostToolUse` entry for the guard. | `scripts/test-governance-guard.sh` |
-| A call that the full rules cannot deny or ask about, and that the guard's cheap check clears, returns with no process started beyond the hook's own `bash`: no command substitution, no `jq` and no other program. | `scripts/test-governance-guard.sh` |
+| A call that the full rules cannot deny or ask about, and that the guard's cheap check clears, returns with no process started beyond the hook's own `bash`: no command substitution, no `jq` and no other program. The exceptions are a call of a session with no recorded role whose input names a transcript, and every call of a session recorded as an analysis thread. | `scripts/test-governance-guard.sh` |
 | The cheap check never clears an input the full rules would deny or ask about, and an input it cannot clear runs the full rules. | `scripts/test-governance-guard.sh`, where a corpus of denied and asked inputs covering every rule and both path separators passes through the full rules |
 | Input the guard cannot read, malformed input included, exits 0 with one line on stderr. | `scripts/test-governance-guard.sh` |
 | Each deny line names the rule, what matched, and the next step. | `scripts/test-governance-guard.sh` |
@@ -799,15 +799,20 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | B4: where the hook input's `permission_mode` is `bypassPermissions`, those settings writes are denied with a `governance-guard: B4 settings write, <tool> into <path>` line and logged as rule `B4-settings-write`. | `scripts/test-governance-guard.sh` |
 | B4: `echo hook > .git/hooks/pre-commit` is denied and `echo x > hooks/pre-commit` is allowed; an `Edit` of `.claude/settings.json` with no `permission_mode` asks and an `Edit` of `src/settings.json` is allowed. | `scripts/test-governance-guard.sh` |
 | In a headless `claude -p` session, a B4 settings write does not go through in `default`, `acceptEdits`, `dontAsk` or `bypassPermissions`, with no hang. | verification run |
-| A `my-harness` hook records a session as an analysis thread where `analysis-thread -> base: <base branch>` is the first line of the coordinator's brief in its first message. | `scripts/test-governance-guard.sh`; live trial: pending the hook's fix; in the fourth trial the hook recorded `none` for an analysis thread |
-| The marker quoted in a later message or in a file records no session as an analysis thread. | `scripts/test-governance-guard.sh` |
+| At a guarded call of a session with no recorded role, the guard resolves the role from the opening of the transcript the hook input names: its main-chain user messages before the first main-chain assistant entry, however many there are. | `scripts/test-governance-guard.sh` |
+| The role is `analysis-thread` where, and only where, one of those messages holds the coordinator's relay and the first non-blank line of the relay's brief, the text after its last `<note>`, is `analysis-thread -> base: <base branch>`, with spaces around the line dropped and the arrow plain or stored as `-&gt;`; otherwise it is `none`. | `scripts/test-governance-guard.sh`; live trial: the retest is pending |
+| The marker on another line of the brief, in a message the relay cites, in a message without the relay, in a user message after the opening, in a sidechain entry, in a tool result, in a file or in the hook input's `prompt` makes no session an analysis thread. | `scripts/test-governance-guard.sh` |
+| The call that resolves the role is judged under it, whether or not the role could be written. | `scripts/test-governance-guard.sh` |
 | B6: for a session recorded as an analysis thread, `git commit`, `git push`, `git merge`, `git rebase`, `git tag` and `git cherry-pick` are denied. | `scripts/test-governance-guard.sh` |
 | B6: for a session recorded as an analysis thread, `gh pr` and `gh issue` writes, and `gh api` calls with a writing method, are denied. | `scripts/test-governance-guard.sh` |
 | B6: for a session recorded as an analysis thread, the GitHub MCP write tools are denied. | `scripts/test-governance-guard.sh` |
-| B6 denies nothing for a session not recorded as an analysis thread: a task thread runs the same commands. | `scripts/test-governance-guard.sh` |
-| The role hook `plugins/my-harness/hooks/thread-role.sh`, registered on `UserPromptSubmit`, records a session's role once, as `analysis-thread` or `none`, in the file `my-harness/roles/<session id>` under the Claude config directory; a later message does not change it. | `scripts/test-governance-guard.sh` |
+| B6 denies nothing for a session whose role is not `analysis-thread`, an unresolved role included: a task thread runs the same commands. | `scripts/test-governance-guard.sh` |
+| The guard records a session's role once, as `analysis-thread` or `none`, in the file `my-harness/roles/<session id>` under the Claude config directory, and never rewrites a recorded role. | `scripts/test-governance-guard.sh` |
+| `plugins/my-harness/hooks/hooks.json` registers no hook on `UserPromptSubmit` that records a role. | `scripts/test-governance-guard.sh` |
+| The guard records `analysis-thread` at the guarded call that reads the marked brief in the opening, whether or not the transcript has an assistant entry yet; it records `none` only once the transcript has a main-chain assistant entry. | `scripts/test-governance-guard.sh` |
+| Where the hook input names no transcript, or the transcript is missing, cannot be read, has a line that does not parse before both the marked brief and the first main-chain assistant entry, or holds neither of the two yet, the guard records no role, judges the call by B1 to B4 without B6, and resolves the role again at the next guarded call. | `scripts/test-governance-guard.sh` |
 | B6: for a session recorded as an analysis thread, a `Bash` command that names `my-harness/roles`, and an `Edit` or `Write` into it, are denied. | `scripts/test-governance-guard.sh` |
-| Where `jq` ends its output lines with CRLF, the role hook still names the role file by the session id alone. | `scripts/test-governance-guard.sh` |
+| Where `jq` ends its output lines with CRLF, the guard still names the role file by the session id alone. | `scripts/test-governance-guard.sh` |
 
 ## Denial log
 

@@ -8,15 +8,6 @@
             "command": "printf '%s\\n' 'Delivered configuration, not the user: before the first change or finding, follow the my-harness:task-delegation skill: in a Claude Code Project, take its project path; elsewhere, where a nested-session tool is listed, delegate every part of a coding task to nested sessions; otherwise decide whether the task splits and delegate each subtask to the general agent for its kind.'"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/thread-role.sh\"",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "PreToolUse": [
