@@ -1016,9 +1016,11 @@ Step numbers name the orchestrated path's steps.
   knowledge store's files under `kb/` through the project's file tools,
   starting at `kb/INDEX.md`. They read nothing from project memory, which only
   cloud threads have.
-- Only analysis threads write to the knowledge store: the coordinator, a
-  combinator thread, a task thread, the deslop thread and a test thread add,
-  change, move and delete nothing in it.
+- Only analysis threads write the knowledge store's own files, which are the
+  `kb-*` memory files, their pointer lines in `MEMORY.md` and the files under
+  `kb/`: the coordinator, a combinator thread, a task thread, the deslop
+  thread and a test thread add, change, move and delete none of them. A note
+  in project memory outside those files is not the store's.
 
 ### Order
 
