@@ -15,8 +15,10 @@ thread. An analysis thread analyses, establishes causes, writes reports and
 task prompts, verifies merged changes and curates the knowledge store in the
 Project's memory and files, and changes no repository. The governance guard
 denies its commits, pushes, merges, tags, pull request and issue writes,
-writing `gh api` calls and GitHub MCP writes. The marketplace
-`my-harness-wrapper`, at the repository root, lists it.
+writing `gh api` calls and GitHub MCP writes. Only analysis threads write the
+store's own files; a combinator thread on the user's computer and a test
+thread may read those under `kb/`. The marketplace `my-harness-wrapper`, at
+the repository root, lists it.
 
 One of those skills, `my-harness:decision-records`, sets how a pull request
 records why its change was made. Every pull request a session opens carries a
@@ -57,7 +59,7 @@ repository with its own ADR convention keeps it.
 | `skills/decision-records/templates/` | The Russian templates: `adr.md` for a decision record, and `README.md` for the index, `docs/adr/README.md`. |
 | `skills/pull-request-comments/SKILL.md` | What a session does after it creates a pull request: cloud subscriptions and timed checks, local Auto-fix and its record, listings and review bodies, replies, change requests and held changes, held answers, deletions, and comments on a combined pull request. |
 | `skills/analysis-work/SKILL.md` | The rules of an analysis-only session, a Cowork chat or a Project's analysis thread, carried from the user's Cowork instruction: what is forbidden and allowed, the package checks, reading code at its source, the deliverable and where it goes, what a task prompt contains, the user's decisions, the end of a turn, delegation, other plugins and the check after a merge. |
-| `skills/analysis-work/references/knowledge-store.md` | The knowledge store: its layout in project memory and the project files, retrieval, ownership, facts about code, when it is curated, the archive, the curation pass, seeding, and what a thread lists where a step cannot be done. |
+| `skills/analysis-work/references/knowledge-store.md` | The knowledge store: its layout in project memory and the project files, retrieval in a cloud thread and on the user's computer, ownership and who writes it, facts about code, when it is curated, the archive, the curation pass, seeding, and what a thread lists where a step cannot be done. |
 | `skills/pictures/SKILL.md` | How a session makes a static picture through `diagrams:illustration`: when it applies, who draws, language and hand-over, the render cap and the fallbacks. |
 | `agents/executor.md` | The agent for every coding subtask, in a session with no nested-session tool. |
 | `agents/analyst.md` | The agent for every analysis subtask, in an analysis-only session such as Cowork. |

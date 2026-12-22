@@ -1474,7 +1474,7 @@ Read on 2026-12-15 from the Claude Code docs pages
 | Project instructions limit, reported | The field takes up to 32,768 characters. The harness sets its limit for `config/project-instructions.md` to this figure. | `PvtKaefsky`'s report of 2026-12-17 |
 | What a cloud thread loads | The project's repositories and files, its instructions, the project memory index `MEMORY.md`, each repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `.claude/rules/` and the skills, agents and commands under `.claude/`, the skills and plugins enabled on the claude.ai account, and the account's connectors the environment's network access allows. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | What a cloud thread does not load | Anything from the Claude Code setup on the user's machine, a repository's `.mcp.json` servers, and the hooks, permission rules and `env` of its `.claude/settings.json`. Its environment variables, network access, secrets and setup script come from the project's cloud environment. | [Projects](https://code.claude.com/docs/en/claude-projects) |
-| A thread on the user's computer | A Claude Code session in a folder on that computer, connected through Remote Control. It uses that machine's files, tools, MCP servers and Claude Code settings, its hooks and permission rules included. It starts with the project's instructions but not with its memory files loaded. It runs only while the computer is awake with Remote Control on, pauses while the computer sleeps, and stops if the desktop app or `claude remote-control` quits. It runs in auto mode where that computer's Claude Code has it. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| A thread on the user's computer | A Claude Code session in a folder on that computer, connected through Remote Control. It uses that machine's files, tools, MCP servers and Claude Code settings, its hooks and permission rules included. It starts with the project's instructions but not with its memory files loaded; "Analysis threads and the knowledge store" holds what such a thread reads of the project's files. It runs only while the computer is awake with Remote Control on, pauses while the computer sleeps, and stops if the desktop app or `claude remote-control` quits. It runs in auto mode where that computer's Claude Code has it. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Desktop switch | Read on 2026-12-17: the desktop app takes threads with its Remote Control dropdown at **Continue and start new sessions** or **Only start new sessions**, the folder in the app's **Folders** list, and the app open. **Worktree**, in a git folder's options, gives the thread its own worktree. **Keep computer awake for Claude Code**, set to **While Remote Control is on** in **Settings > Code** or **Settings > Claude Code**, keeps the computer from sleeping. The page read on 2026-12-15 named the switch **Let your phone and claude.ai start sessions here**. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Folder approval | For a folder outside **Folders Claude can use without asking** in **Project settings > Environment**, Claude answers with an **Allow Claude to work in a folder on your computer** card, and the thread waits for the user's choice on it. | [Projects](https://code.claude.com/docs/en/claude-projects), read on 2026-12-17 |
 | Lost contact | A thread on the user's computer shows "Lost contact with your folder" when the Claude Code session there stopped responding, usually because the computer slept or the desktop app or `claude remote-control` quit. A laptop icon in the thread's header shows whether the computer is connected, and its **Disconnect** turns the connection off. The page does not state what the project conversation is told. | [Projects](https://code.claude.com/docs/en/claude-projects), read on 2026-12-17 |
@@ -1502,6 +1502,7 @@ Read on 2026-12-21 from the
 | Memory off | With memory off in the claude.ai settings, Claude can neither read nor save project memory. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | The conversation's context | It works from recent messages, recent threads and project memory, not from its full history, and Claude saves preferences to project memory on its own. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Project files | Cloud threads read the project's files and folders under `/mnt/project-files`. Files a thread produced appear in the Context tab beside the files the user added. Uploads are copies, limited to 1,000 files and 2 GB at a time, 480 MB per file and 10 folders. | [Projects](https://code.claude.com/docs/en/claude-projects) |
+| Project files on the user's computer, observed | A thread there listed the project's files and read one through the project's file tools. A file it adds lands at the root under a generated name: the tools offer no choice of folder, no move and no delete. It has no project memory tool, and its own memory folder belongs to the computer. The thread ran in the Project that develops this harness, whose files held no `kb/`, so it read none of the store. | the combinator thread's self-report, 2026-12-22 |
 | `MEMORY.md` size | For local auto memory, the first 200 lines or 25 KB of `MEMORY.md` load at a session's start. The Projects page states no limit for project memory. | [Memory](https://code.claude.com/docs/en/memory) |
 
 An analysis thread's marker is `analysis-thread -> base: <base branch>`. It
@@ -1513,6 +1514,21 @@ first table under "Claude Code Projects", read on 2026-12-15 from
 `xhigh` among Opus 5.5's efforts. The thread tool accepted it in the fourth
 live trial. A refusal stops the coordinator until the user answers. B6 is
 under "Native governance controls".
+
+The harness's rules set who reads and who writes the store:
+
+| Thread | Reads | Writes the store's own files |
+| --- | --- | --- |
+| An analysis thread, in the cloud | project memory, and the project files under `/mnt/project-files` | yes, and no other thread does |
+| Any other cloud thread | the same | no |
+| The coordinator | not set by these rules; "Trial results" holds what the fourth trial's coordinator read | no |
+| A combinator thread on the user's computer, and a test thread | the files under `kb/` through the project's file tools, starting at `kb/INDEX.md`, and nothing from project memory | no |
+
+The store's own files are the `kb-*` memory files, their pointer lines in
+`MEMORY.md` and the files under `kb/`. A note in project memory outside them
+is not the store's. The rules are in `my-harness:task-delegation`, "The
+project path", `config/project-instructions.md`, and
+`references/knowledge-store.md` of `my-harness:analysis-work`.
 
 ### Trial results
 
@@ -1589,7 +1605,8 @@ Evidence cell that says checked names a value the orchestrator checked. The Date
 
 ### Not established
 
-The four live trials, the last reported on 2026-12-22, left these open.
+The four live trials, the last reported on 2026-12-22, and the check of the
+project files on the user's computer of the same date left these open.
 
 | Question | State |
 | --- | --- |
@@ -1611,6 +1628,7 @@ The four live trials, the last reported on 2026-12-22, left these open.
 | How a coordinator that runs the branch's `my-harness` plugin acts on an analysis thread and the user's go. | not shown: the fourth trial's coordinator ran `0.17.0` and followed the pasted instructions |
 | Whether the combinator's watch reports a merge the user presses. | not tried: Claude made the fourth trial's merge |
 | Whether an analysis thread's report carries a task prompt of about 30 KB whole. | not tried: the fourth trial's prompt held 5,389 characters |
+| Whether a thread on the user's computer can read `kb/INDEX.md` and a `kb/active/<slug>/` folder through the project's file tools. | not tested: the files of the Project that develops this harness hold no `kb/` until its store is seeded, after pull request #379 merges |
 
 ### The control record for the project path
 

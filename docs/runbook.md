@@ -1060,9 +1060,11 @@ A Project runs the project path: the coordinator in the project conversation,
 the combinator on the PC, or in the cloud where the PC cannot take it, cloud
 threads for the task threads, the deslop thread and analysis threads, and test
 threads on the PC. Analysis threads keep the knowledge store in the Project's
-memory and files. `docs/environment.md`, "Claude Code Projects", holds
-the documented facts these steps rest on, the live trials' answers and the
-questions they left open.
+memory and files, and no other thread writes the store's own files. A
+combinator on the PC and a test thread may read its files under `kb/`.
+`docs/environment.md`, "Claude Code Projects", holds the documented facts
+these steps rest on, the live trials' answers and the questions they left
+open.
 
 1. At claude.ai/code or in the desktop app's Code tab, select **Projects**,
    then **New project**, with **Project coordinator** on. Add the repositories

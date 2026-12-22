@@ -3523,6 +3523,8 @@ verbatim, except where the Source column states another test.
 | a held change's release stays direct | The project path and `config/project-instructions.md`, the same sentence in both |
 | a delivered message is queued | The project path and `config/project-instructions.md` |
 | a thread runs long commands in the background | The project path and `config/project-instructions.md` |
+| the store on the user's computer, in both files | The project path and `config/project-instructions.md`, the same sentences in both |
+| the store's only writer | The project path and `config/project-instructions.md`, the same sentences in both |
 | pull request watching | The combinator thread |
 | pull request watching: a merged task thread stops watching | A task thread |
 | the size of config/project-instructions.md | `jq -Rs length` counts at most 32,768 characters, and the line `characters <file> -> <count>` prints the count |
@@ -3566,7 +3568,11 @@ no model.
 | the carried sections: forbidden, allowed, package checks, reading code, deliverable, task prompt, user decisions, turn end, delegation, other plugins | `SKILL.md`, one check each |
 | the check after a merge | `SKILL.md` |
 | the reference file | `SKILL.md` points to `references/knowledge-store.md`, and no `knowledge-store/SKILL.md` exists beside the skill |
-| the memory layout, the memory budget, the files layout, retrieval, ownership, facts about code | `references/knowledge-store.md`, one check each |
+| the memory layout, the memory budget, the files layout, facts about code | `references/knowledge-store.md`, one check each |
+| retrieval | `references/knowledge-store.md`: the path a cloud thread takes, and that no thread assumes a search tool |
+| retrieval on the user's computer | `references/knowledge-store.md`: the path through the project's file tools from `kb/INDEX.md`, and that no thread assumes a search tool |
+| project memory stays in cloud threads | `references/knowledge-store.md`: a thread on the user's computer retrieves nothing from project memory, and the computer's own memory folder is no part of the store |
+| ownership | `references/knowledge-store.md`: only analysis threads write the store's own files, the store changes nothing outside them, it reads other notes and uploads without changing them and reports a conflict with one, and a curation pass edits its own pointer lines in `MEMORY.md` |
 | when the store is curated, one curation pass at a time | `references/knowledge-store.md`, one check each |
 | the archive on a merge, the archive age, when an analysis ends, decisions and history outlive their folders, unindexed files | `references/knowledge-store.md`, one check each |
 | the curation pass, seeding, a step that cannot be done | `references/knowledge-store.md`, one check each |
