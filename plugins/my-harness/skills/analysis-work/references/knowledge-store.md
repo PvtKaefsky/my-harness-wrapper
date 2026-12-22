@@ -21,15 +21,19 @@ Analysis threads curate it. A Cowork chat keeps none.
 - `MEMORY.md` stays under 200 lines and 25 KB.
 - A `kb-*` file holds curated summaries; the full documents live under `kb/`.
 - `<slug>` names the change or the analysis. `<date>` is `YYYY-MM-DD`.
-- A thread that writes a new `kb/active/<slug>/` adds its row to `kb/INDEX.md` in the same step.
-- The project files are read under `/mnt/project-files` in a cloud thread.
+- An analysis thread that writes a new `kb/active/<slug>/` adds its row to `kb/INDEX.md` in the same step.
+- A cloud thread reads the project files under `/mnt/project-files`, and a thread on the user's computer reads them through the project's file tools.
 
 ## Retrieval
 
-Retrieval goes from `MEMORY.md` to the `kb-*` files to `kb/INDEX.md`, plus `grep` over `/mnt/project-files` in a cloud thread. No search tool is documented, so none is assumed.
+- In a cloud thread, retrieval goes from `MEMORY.md` to the `kb-*` files to `kb/INDEX.md`, plus `grep` over `/mnt/project-files`.
+- In a thread on the user's computer, retrieval goes through the project's file tools, from `kb/INDEX.md` to each `kb/active/<slug>/` the thread needs.
+- A thread on the user's computer retrieves nothing from project memory (`MEMORY.md`, the `kb-*` files and the other notes), which only cloud threads have. The computer's own memory folder is no part of the store.
+- No search tool is documented, so no thread assumes one.
 
 ## Ownership
 
+- Only analysis threads write to the store. The coordinator, a combinator thread, a task thread, the deslop thread and a test thread add, change, move and delete nothing in it.
 - The store changes, moves and deletes only `kb-*` memory files and files under `kb/`. Nothing outside the store's own files is moved or deleted.
 - The store reads other memory notes and the files the user uploaded, and never changes them. A conflict with one is reported to the user.
 - One exception: a curation pass adds, updates or removes its own `kb-*` pointer lines in `MEMORY.md`, and leaves every other line alone.
