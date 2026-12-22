@@ -122,7 +122,7 @@ check 'the log of a second run names nothing added' [ "$(logged ' added=[]')" -e
 LOG=$(logs "$WORK/string.json")
 check 'the log of a failed merge reads missing and counts two failures' [ "$(logged ' added=missing')$(logged 'fails=2')" = 21 ]
 
-carry() { [ "$(settings_carries "$2" "$3" "$4")" = "$1" ]; }
+carry() { local state; state=$(settings_carries "$2" "$3" "$4"); [ "${state%%: *}" = "$1" ]; }
 check 'verify passes a live permissions with extra entries' carry 'carries' "$WORK/first.json" "$PAYLOAD" permissions
 jq '.permissions.deny |= map(select(. != "Read(**/*.pem)"))' "$WORK/first.json" > "$WORK/short-deny.json"
 check 'verify fails a live deny list missing a delivered entry' carry 'does not carry' "$WORK/short-deny.json" "$PAYLOAD" permissions
@@ -155,6 +155,67 @@ check 'verify counts the separator text in the live file as a document' carry 'l
 check 'verify counts no document in an empty delivered file' carry 'delivered file holds 0 JSON documents' "$WORK/first.json" "$WORK/empty.json" permissions
 check 'verify gives no verdict on a broken live file' undetermined "$WORK/broken.json" "$PAYLOAD"
 check 'verify gives no verdict on a missing live file' undetermined "$WORK/none.json" "$PAYLOAD"
+
+COMPARE=$(sed -n '/^while IFS= read -r SKEY /,/^SKEYS_EOF$/p' "$VERIFY")
+eval "$(sed -n -e '/^sanitize() {.*}$/p' -e '/^settings_probe() {$/,/^}$/p' "$VERIFY")"
+compare() { local LIVE_SETTINGS=$1 SKEYS=$2 DELIVERED_SETTINGS=${3:-$PAYLOAD} fail=0; eval "$COMPARE"; }
+says() { local out; out=$(compare "$2" "$3" "${4:-}"); [[ $out == "FAIL settings.$3: "*", actual $1" && $out != *invented* ]] || { printf 'output -> [%s]\n' "$out"; return 1; }; }
+jq '.env.TOKEN = "invented-token" | del(.env.DISABLE_ERROR_REPORTING)' "$WORK/first.json" > "$WORK/no-entry.json"
+check 'verify names a missing env entry and prints no live env value' says 'does not carry: env.DISABLE_ERROR_REPORTING is missing, expected "1"' "$WORK/no-entry.json" env
+jq '.env.DISABLE_ERROR_REPORTING = "invented-value"' "$WORK/first.json" > "$WORK/other-entry.json"
+check 'verify names a differing env entry and prints no live value of it' says 'does not carry: env.DISABLE_ERROR_REPORTING differs, expected "1"' "$WORK/other-entry.json" env
+jq '.permissions.allow += ["invented-rule"] | .permissions.deny |= map(select(. != "Read(**/*.pem)"))' "$WORK/first.json" > "$WORK/no-rule.json"
+check 'verify names a missing deny rule and prints no live rule' says 'does not carry: permissions.deny entry "Read(**/*.pem)" is missing' "$WORK/no-rule.json" permissions
+printf '%s\n' '{"permissions":{"allow":["a"],"deny":["b","c"]}}' > "$WORK/want-rules.json"
+printf '%s\n' '{"permissions":{"allow":"invented-text"}}' > "$WORK/live-rules.json"
+check 'verify names each rule where the live lists are a string and absent' says 'does not carry: permissions.allow entry "a" is missing; permissions.deny entry "b" is missing; permissions.deny entry "c" is missing' "$WORK/live-rules.json" permissions "$WORK/want-rules.json"
+printf '%s\n' '{"x":5,"y":{"a":{"b":1},"c":2}}' > "$WORK/want-xy.json"
+printf '%s\n' '{"x":"invented-text","y":{"a":{"b":"invented-text"},"c":2}}' > "$WORK/live-xy.json"
+check 'verify names a key whose delivered value is a number' says 'does not carry: x differs, expected 5' "$WORK/live-xy.json" x "$WORK/want-xy.json"
+check 'verify names the direct member that holds a nested difference' says 'does not carry: y.a differs, expected {"b":1}' "$WORK/live-xy.json" y "$WORK/want-xy.json"
+printf '%s\n' '{"z":"invented-text"}' > "$WORK/live-z.json"
+check 'verify names an absent key with its delivered value' says 'absent from the live file, expected 5' "$WORK/live-z.json" x "$WORK/want-xy.json"
+printf '{"x":"invented-text' > "$WORK/cut.json"
+check 'verify gives only the state of a live file that is cut off' says 'not determined (jq exit=2)' "$WORK/cut.json" x "$WORK/want-xy.json"
+printf '%s\n' '["invented-text"]' > "$WORK/list.json"
+check 'verify gives only the state of a live file that is an array' says 'live top level is array' "$WORK/list.json" x "$WORK/want-xy.json"
+
+jq '.env.TOKEN = "invented-token" | del(.env.DISABLE_ERROR_REPORTING) | .env.HARNESS_DIR = "/invented-dir"
+  | .env.GIT_CONFIG_COUNT = "1" | .env.GIT_CONFIG_KEY_0 = "core.hooksPath" | .env.GIT_CONFIG_VALUE_0 = "/invented-path"
+  | .hooks[][].hooks[].command = "invented-command attribution-guard.sh ("' "$WORK/first.json" > "$WORK/wrong.json"
+printf '%s\n' '{"local_checkout":"/"}' > "$WORK/Папка é/.my-harness-wrapper.manifest.json"
+printf '#!/bin/bash\necho "[]"\n' > "$WORK/bin/claude"
+chmod +x "$WORK/bin/claude"
+run() { cp "$1" "$WORK/Папка é/settings.json"; RUN=$(PATH="$WORK/bin:$PATH" CLAUDE_CONFIG_DIR="$WORK/Папка é" HARNESS_DIR=$ROOT bash "$VERIFY" 2>&1); }
+has() { local text; for text in "$@"; do [[ $RUN == *"$text"* ]] || { echo "absent -> [$text]"; return 1; }; done; }
+hides() { ! grep -F -- "$1" <<< "$RUN"; }
+TRIPLE='env.GIT_CONFIG_COUNT [1], env.GIT_CONFIG_KEY_0 [core.hooksPath] and env.GIT_CONFIG_VALUE_0 naming '$ROOT/git-hooks
+run "$WORK/wrong.json"
+check 'a verify run names the missing env entry' has 'env.DISABLE_ERROR_REPORTING is missing, expected "1"'
+check 'a verify run says that HARNESS_DIR differs' has "value=differs, expected a path naming $ROOT" "to name $ROOT (resolves to "
+check 'a verify run prints no live HARNESS_DIR' hides invented-dir
+check 'a verify run counts the stderr lines of a broken live hook command' has 'without attribution-guard: matched line ->, 2 lines on stderr, not shown' 'body without the footer -> exit=2, 2 lines on stderr, not shown'
+check 'a verify run prints no text of a broken live hook command' hides invented-command
+check 'a verify run names the differing part of the git hooks triple' has 'GIT_CONFIG_COUNT as expected, GIT_CONFIG_KEY_0 as expected, GIT_CONFIG_VALUE_0 differs' "-> exit=0, expected $TRIPLE" "FAIL settings git hooks triple: expected $TRIPLE"
+check 'a verify run hides the effective core.hooksPath and the commit output of a failing triple' has '-> differs, not shown (git exit=0)' '[output not shown while the GIT_CONFIG_* triple fails]'
+check 'a verify run prints no live value of the git hooks triple' hides invented-path
+none() { has "FAIL settings.hooks" && [[ $RUN == *'fail -> 1' ]] && hides invented-; }
+check 'a verify run on wrong live settings prints none of their values' none
+jq '.hooks[][].hooks[].command = "echo invented-command >&2; exit 3; attribution-guard.sh" | .env.HARNESS_DIR = $h' --arg h "$ROOT" "$WORK/first.json" > "$WORK/no-triple.json"
+run "$WORK/no-triple.json"
+check 'a verify run names an absent git hooks triple' has "FAIL settings git hooks triple: expected $TRIPLE" 'GIT_CONFIG_COUNT absent, GIT_CONFIG_KEY_0 absent, GIT_CONFIG_VALUE_0 absent'
+check 'a verify run gives the exit code and stderr count of a hook command that repeats itself' has 'carrying the footer -> exit=3, 1 lines on stderr, not shown' 'body without the footer -> exit=3, 1 lines on stderr, not shown'
+check 'a verify run prints no stderr text of that hook command' hides invented-
+printf '{"env":{"TOKEN":"invented-token' > "$WORK/cut-env.json"
+run "$WORK/cut-env.json"
+check 'a verify run names the state of a cut off live file in the triple lines' has "expected $TRIPLE, actual unreadable or no JSON document" "FAIL settings.env: "
+check 'a verify run prints no value of a cut off live file' hides invented-
+jq --arg h "$ROOT" '.env += {HARNESS_DIR: $h, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: ($h + "/git-hooks")}' "$WORK/first.json" > "$WORK/right.json"
+HD=$(jq -r .env.HARNESS_DIR "$WORK/right.json")
+HD=${HD%$'\r'}
+run "$WORK/right.json"
+check 'a verify run prints a matching git hooks triple' has "exit=0 value=[1] [core.hooksPath] [$HD/git-hooks] (resolves to "
+check 'a verify run prints a matching HARNESS_DIR' has "exit=0 value=$HD"$'\n'"compare env.HARNESS_DIR against $ROOT -> yes"
 
 eval "$(sed -n '/^hook_run() {$/,/^}$/p' "$VERIFY")"
 GUARD_CMD=$(jq -r '[.hooks.PreToolUse[]?.hooks[]? | .command | select(contains("attribution-guard.sh"))][0]' "$PAYLOAD")
