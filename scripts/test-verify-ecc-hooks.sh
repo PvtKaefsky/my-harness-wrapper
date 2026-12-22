@@ -98,15 +98,16 @@ failed "$NOW" s 2.1.353 > "$FILE"
 touch -t "$(printf '%(%Y%m%d%H%M)T' "$((EPOCHSECONDS - 90000))")" "$FILE"
 step
 check "a transcript unchanged for 24 hours is not read" clean 0
+
 transcripts
-mv "$CONFIG/projects/a project" "$WORK/moved"
-ln -s "$WORK/moved" "$CONFIG/projects/linked"
-failed "$NOW" s 2.1.353 > "$WORK/moved/session.jsonl"
-if [ -L "$CONFIG/projects/linked" ]; then
+failed "$NOW" s 2.1.353 > "$FILE"
+mv "$CONFIG/projects" "$WORK/moved"
+ln -s "$WORK/moved" "$CONFIG/projects"
+if [ -L "$CONFIG/projects" ]; then
   step
-  check "a failed ECC hook record behind a symbolic link gives a FAIL" reports "1 sessions, 1 records, CLI 2.1.353, the newest at $NOW; 1 transcripts read"
+  check "a projects directory that is a symbolic link is read" reports "1 sessions, 1 records, CLI 2.1.353, the newest at $NOW; 1 transcripts read"
 else
-  echo "a failed ECC hook record behind a symbolic link -> skipped, ln -s makes no link here"
+  echo "a projects directory that is a symbolic link -> skipped, ln -s makes no link here"
 fi
 
 transcripts

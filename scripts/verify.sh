@@ -319,7 +319,7 @@ ecc_hooks_check() {
   local dir="$LIVE_DIR/projects" out rc read what
   what=$(sanitize "ECC hooks that failed with a SyntaxError in the transcripts of the last 24 hours under $dir")
   if [ ! -d "$dir" ]; then echo "$what -> none, 0 transcripts read"; return; fi
-  out=$(exec 2>/dev/null; find -L "$dir" -type f -name '*.jsonl' -mmin -1440 | LC_ALL=C TRANSCRIPTS="$dir/" awk '
+  out=$(exec 2>/dev/null; find "$dir/" -type f -name '*.jsonl' -mmin -1440 | LC_ALL=C TRANSCRIPTS="$dir/" awk '
     index($0, ENVIRON["TRANSCRIPTS"]) != 1 { unread++; next }
     {
       file = $0
