@@ -5,6 +5,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PAYLOAD=${1:-$ROOT/config/CLAUDE.md}
 RECORDS=$ROOT/plugins/my-harness/skills/decision-records
 DELEGATION=$ROOT/plugins/my-harness/skills/task-delegation/SKILL.md
+RUSSIAN=$ROOT/plugins/my-harness/skills/edit-russian-technical-text/SKILL.md
 fails=0
 
 sentences() {
@@ -17,6 +18,7 @@ sentences() {
 section() { awk -v h="$2" '/^#+ /{on = ($0 == h)} on' "$1" 2>/dev/null | sentences; }
 LANG_SEC=$(section "$PAYLOAD" '## Language')
 DOCS=$(section "$PAYLOAD" '## Documentation')
+WRITING=$(section "$PAYLOAD" '## Writing text')
 HARNESS=$(section "$PAYLOAD" '## Harness')
 GIT=$(section "$PAYLOAD" '## Git workflow')
 SKILL=$(sentences < "$RECORDS/SKILL.md")
@@ -38,8 +40,9 @@ LINK=$(section "$RECORDS/SKILL.md" '## The link line')
 TD_ACTIONS=$(section "$DELEGATION" '### Orchestrator actions')
 TD_MERGE=$(section "$DELEGATION" '### 7. Merge into the combined branch')
 TD_BOUNDS=$(section "$DELEGATION" '### Bounds')
+RU_RULES=$(section "$RUSSIAN" '## Rules')
 SPEC=$(sentences < "$ROOT/docs/requirements.md")
-for s in LANG_SEC DOCS HARNESS GIT SKILL ORDER CATALOGUE STATUSES APPROVAL TD_NESTED TD_RECORDS TD_DECOMPOSE TD_PREPARE TD_BRIEF TD_VERIFY TD_COMBINED TD_APPROVAL TD_REPORT TD_SUBAGENT LINK TD_ACTIONS TD_MERGE TD_BOUNDS SPEC; do
+for s in LANG_SEC DOCS WRITING HARNESS GIT SKILL ORDER CATALOGUE STATUSES APPROVAL TD_NESTED TD_RECORDS TD_DECOMPOSE TD_PREPARE TD_BRIEF TD_VERIFY TD_COMBINED TD_APPROVAL TD_REPORT TD_SUBAGENT LINK TD_ACTIONS TD_MERGE TD_BOUNDS RU_RULES SPEC; do
   [ -n "${!s}" ] || { echo "section $s -> absent"; echo "fail -> not run"; exit 1; }
 done
 
@@ -127,6 +130,7 @@ BY_LOGIN='by the login its `Ответственный` field holds, in backtick
 ROLE_LOGIN='utside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person'
 LOGIN_SOURCE='`HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for'
 EXISTING_LOGIN='n existing ADR takes the login in its own `Ответственный` field'
+PERSON_FORMS='n ADR states what a person did in passive or noun forms'
 NO_NAME='`Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name'
 OTHER_ROLE='mention of that person in another role, such as who approves or who deploys, takes the login'
 QUOTED='quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person'
@@ -367,6 +371,13 @@ check 'delegation: the combined-ADR part'"'"'s switch' states TD_MERGE 'Right af
 check 'payload: the orchestrator may switch the combined-ADR part'"'"'s line' states HARNESS 'or after merging the pull request that writes the combined ADR'
 check 'delegation: the order after approval' states TD_BOUNDS 'then the status-only commit, then the switch of the body'"'"'s first line to the target branch, then `scripts/adr-check.sh --approved`'
 check 'delegation: the subagent path'"'"'s ready to merge' states TD_SUBAGENT "$READY_TO_MERGE"
+
+check 'the payload'"'"'s gender-neutral rule' states WRITING 'Text about a person, in any language, is worded so that it carries no gender'
+check 'the payload'"'"'s stop-and-ask clause' states WRITING 'rewords a sentence about a person that carries a gendered form, and stops and asks where no wording removes that form'
+check 'the skill'"'"'s gender-neutral rule' states RU_RULES 'n text about a person' 'a past-tense verb or another form that agrees in gender with a login or a name into a passive or a noun form'
+check 'the exception in the active-voice rule' states RU_RULES 'Use the active voice where an actor exists, except where the next row applies'
+check 'skill: an ADR states what a person did in passive or noun forms' states SKILL "$PERSON_FORMS"
+check 'spec: an ADR states what a person did in passive or noun forms' states SPEC "$PERSON_FORMS"
 
 check 'repository: no ADR under docs/adr/ names the operator by a noun outside backticks' no_operator_noun
 

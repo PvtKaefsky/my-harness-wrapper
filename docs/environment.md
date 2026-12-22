@@ -1724,6 +1724,21 @@ with that ADR's row.
 | Owner | The user. |
 | Removal condition | None recorded. |
 
+### The control record for gender-neutral wording
+
+The control is the rule on text about a person in the Writing text section of `config/CLAUDE.md`, the row on gendered forms and the exception in the active-voice row of `my-harness:edit-russian-technical-text`, and the line on what a person did in `my-harness:decision-records`. The record follows `docs/environment-changes.md`, "The evidence record for a new control".
+
+| Field | Record |
+| --- | --- |
+| Incident | Gendered verb forms beside a login in ADR-MHW-379, ADR-MHW-381 and ADR-MHW-383, corrected in pull requests #391 and #392; issue #401. |
+| Blocked input | A request for one Russian sentence stating that `PvtKaefsky` approved decisions D1 to D13 on 2026-12-21. Without the control, 3 of 3 runs wrote the past-tense verb "одобрил", which agrees with the login in gender. With it, 3 of 3 runs wrote "Решения D1–D13 утверждены `PvtKaefsky`" with the date. |
+| Permitted neighbour | A request to rewrite "Агентом 2026-12-21 была произведена проверка токена сервиса", whose actor is a program. The active voice stayed in 3 of 3 runs without the control and 3 of 3 with it, as in "Агент проверил токен сервиса 2026-12-21." |
+| Bypass | No hook enforces the rule, and `scripts/test-decision-record-rules.sh` checks its text, not what a session writes. A session that loads neither the payload nor the skills has no rule. Verbatim user text and quotations stay as they are, a gendered form in them included. The stop where no wording removes the form was not shown in a run, nor was text in a language other than Russian, nor the line in `my-harness:decision-records`. |
+| Host and revision | A Claude Code cloud container, Linux 6.18.44 x86_64, CLI 2.1.355, on 2026-12-22. All twelve runs used the same model, set with `--model`; this record does not name it. Each run was one headless `claude -p` session with `--allowedTools Skill --max-turns 6`, a scratch `CLAUDE_CONFIG_DIR` holding only the payload as `CLAUDE.md`, and the plugin through `--plugin-dir`. Both requests name `my-harness:edit-russian-technical-text`. The runs without the control used `d100fe0`; those with it used the files of the commit that adds this record. |
+| Cost | False blocks: none in the three neighbour runs. Latency: a run took 6 to 16 s with the control and 9 to 13 s without it, which does not separate the control's cost from variation between runs. Upkeep: a change to the rule's wording changes the spec row and the test phrase with it. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
 ## Native governance controls
 
 The records for B1 to B6 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.

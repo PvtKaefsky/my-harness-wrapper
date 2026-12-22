@@ -83,6 +83,11 @@ record leftovers-branches "$status" "$(elapsed "$start")"
 
 start=$EPOCHREALTIME
 status=fail
+grep -q -x "the payload's gender-neutral rule -> pass" "$LOGS/test-decision-record-rules.sh.log" 2>/dev/null && status=pass
+record gender-neutral-wording "$status" "$(elapsed "$start")"
+
+start=$EPOCHREALTIME
+status=fail
 sha=$(git -C "$TREE" rev-parse --verify HEAD 2>&1); code=$?
 echo "git -C $TREE rev-parse --verify HEAD -> exit=$code value=$sha"
 if [ "$code" -eq 0 ] && git -c init.defaultBranch=main clone -q --no-checkout "$TREE" "$SRC" &&
