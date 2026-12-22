@@ -169,6 +169,24 @@ run_case 'npx in the .py repository through the plugin hook' 2 "$(bash_in "$NPX"
 run_case 'npx in the web repository through the plugin hook' 0 "$(bash_in "$NPX" "$WORK/web" s8)" '' run_hook
 run_case 'skill in the .py repository through the plugin hook' 2 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/py" s9)" "$WEB_MARK" run_hook
 
+git init -q "$WORK/huge"
+{ git -C "$WORK/big" ls-files -s; for ((i = 0; i < 2600; i++)); do printf '100644 %s 0\tq/%04d%s.py\n' "$BLOB" "$i" "$FILL"; done; } | git -C "$WORK/huge" update-index --index-info
+check 'repository listing a.html first, listing over 128 KiB' test "$(git -C "$WORK/huge" ls-files | wc -c)" -gt 131072
+big_in() { bash_in "$NPX" "$1" "$2" | jq -c '.tool_input.command += " # " + 300000 * "x"'; }
+mapfile -t WORDS < <(grep -ohE '\b[A-Za-z][A-Za-z0-9_]*' "$GATE" "${GATE%/*}/denial-log.sh" | grep -vxE 'PATH|HOME|IFS|LC_ALL|BASH.*|CLAUDE_.*|MSYS2_.*|DISABLE_TELEMETRY|GIT_.*' | sort -u)
+run_env() { env -u DISABLE_TELEMETRY CLAUDE_PLUGIN_DATA="$DATA" "${EXPORTS[@]}" bash "$GATE"; }
+for v in INPUT=x CMD=x seg=x SHELLOPTS=allexport; do
+  EXPORTS=("$v")
+  run_case "inherited variable ${v%=x} exported, npx with a 300 KB comment in the .py repository" 2 "$(big_in "$WORK/py" e1)" "$WEB_MARK" run_env
+done
+EXPORTS=(seg=x)
+run_case 'inherited variable seg exported, npx with a 300 KB comment in the web repository' 2 "$(big_in "$WORK/web" e1)" "$TEL_MARK" run_env
+EXPORTS=(files=x)
+run_case 'inherited variable files exported, skill in a web repository listing over 128 KiB' 0 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/huge" e2 main.py)" '' run_env
+EXPORTS=("${WORDS[@]/%/=x}")
+run_case 'inherited variables, every word of the gate exported, npx with a 300 KB comment' 2 "$(big_in "$WORK/web" e1)" "$TEL_MARK" run_env
+run_case 'inherited variables, every word of the gate exported, web repository listing over 128 KiB' 0 "$(skill_in modern-web-guidance:modern-web-guidance "$WORK/huge" e3 main.py)" '' run_env
+
 POST_MATCHER=$(jq -r '[.hooks.PostToolUse[]? | select(any(.hooks[]?; (.command | type) == "string" and (.command | contains("web-guidance-gate.sh")))) | .matcher] | first // "none"' "$HOOKS" 2>/dev/null)
 check 'PostToolUse matcher naming web-guidance-gate.sh is Skill' test "$POST_MATCHER" = Skill
 post_in() { skill_in "$1" "$WORK/py" p1 | jq -c '.hook_event_name = "PostToolUse" | .tool_response = "skill text"'; }

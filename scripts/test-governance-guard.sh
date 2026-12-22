@@ -313,6 +313,19 @@ check 'hooks.json PostToolUse does not register the guard' \
 check 'hooks.json keeps the web-gate entries' \
   jq -e '([.hooks.PreToolUse[], .hooks.PostToolUse[] | select(any(.hooks[]; .command | contains("web-guidance-gate.sh"))) | .matcher] == ["Skill|Bash","Skill"]) and ([.hooks[][] | .hooks[] | select(.command | contains("governance-guard.sh")) | .timeout == 10] == [true])' "$HOOKS"
 
+mapfile -t WORDS < <(grep -ohE '\b[A-Za-z][A-Za-z0-9_]*' "$GUARD" "${GUARD%/*}/denial-log.sh" | grep -vxE 'PATH|HOME|IFS|LC_ALL|BASH.*|CLAUDE_CONFIG_DIR|MSYS2_.*' | sort -u)
+big() { pre Bash command "$1" | jq -c '.tool_input.command += " # " + 300000 * "x"'; }
+BIG_DENY=$(big 'cat ~/.netrc')
+for v in IN=x t=x SHELLOPTS=allexport; do
+  RUNNER=(env "$v" bash "$GUARD")
+  check "inherited variable ${v%=x} exported, 300 KB command, deny Bash: cat ~/.netrc" denied "$BIG_DENY" B1
+done
+RUNNER=(env "${WORDS[@]/%/=x}" bash "$GUARD")
+rm -f "$LOG"
+check 'inherited variables, every word of the guard exported, 300 KB command, deny Bash: cat ~/.netrc, one denial line' eval 'denied "$BIG_DENY" B1 && [ "$(lines)" -eq 1 ]'
+check 'inherited variables, every word of the guard exported, 300 KB command, allow Bash: cat README.md' allowed "$(big 'cat README.md')"
+RUNNER=(bash "$GUARD")
+
 mkdir -p only
 ln -s "$(command -v bash)" only/bash && ln -s "$(realpath "$(command -v jq)")" only/jq
 RUNNER=(env PATH="$WORK/only" "$BASH" "$GUARD")

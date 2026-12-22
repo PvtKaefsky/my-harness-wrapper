@@ -1,5 +1,6 @@
 #!/bin/bash
-set -uo pipefail
+set +a -uo pipefail
+unset -v ANALYSIS GUARD_DIR IN LEFT OUT PROGRAM R ROLES SID_RE TEXT UNRESOLVED dir ext i line out p r rc re role t text v z
 
 say() { printf 'governance-guard: %s\n' "$1" >&2; }
 cleared() {
