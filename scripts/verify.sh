@@ -4,24 +4,27 @@ set -uo pipefail
 REPO=${HARNESS_DIR:-/opt/my-harness-wrapper}
 HARNESS_REF=main
 HARNESS_MAIL="noreply@anthropic.com"
+tested() { if [ "$1" "$2" ]; then echo "test $1 ${3-$2} -> yes"; else echo "test $1 ${3-$2} -> no"; fi; }
 run() { echo "\$ $*"; "$@" 2>&1; echo "exit=$?"; }
-sanitize() { printf '%s' "$1" | LC_ALL=C tr '\n' ' ' | LC_ALL=C tr '\000-\037\177' '?'; }
-cap() { printf '%s' "${1%%$'\n'*}" | LC_ALL=C cut -b 1-120; }
+sanitize() { local LC_ALL=C; set -- "${1//$'\n'/ }"; printf '%s' "${1//[[:cntrl:]]/?}"; }
+cap() { local LC_ALL=C; set -- "${1%%$'\n'*}"; printf '%s' "${1:0:120}"; }
+lower() { local LC_ALL=C; printf '%s' "${1,,}"; }
+line_count() {
+  local -a lines=()
+  [ -z "$1" ] || mapfile -t lines <<< "${1%$'\n'}"
+  printf '%s' "${#lines[@]}"
+}
 settings_probe() {
   jq -S -c --arg k "$2" 'if type != "object" then {state: ("top level is " + type)}
     elif (has($k) | not) then {state: "key absent"}
     else {state: "present", value: .[$k]} end' "$1" 2>/dev/null
 }
 settings_carries() {
-  local live_docs want_docs
-  live_docs=$(jq -c -s . "$1" 2>/dev/null) || return 2
-  want_docs=$(jq -c -s . "$2" 2>/dev/null) || return 2
-  printf '%s\n%s\n' "$live_docs" "$want_docs" | jq -n -r --arg k "$3" '
+  jq -n -r --arg k "$3" --slurpfile live "$1" --slurpfile want "$2" '
     def holds($l; $w): ($l | type) == "object" and ($w | type) == "object"
       and all("allow", "deny"; . as $a | ($w | has($a) | not)
         or (($w[$a] | type) == "array" and ($l[$a] | type) == "array" and $w[$a] - $l[$a] == []))
       and (($l | del(.allow, .deny)) as $rest | $rest * ($w | del(.allow, .deny)) == $rest);
-    input as $live | input as $want |
     if ($live | length) != 1 then "live file holds " + ($live | length | tostring) + " JSON documents"
     elif ($want | length) != 1 then "delivered file holds " + ($want | length | tostring) + " JSON documents"
     else $live[0] as $L | $want[0] as $W
@@ -52,7 +55,7 @@ resolve_cli() {
       ver=${cand%/*/claude.exe}; ver=${ver##*/}
       printf '%s\t%s\n' "$ver" "$cand"
     done | LC_ALL=C sort -t "$(printf '\t')" -k1,1V -k2,2)
-    CLI_SEARCH="count=$(printf '%s' "$list" | grep -a -c '')"
+    CLI_SEARCH="count=$(line_count "$list")"
     found=${list##*$'\n'}
     if [ -n "$found" ]; then
       CLI=${found#*$'\t'}; CLI_FROM="the highest-version desktop app CLI under LOCALAPPDATA, version ${found%%$'\t'*}"; return
@@ -72,10 +75,10 @@ plugin_content_check() {
     PC_DETAIL="the name before the @ of $id does not match $name_re"
     return 1
   fi
-  raw=$(printf '%s' "$json" | jq -r --arg id "$id" 'if type == "array" then [.[] | select(.id == $id) | .installPath | strings] | unique | .[] else error("top level is " + type) end' 2>/dev/null); rc=$?
+  raw=$(jq -r --arg id "$id" 'if type == "array" then [.[] | select(.id == $id) | .installPath | strings] | unique | .[] else error("top level is " + type) end' <<< "$json" 2>/dev/null); rc=$?
   raw=${raw//$'\r'/}
-  count=$(printf '%s' "$raw" | grep -a -c '')
-  echo "jq installPath of $id from claude plugin list --json -> exit=$rc count=$count value=[$(printf '%s' "$raw" | LC_ALL=C tr '\n' ' ' | LC_ALL=C tr '\000-\037\177' '?')]"
+  count=$(line_count "$raw")
+  echo "jq installPath of $id from claude plugin list --json -> exit=$rc count=$count value=[$(sanitize "$raw")]"
   if [ "$rc" -ne 0 ] || [ "$count" != 1 ]; then
     PC_DETAIL="jq exit=$rc read $count installPath values for $id"
     return 1
@@ -84,7 +87,7 @@ plugin_content_check() {
   if [ "$CYGPATH" != none ]; then
     conv=$(cygpath -u -- "$raw" 2>/dev/null) && [ -n "$conv" ] && p=$conv
   fi
-  p_show=$(printf '%s' "$p" | LC_ALL=C tr '\000-\037\177' '?')
+  p_show=$(sanitize "$p")
   case "$p" in
     /*) ;;
     *) PC_DETAIL="the installPath of $id is not an absolute path"; return 1 ;;
@@ -95,7 +98,7 @@ plugin_content_check() {
   fi
   tree=$(git -C "$repo" -c core.quotePath=false ls-tree -r --full-name HEAD -- "plugins/$name/" 2>/dev/null); tree_rc=$?
   tree=${tree//$'\r'/}
-  echo "git -C $repo ls-tree -r --full-name HEAD -- plugins/$name/ -> exit=$tree_rc entries=$(printf '%s' "$tree" | grep -a -c '')"
+  echo "git -C $repo ls-tree -r --full-name HEAD -- plugins/$name/ -> exit=$tree_rc entries=$(line_count "$tree")"
   if [ "$tree_rc" -ne 0 ]; then
     PC_DETAIL="git ls-tree exit=$tree_rc"
     return 1
@@ -150,7 +153,7 @@ plugin_content_check() {
     extra_n=$((extra_n + 1)); [ "$extra_n" -gt 5 ] || extra_l="$extra_l $rel"
   done < <(printf '%s\n' "${!have[@]}" | LC_ALL=C sort)
   PC_FILES=${#want[@]}
-  PC_DETAIL=$(printf 'differing=%s [%s] missing=%s [%s] extra=%s [%s], up to 5 named each' "$diff_n" "${diff_l# }" "$miss_n" "${miss_l# }" "$extra_n" "${extra_l# }" | LC_ALL=C tr '\000-\037\177' '?')
+  PC_DETAIL=$(sanitize "differing=$diff_n [${diff_l# }] missing=$miss_n [${miss_l# }] extra=$extra_n [${extra_l# }], up to 5 named each")
   if [ "$diff_n" -eq 0 ] && [ "$miss_n" -eq 0 ] && [ "$extra_n" -eq 0 ]; then PC_EQUAL=yes; fi
   return 0
 }
@@ -161,7 +164,7 @@ canon_path() {
   u=$(cygpath -u -- "$1" 2>/dev/null); [ -n "$u" ] || u=$1
   r=$(readlink -f -- "$u" 2>/dev/null); [ -n "$r" ] || return 1
   m=$(cygpath -m -l -- "$r" 2>/dev/null); [ -n "$m" ] || return 1
-  printf '%s' "$m" | LC_ALL=C tr 'A-Z' 'a-z'
+  lower "$m"
 }
 hook_run() {
   local scratch rc
@@ -195,9 +198,9 @@ guard_clean_check() {
 plugin_deps_check() {
   local id=$1 raw rc count p conv p_show names name
   local name_re='^(@[A-Za-z0-9_~-][A-Za-z0-9._~-]*/)?[A-Za-z0-9_~-][A-Za-z0-9._~-]*$'
-  raw=$(printf '%s' "$PLUGIN_JSON" | jq -r --arg id "$id" 'if type == "array" then [.[] | select(.id == $id) | .installPath | strings] | unique | .[] else error("top level is " + type) end' 2>/dev/null); rc=$?
+  raw=$(jq -r --arg id "$id" 'if type == "array" then [.[] | select(.id == $id) | .installPath | strings] | unique | .[] else error("top level is " + type) end' <<< "$PLUGIN_JSON" 2>/dev/null); rc=$?
   raw=${raw//$'\r'/}
-  count=$(printf '%s' "$raw" | grep -a -c '')
+  count=$(line_count "$raw")
   echo "jq installPath of $id from claude plugin list --json -> exit=$rc count=$count value=[$(sanitize "$raw")]"
   if [ "$rc" -ne 0 ] || [ "$count" != 1 ]; then
     echo "FAIL plugin installPath: expected one installPath for $id from claude plugin list --json, actual jq exit=$rc count=$count"
@@ -215,20 +218,20 @@ plugin_deps_check() {
        fail=1
        return ;;
   esac
-  echo "test -d $p_show -> $([ -d "$p" ] && echo yes || echo no)"
+  tested -d "$p" "$p_show"
   if [ ! -d "$p" ]; then
     echo "FAIL plugin installPath: expected a directory at the installPath of $id, actual [$p_show] absent"
     fail=1
     return
   fi
-  echo "test -f $p_show/package.json -> $([ -f "$p/package.json" ] && echo yes || echo no)"
+  tested -f "$p/package.json" "$p_show/package.json"
   [ -f "$p/package.json" ] || return
   names=$(jq -r 'if type != "object" then error("top level is " + type)
     elif (has("dependencies") | not) then empty
     elif (.dependencies | type) != "object" then error("dependencies is " + (.dependencies | type))
     else .dependencies | keys[] end' "$p/package.json" 2>/dev/null); rc=$?
   names=${names//$'\r'/}
-  echo "jq .dependencies keys $p_show/package.json -> exit=$rc count=$(printf '%s' "$names" | grep -a -c '')"
+  echo "jq .dependencies keys $p_show/package.json -> exit=$rc count=$(line_count "$names")"
   if [ "$rc" -ne 0 ]; then
     echo "FAIL plugin dependencies: expected an object or no dependencies key in $p_show/package.json of $id, actual jq exit=$rc"
     fail=1
@@ -253,7 +256,7 @@ plugin_deps_check() {
 plugin_enabled_check() {
   local id=$1 id_show raw rc
   id_show=$(sanitize "$id")
-  raw=$(printf '%s' "$PLUGIN_JSON" | jq -r --arg id "$id" 'if type == "array" then [.[] | select(.id == $id) | .enabled | tojson] | unique | join(" ") else error("top level is " + type) end' 2>/dev/null); rc=$?
+  raw=$(jq -r --arg id "$id" 'if type == "array" then [.[] | select(.id == $id) | .enabled | tojson] | unique | join(" ") else error("top level is " + type) end' <<< "$PLUGIN_JSON" 2>/dev/null); rc=$?
   raw=${raw//$'\r'/}
   echo "jq enabled of $id_show from claude plugin list --json -> exit=$rc value=[$(sanitize "$raw")]"
   if [ "$rc" -ne 0 ] || [ "$raw" != true ]; then
@@ -275,9 +278,9 @@ plugin_version_check() {
   dir_show=$(sanitize "$dir")
   manifest="$dir/.claude-plugin/plugin.json"
   man_show=$(sanitize "$manifest")
-  echo "test -d $dir_show -> $([ -d "$dir" ] && echo yes || echo no)"
+  tested -d "$dir" "$dir_show"
   [ -d "$dir" ] || return
-  echo "test -f $man_show -> $([ -f "$manifest" ] && echo yes || echo no)"
+  tested -f "$manifest" "$man_show"
   if [ ! -f "$manifest" ]; then
     echo "FAIL plugin version: expected a manifest at $man_show for the plugin directory $dir_show, actual absent"
     fail=1
@@ -293,12 +296,12 @@ plugin_version_check() {
     fail=1
     return
   fi
-  have=$(printf '%s' "$PLUGIN_JSON" | jq -r --arg id "$id" 'if type != "array" then error("top level is " + type)
+  have=$(jq -r --arg id "$id" 'if type != "array" then error("top level is " + type)
     else [.[] | select(.id == $id) | .version]
       | if all(.[]; type == "string") then unique | .[] else error("an entry carries a version that is not a string") end
-    end' 2>/dev/null); have_rc=$?
+    end' <<< "$PLUGIN_JSON" 2>/dev/null); have_rc=$?
   have=${have//$'\r'/}
-  count=$(printf '%s' "$have" | grep -a -c '')
+  count=$(line_count "$have")
   echo "jq version of $id_show from claude plugin list --json -> exit=$have_rc count=$count value=[$(sanitize "$have")]"
   if [ "$have_rc" -ne 0 ] || [ "$count" != 1 ]; then
     echo "FAIL plugin version: expected one installed version for $id_show from claude plugin list --json, actual jq exit=$have_rc count=$count"
@@ -447,9 +450,9 @@ else
   PLUGIN_JSON=""; PLUGIN_RC=127
 fi
 echo "claude plugin list --json -> exit=$PLUGIN_RC"
-PLUGIN_IDS=$(printf '%s' "$PLUGIN_JSON" | jq -r 'if type == "array" then (.[] | .id // empty) else empty end' 2>/dev/null); IDS_RC=$?
+PLUGIN_IDS=$(jq -r 'if type == "array" then (.[] | .id // empty) else empty end' <<< "$PLUGIN_JSON" 2>/dev/null); IDS_RC=$?
 PLUGIN_IDS=${PLUGIN_IDS//$'\r'/}
-PLUGIN_ARRAY=$(printf '%s' "$PLUGIN_JSON" | jq -r 'type' 2>/dev/null)
+PLUGIN_ARRAY=$(jq -r 'type' <<< "$PLUGIN_JSON" 2>/dev/null)
 echo "jq type of that output -> ${PLUGIN_ARRAY:-unreadable}"
 if [ "$PLUGIN_RC" -ne 0 ]; then CLI_PLUGINS=unknown
 elif [ "$PLUGIN_ARRAY" != array ] || [ "$IDS_RC" -ne 0 ]; then CLI_PLUGINS=unknown
@@ -473,7 +476,7 @@ esac
 echo "HAS_EP -> $HAS_EP"
 
 MANIFEST="$LIVE_DIR/.my-harness-wrapper.manifest.json"
-echo "test -f $MANIFEST -> $([ -f "$MANIFEST" ] && echo yes || echo no)"
+tested -f "$MANIFEST"
 if [ ! -f "$MANIFEST" ]; then
   echo "FAIL manifest: expected .my-harness-wrapper.manifest.json in $LIVE_DIR, actual absent"
   exit 1
@@ -501,7 +504,7 @@ fi
 
 SETUP="$REPO/env/setup.sh"
 WANT_FROM="the export BOOTSTRAP_VERSION= line of $SETUP"
-echo "test -f $SETUP -> $([ -f "$SETUP" ] && echo yes || echo no)"
+tested -f "$SETUP"
 EXPORT_LINES=$(grep -a '^export BOOTSTRAP_VERSION=' "$SETUP" 2>/dev/null); EXPORT_RC=$?
 if [ "$EXPORT_RC" -gt 1 ]; then
   WANT_STATE=unread; WANT_SHOW="not read (grep exit=$EXPORT_RC)"
@@ -616,8 +619,8 @@ fi
 
 DELIVERED_MD="$REPO/config/CLAUDE.md"
 LIVE_MD="$LIVE_DIR/CLAUDE.md"
-echo "test -f $DELIVERED_MD -> $([ -f "$DELIVERED_MD" ] && echo yes || echo no)"
-echo "test -f $LIVE_MD -> $([ -f "$LIVE_MD" ] && echo yes || echo no)"
+tested -f "$DELIVERED_MD"
+tested -f "$LIVE_MD"
 if [ ! -f "$DELIVERED_MD" ]; then
   echo "FAIL payload: expected a file at $DELIVERED_MD, actual absent"
   fail=1
@@ -638,12 +641,12 @@ fi
 
 DELIVERED_SETTINGS="$REPO/config/settings.json"
 LIVE_SETTINGS="$LIVE_DIR/settings.json"
-echo "test -f $DELIVERED_SETTINGS -> $([ -f "$DELIVERED_SETTINGS" ] && echo yes || echo no)"
-echo "test -f $LIVE_SETTINGS -> $([ -f "$LIVE_SETTINGS" ] && echo yes || echo no)"
+tested -f "$DELIVERED_SETTINGS"
+tested -f "$LIVE_SETTINGS"
 SKEYS=$(jq -r 'if type == "object" then keys_unsorted[] else empty end' "$DELIVERED_SETTINGS" 2>/dev/null); SKEYS_RC=$?
 SKEYS=${SKEYS//$'\r'/}
 if [ "$SKEYS_RC" -ne 0 ] || [ -z "$SKEYS" ]; then
-  echo "FAIL settings: expected a JSON object with at least one key in $DELIVERED_SETTINGS, actual jq exit=$SKEYS_RC with $(printf '%s' "$SKEYS" | grep -a -c '') keys"
+  echo "FAIL settings: expected a JSON object with at least one key in $DELIVERED_SETTINGS, actual jq exit=$SKEYS_RC with $(line_count "$SKEYS") keys"
   fail=1
 fi
 echo "keys delivered by $DELIVERED_SETTINGS -> $(sanitize "${SKEYS:-none}")"
@@ -713,7 +716,7 @@ else
   GUARD_ERR=$(printf '%s' "$GUARD_INPUT" | hook_run "$GUARD_CMD" 2>&1 >/dev/null); GUARD_RC=$?
   if [ "$GUARD_RC" -ne 2 ]; then
     GUARD_SHOW="exit=$GUARD_RC"
-  elif grep -a -q -F -- "$GUARD_MARK" <<<"$GUARD_ERR"; then
+  elif [[ $GUARD_ERR == *"$GUARD_MARK"* ]]; then
     GUARD_SHOW="exit=2 carrying $GUARD_MARK"
     GUARD_OK=yes
   else
@@ -741,7 +744,7 @@ else
   POST_ERR=$(printf '%s' "$POST_INPUT" | hook_run "$POST_CMD" 2>&1 >/dev/null); POST_RC=$?
   if [ "$POST_RC" -ne 2 ]; then
     POST_SHOW="exit=$POST_RC"
-  elif grep -a -q -F -- "$POST_MARK" <<<"$POST_ERR"; then
+  elif [[ $POST_ERR == *"$POST_MARK"* ]]; then
     POST_SHOW="exit=2 carrying $POST_MARK"
     POST_OK=yes
   else
@@ -756,7 +759,7 @@ fi
 POST_CLEAN_INPUT=$(jq -n --arg b "$CLEAN_BODY" '{hook_event_name:"PostToolUse",tool_name:"mcp__github__create_pull_request",tool_input:{body:$b},tool_response:{body:$b}}' 2>/dev/null); POST_CLEAN_IN_RC=$?
 guard_clean_check "$POST_CLEAN_INPUT" "$POST_CLEAN_IN_RC" "$POST_CMD" "$POST_CMD_RC" PostToolUse "a create response whose body carries no footer"
 
-echo "test -f $REPO/config/plugins.tsv -> $([ -f "$REPO/config/plugins.tsv" ] && echo yes || echo no)"
+tested -f "$REPO/config/plugins.tsv"
 if [ -f "$REPO/config/plugins.tsv" ]; then
   while IFS=$'\t' read -r -u 3 mp_source plugin_id _rest || [ -n "${mp_source:-}" ]; do
     mp_source=${mp_source%$'\r'}; plugin_id=${plugin_id%$'\r'}
@@ -1180,7 +1183,7 @@ ht_case() {
       || shown=$(grep -a -m1 -F -- 'harness ' <<<"$err") || shown=$err
     show="exit=$rc [$(sanitize "$(cap "$shown")")]"
     if [ "$want" = refused ]; then
-      [ "$rc" -eq 0 ] || ! grep -a -q -F -- "$mark" <<<"$err" || ok=yes
+      [ "$rc" -eq 0 ] || [[ $err != *"$mark"* ]] || ok=yes
     else
       [ "$rc" -ne 0 ] || ok=yes
     fi
