@@ -215,6 +215,7 @@ One testable line per behavior a user or caller can observe. The live probe on p
 | `probe/checks.sh` reports the check `skill-description-tags`, `pass` only where the `description` in every `plugins/*/skills/*/SKILL.md` of the tree is present and holds no `<` or `>`. | not tested by a script; run by hand on Docker |
 | `probe/checks.sh` reports the check `adr-operator-naming`, `pass` only where no ADR under the tree's `docs/adr/` holds `пользовател` or the word `user`, each also with a capital first letter, outside backticks. | not tested by a script; run by hand on Docker |
 | `probe/checks.sh` reports the check `leftovers-branches`, `pass` only where the tree's `scripts/test-leftovers.sh`, run by the check for that script, prints the line `check a part branch merged into the label is deleted remote and local -> ok`. | not tested by a script; run by hand on Docker |
+| `probe/checks.sh` reports the check `gender-neutral-wording`, `pass` only where the tree's `scripts/test-decision-record-rules.sh`, run by the check for that script, prints the line `the payload's gender-neutral rule -> pass`. | not tested by a script; run by hand on Docker |
 | A candidate that breaks a behaviour a `scripts/test-*.sh` checks gets a `regression` line for that script's check and exit 1 against a baseline where it passes. | not tested by a script; run by hand on Docker with a scratch candidate |
 | `probe/checks.sh` reports the check `install`, `pass` only where `env/setup.sh` logs `bootstrap_exit=0` and `scripts/verify.sh` then ends `fail -> 0`, with `probe/fake-claude.sh` as the `claude` CLI; a candidate that breaks a step of either script other than the real plugin installs, or that installs a plugin without a `claude plugin marketplace add` before it or without exactly `--scope user --yes`, reads `regression` for `install`. | not tested by a script; run by hand on Docker with a scratch candidate |
 | A test script, `env/setup.sh` or `scripts/verify.sh` still running after 600 seconds in `probe/checks.sh` is stopped, prints `<command> -> timed out after 600s`, and its check reads `fail`. | not tested by a script; run by hand in the probe image with `LIMIT` in `probe/checks.sh` set to 1 |
@@ -702,6 +703,7 @@ A decision record (ADR) states why a pull request's change was made. `<ACR>` is 
 | Outside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person. | `scripts/test-decision-record-rules.sh` |
 | The login a new ADR names is `HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for; an existing ADR takes the login in its own `Ответственный` field. | `scripts/test-decision-record-rules.sh`; the login a session asks for is not tested, since no script drives a live session |
 | `Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name, as the rows above require; a mention of that person in another role, such as who approves or who deploys, takes the login. | `scripts/test-decision-record-rules.sh` |
+| An ADR states what a person did in passive or noun forms. | `scripts/test-decision-record-rules.sh` |
 | A quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person. | `scripts/test-decision-record-rules.sh` |
 | In this repository, the rules test fails where an ADR under `docs/adr/` holds `пользовател` or the word `user` outside backticks. | `scripts/test-decision-record-rules.sh` |
 | `Итоги` is a table with the columns `Результат`, `Подтверждение` and `Источник`; what was not verified goes under `Риски и непроверенное`, and follow-up work appears in `Итоги` only as links to registered issues. | `scripts/test-decision-record-rules.sh` |
@@ -769,6 +771,17 @@ The subjects of its check lines are `index acronym`, `<path> name`, `<path> head
 | For any other first line that fails, it prints `pull request body -> FAIL, the first line is not 'ADR: <URL>' with the path of the ADR numbered <number> at its end`, `<number>` being the number given. | `scripts/test-adr-check.sh` |
 | Of the body, it prints nothing but that absent path. | `scripts/test-adr-check.sh` |
 | With `--approved`, it also fails unless the ADR of the number given is a standalone or combined one at `<head>`, and it and every ADR in its folder's `nested/` have the status `Принято`. | `scripts/test-adr-check.sh` |
+
+## Gender-neutral wording
+
+`scripts/test-decision-record-rules.sh` checks the text each row names; no script drives a live session under these rules. The row for ADRs is under Decision records, The decision-records skill.
+
+| Requirement | Test |
+| --- | --- |
+| The Writing text section of `config/CLAUDE.md` states that text about a person, in any language, is worded so that it carries no gender. | `scripts/test-decision-record-rules.sh`, the payload's gender-neutral rule |
+| The same section states that a session rewords a sentence about a person that carries a gendered form, and stops and asks where no wording removes that form. | `scripts/test-decision-record-rules.sh`, the payload's stop-and-ask clause |
+| `my-harness:edit-russian-technical-text` states that, in Russian text about a person, a past-tense verb or another form that agrees in gender with a login or a name becomes a passive or a noun form, such as "решения утверждены `PvtKaefsky`". | `scripts/test-decision-record-rules.sh`, the skill's gender-neutral rule |
+| The rule "Use the active voice where an actor exists" of `my-harness:edit-russian-technical-text` excepts the case the row above states. | `scripts/test-decision-record-rules.sh`, the exception in the active-voice rule |
 
 ## Governance guard
 
