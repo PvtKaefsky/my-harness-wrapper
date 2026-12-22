@@ -896,6 +896,10 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | The ECC hook step of `scripts/verify.sh` starts at most five processes. | `scripts/test-verify-ecc-hooks.sh`, the process count case |
 | In a value that `scripts/verify.sh` prints through `sanitize`, a newline reads as a space and every other control byte as `?`, and `cap` keeps the first 120 bytes of the value's first line; UTF-8 text and invalid bytes pass both unchanged. | verification run, the output of both functions compared with that at `49cc2ac` |
 | `sanitize` and `cap` in `scripts/verify.sh` start no program. | verification run |
+| Where the live `settings.json` holds a delivered key whose value does not carry the delivered one, the `FAIL settings.<key>` line of `scripts/verify.sh` names each delivered entry that is missing or differs, with the delivered value it expects. | `scripts/test-install-settings.sh`, the missing entry and differing entry cases |
+| In that line an entry is a direct member of the key's delivered value where that is an object, each single rule for `permissions.allow` and `permissions.deny`, or the key itself where the delivered value is not an object. | `scripts/test-install-settings.sh`, an `env` variable, a deny rule and a number |
+| Where the live `settings.json` lacks the key, the line names the key with the delivered value it expects; where that file cannot be read as one JSON object, the line names that state and no entry. | `scripts/test-install-settings.sh`, the absent key and unreadable file cases |
+| No `FAIL settings.<key>` line prints a live value of any key. | `scripts/test-install-settings.sh`, the case of a live value that must not appear in the output |
 
 ## Plugin inventory
 
