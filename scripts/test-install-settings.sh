@@ -135,6 +135,26 @@ check 'verify fails a live env with another nested model' carry 'does not carry'
 printf '%s\n' '{"x":["a"]}' > "$WORK/want-x.json"
 printf '%s\n' '{"x":["a","b"]}' > "$WORK/live-x.json"
 check 'verify keeps equality for an array under another key' carry 'does not carry' "$WORK/live-x.json" "$WORK/want-x.json" x
+mkdir "$WORK/bin" "$WORK/Папка é"
+printf '#!/bin/bash\nLC_ALL=C\nargs=("$@")\nfor i in "${!args[@]}"; do\n  [[ ${args[i]} != --slurpfile || ${args[i + 2]} != *[!\ -~]* ]] || { echo "jq: Could not open" >&2; exit 2; }\ndone\nexec %q "$@"\n' "$(type -P jq)" > "$WORK/bin/jq"
+chmod +x "$WORK/bin/jq"
+cp "$WORK/first.json" "$PAYLOAD" "$WORK/Папка é"
+narrow() { local PATH="$WORK/bin:$PATH"; hash -r; carry "$@"; }
+check 'verify compares files under a folder with a non-ASCII name' narrow 'carries' "$WORK/Папка é/first.json" "$WORK/Папка é/settings.json" permissions
+: > "$WORK/empty.json"
+cat "$WORK/first.json" "$WORK/first.json" > "$WORK/two.json"
+printf '{"x":' > "$WORK/broken.json"
+undetermined() { settings_carries "$1" "$2" permissions; [ $? -eq 2 ]; }
+check 'verify counts no document in an empty live file' carry 'live file holds 0 JSON documents' "$WORK/empty.json" "$PAYLOAD" permissions
+check 'verify counts two documents in the live file' carry 'live file holds 2 JSON documents' "$WORK/two.json" "$PAYLOAD" permissions
+check 'verify counts two documents in the delivered file' carry 'delivered file holds 2 JSON documents' "$WORK/first.json" "$WORK/two.json" permissions
+printf 5 > "$WORK/number.json"
+check 'verify reads a live number without a final newline as the live file' carry 'live top level is number' "$WORK/number.json" "$PAYLOAD" permissions
+{ cat "$WORK/first.json"; printf '"next file" 5'; } > "$WORK/marker.json"
+check 'verify counts the separator text in the live file as a document' carry 'live file holds 3 JSON documents' "$WORK/marker.json" "$PAYLOAD" permissions
+check 'verify counts no document in an empty delivered file' carry 'delivered file holds 0 JSON documents' "$WORK/first.json" "$WORK/empty.json" permissions
+check 'verify gives no verdict on a broken live file' undetermined "$WORK/broken.json" "$PAYLOAD"
+check 'verify gives no verdict on a missing live file' undetermined "$WORK/none.json" "$PAYLOAD"
 
 eval "$(sed -n '/^hook_run() {$/,/^}$/p' "$VERIFY")"
 GUARD_CMD=$(jq -r '[.hooks.PreToolUse[]?.hooks[]? | .command | select(contains("attribution-guard.sh"))][0]' "$PAYLOAD")

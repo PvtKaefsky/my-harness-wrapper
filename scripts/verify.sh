@@ -20,12 +20,14 @@ settings_probe() {
     else {state: "present", value: .[$k]} end' "$1" 2>/dev/null
 }
 settings_carries() {
-  jq -n -r --arg k "$3" --slurpfile live "$1" --slurpfile want "$2" '
+  jq -n -r --arg k "$3" '
     def holds($l; $w): ($l | type) == "object" and ($w | type) == "object"
       and all("allow", "deny"; . as $a | ($w | has($a) | not)
         or (($w[$a] | type) == "array" and ($l[$a] | type) == "array" and $w[$a] - $l[$a] == []))
       and (($l | del(.allow, .deny)) as $rest | $rest * ($w | del(.allow, .deny)) == $rest);
-    if ($live | length) != 1 then "live file holds " + ($live | length | tostring) + " JSON documents"
+    [inputs] as $docs | ($docs | rindex("next file")) as $next
+    | $docs[:$next] as $live | $docs[$next + 1:] as $want
+    | if ($live | length) != 1 then "live file holds " + ($live | length | tostring) + " JSON documents"
     elif ($want | length) != 1 then "delivered file holds " + ($want | length | tostring) + " JSON documents"
     else $live[0] as $L | $want[0] as $W
       | if ($L | type) != "object" then "live top level is " + ($L | type)
@@ -35,7 +37,7 @@ settings_carries() {
         elif $k == "permissions" then (if holds($L[$k]; $W[$k]) then "carries" else "does not carry" end)
         elif ((({($k): $L[$k]}) * ({($k): $W[$k]}))[$k]) == $L[$k] then "carries"
         else "does not carry" end
-    end' 2>/dev/null
+    end' "$1" - "$2" 2>/dev/null <<< $'\n"next file"' || return 2
 }
 resolve_cli() {
   local found base cand ver list
