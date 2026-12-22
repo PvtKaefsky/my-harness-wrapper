@@ -702,6 +702,7 @@ A decision record (ADR) states why a pull request's change was made. `<ACR>` is 
 | Outside the sections worded without a name, a mention of the role of the person who runs the harness in general, where no particular person is meant, takes the login as well, and no other noun or descriptive phrase stands for that person. | `scripts/test-decision-record-rules.sh` |
 | The login a new ADR names is `HARNESS_ASSIGNEE`, or, where that variable is unset or empty, the login the session asks for; an existing ADR takes the login in its own `Ответственный` field. | `scripts/test-decision-record-rules.sh`; the login a session asks for is not tested, since no script drives a live session |
 | `Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name, as the rows above require; a mention of that person in another role, such as who approves or who deploys, takes the login. | `scripts/test-decision-record-rules.sh` |
+| An ADR states what a person did in passive or noun forms. | `scripts/test-decision-record-rules.sh` |
 | A quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person. | `scripts/test-decision-record-rules.sh` |
 | In this repository, the rules test fails where an ADR under `docs/adr/` holds `пользовател` or the word `user` outside backticks. | `scripts/test-decision-record-rules.sh` |
 | `Итоги` is a table with the columns `Результат`, `Подтверждение` and `Источник`; what was not verified goes under `Риски и непроверенное`, and follow-up work appears in `Итоги` only as links to registered issues. | `scripts/test-decision-record-rules.sh` |
@@ -769,6 +770,17 @@ The subjects of its check lines are `index acronym`, `<path> name`, `<path> head
 | For any other first line that fails, it prints `pull request body -> FAIL, the first line is not 'ADR: <URL>' with the path of the ADR numbered <number> at its end`, `<number>` being the number given. | `scripts/test-adr-check.sh` |
 | Of the body, it prints nothing but that absent path. | `scripts/test-adr-check.sh` |
 | With `--approved`, it also fails unless the ADR of the number given is a standalone or combined one at `<head>`, and it and every ADR in its folder's `nested/` have the status `Принято`. | `scripts/test-adr-check.sh` |
+
+## Gender-neutral wording
+
+`scripts/test-decision-record-rules.sh` checks the text each row names; no script drives a live session under these rules. The row for ADRs is under Decision records, The decision-records skill.
+
+| Requirement | Test |
+| --- | --- |
+| The Writing text section of `config/CLAUDE.md` states that text about a person, in any language, is worded so that it carries no gender. | `scripts/test-decision-record-rules.sh`, the payload's gender-neutral rule |
+| The same section states that a session rewords a sentence about a person that carries a gendered form, and stops and asks where no wording removes that form. | `scripts/test-decision-record-rules.sh`, the payload's stop-and-ask clause |
+| `my-harness:edit-russian-technical-text` states that, in Russian text about a person, a past-tense verb or another form that agrees in gender with a login or a name becomes a passive or a noun form, such as "решения утверждены `PvtKaefsky`". | `scripts/test-decision-record-rules.sh`, the skill's gender-neutral rule |
+| The rule "Use the active voice where an actor exists" of `my-harness:edit-russian-technical-text` excepts the case the row above states. | `scripts/test-decision-record-rules.sh`, the exception in the active-voice rule |
 
 ## Governance guard
 
