@@ -315,11 +315,13 @@ for l in "${CURRENT[@]}"; do ON[$l]=1; done
 
 if [ -n "$AREAS_FROM_PR" ]; then
   pages "$path/files" .filename
-  mapfile -t AREAS < <(jqr -r --slurpfile file "$FILE" '. as $c | [$file[0].families[] | .paths // {} | to_entries[] | . as $e |
-    select(any($c[]; startswith($e.key))) | $e.value] | unique[]' <<<"$PAGES")
+  fams=$(jqr -c .families "$FILE") &&
+    areas=$(jqr -r -s '.[0] as $c | [.[1][] | .paths // {} | to_entries[] | . as $e |
+    select(any($c[]; startswith($e.key))) | $e.value] | unique[]' <<<"$PAGES$fams") || notrun "jq .families $FILE -> area labels not read"
+  mapfile -t AREAS < <(printf %s "$areas")
   echo "area labels from the files of pull request $NUM -> ${AREAS[*]:-none}"
   ADD+=("${AREAS[@]}")
-  afam=$(jqr -r 'first(.families[] | select(.paths) | .name) // ""' "$FILE")
+  afam=$(jqr -r 'first(.[] | select(.paths) | .name) // ""' <<<"$fams")
   if [ -n "$afam" ]; then
     for l in "${CURRENT[@]}"; do
       [ "$(field "$(lookup "$l")" family)" = "$afam" ] && [[ " ${AREAS[*]} " != *" $l "* ]] && DEL+=("$l")

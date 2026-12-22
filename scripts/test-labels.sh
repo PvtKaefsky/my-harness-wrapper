@@ -339,6 +339,16 @@ for name in . ..; do
     out "label $name -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character" nocall ' -X '
 done
 
+fixture "$HAVE"
+run apply pr 7 $L --remove ''
+expect 'apply refuses to remove an empty name' 1 \
+  out 'label  -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character' nocall ' -X '
+
+fixture "$HAVE" '[{"name":"-x"}]'
+run apply pr 7 $L --remove -x
+expect 'apply refuses to remove a name that starts with a dash' 1 \
+  out 'label -x -> refused: name is empty, a dot segment, starts with a dash or holds a comma or control character' nocall ' -X '
+
 fixture "$HAVE" '[{"name":"x\u001by"}]'
 run apply pr 7 $L --remove $'x\ey'
 expect 'apply refuses to remove a name holding an escape character' 1 \
@@ -375,6 +385,24 @@ run apply pr 7 $L --areas
 expect 'apply ignores the paths the local HEAD changes' 0 \
   out 'area labels from the files of pull request 7 -> area/docs' \
   call "gh api -X DELETE $R/issues/7/labels/area%2Fconfig"
+
+mkdir -p "$WORK/badjq" && printf '#!/bin/bash\n[[ " $* " != *" %s "* ]] || { echo >> "$FIX/reads"; [ "$(wc -l < "$FIX/reads")" -ne "${BAD_READ:-0}" ] || exit 2; }\n[[ " $* " != *" --slurpfile "* ]] || exit 2\nexec "%s" "$@"\n' "$WORK/labels.json" "$(command -v jq)" > "$WORK/badjq/jq" && chmod +x "$WORK/badjq/jq"
+fixture "$HAVE" '[{"name":"area/docs"},{"name":"area/config"}]'
+printf 'docs/z\n' > "$FIX/diff.txt"
+OUT=$(PATH="$WORK/badjq:$WORK/bin:$PATH" bash "$SCRIPT" apply pr 7 $L --areas 2>&1); CODE=$?
+expect 'apply sets the area labels where jq opens no file given to --slurpfile' 0 \
+  out 'area labels from the files of pull request 7 -> area/docs' \
+  call "gh api -X DELETE $R/issues/7/labels/area%2Fconfig" nocall 'area%2Fdocs'
+
+rm -f "$FIX/reads" && : > "$CALLS"
+OUT=$(BAD_READ=2 PATH="$WORK/badjq:$WORK/bin:$PATH" bash "$SCRIPT" apply pr 7 $L --areas 2>&1); CODE=$?
+expect 'apply removes no area label where the label file cannot be read again' 2 \
+  out "jq .families $WORK/labels.json -> area labels not read" out 'labels -> not run' nocall ' -X '
+
+jq '.families[2].paths = "docs/"' "$WORK/labels.json" > "$WORK/badpaths.json"
+: > "$CALLS"
+run apply pr 7 --file "$WORK/badpaths.json" --areas
+expect 'apply removes no area label where the path map is not an object' 2 out 'labels -> not run' nocall ' -X '
 
 run apply issue 3 $L --areas
 expect 'apply refuses --areas on an issue' 2 nocall 'issues/3'
