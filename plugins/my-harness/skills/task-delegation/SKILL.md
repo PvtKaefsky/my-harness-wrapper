@@ -1012,6 +1012,15 @@ Step numbers name the orchestrated path's steps.
   take such a message as read, and waits for the thread's answer. A thread
   runs a long command in the background, so a message reaches it while the
   command runs.
+- A combinator thread on the user's computer and a test thread may read the
+  knowledge store's files under `kb/` through the project's file tools,
+  starting at `kb/INDEX.md`. They read nothing from project memory, which only
+  cloud threads have.
+- Only analysis threads write the knowledge store's own files, which are the
+  `kb-*` memory files, their pointer lines in `MEMORY.md` and the files under
+  `kb/`: the coordinator, a combinator thread, a task thread, the deslop
+  thread and a test thread add, change, move and delete none of them. A note
+  in project memory outside those files is not the store's.
 
 ### Order
 
