@@ -13,6 +13,7 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-repository-templates.sh`, `scripts/test-deslop-install.sh`,
 `scripts/test-deslop-rules.sh`, `scripts/test-deslop-run.sh`,
 `scripts/test-diagrams-rules.sh`, `scripts/test-verify-diagrams.sh`,
+`scripts/test-verify-ecc-hooks.sh`,
 `scripts/test-cleanup-rules.sh`, `scripts/test-leftovers.sh`,
 `scripts/test-leftovers-hook.sh`, `scripts/test-governance-guard.sh`,
 `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh`,
@@ -137,7 +138,8 @@ every session.
 | `scripts/session-check.sh` | Reports what a session starts with, and prints a `NOTE` line for each hidden character in the working repository's instruction files. Run by the `SessionStart` hook in every session, and by hand. Reads the same `$HARNESS_DIR`. |
 | `scripts/test-session-check.sh` | Runs the `scripts/session-check.sh` of its own tree in scratch repositories against the hidden-character scan's cases, one line per case. Run by hand only. |
 | `scripts/verify.sh` | Reports what bootstrap left behind. Run by hand. Reads the delivered copy at `$HARNESS_DIR`, `/opt/my-harness-wrapper` by default. |
-| `scripts/test-verify-diagrams.sh` | Runs the `diagrams kit` lines of its own tree's `scripts/verify.sh`, or of the one its argument names, with only stub commands and basic tools on `PATH`, and checks them, one line per check, within 60 s. Run by hand only. |
+| `scripts/test-verify-diagrams.sh` | Runs the `diagrams kit` lines of its own tree's `scripts/verify.sh`, or of the one its argument names, with only stub commands and basic tools on `PATH`, and checks them, one line per check, within 60 s. It also compares `sanitize`, `cap` and two other text functions of that script with `tr`, `head`, `cut` and `grep`. Run by hand only. |
+| `scripts/test-verify-ecc-hooks.sh` | Runs the failed ECC hook step of its own tree's `scripts/verify.sh`, or of the one its argument names, on scratch session transcripts, and counts the processes it starts, one line per check. Run by hand only. |
 | `scripts/attribution-guard.sh` | Blocks a pull request, issue, comment, review or review reply body, or a commit a GitHub tool makes, carrying a Claude Code attribution line or a block-class hidden character, and tells the session to resend a description the create call returns with an attribution line. Run by the `PreToolUse` and `PostToolUse` hooks `config/settings.json` registers. |
 | `scripts/test-attribution-guard.sh` | Runs the attribution guard in its own tree against a fixed set of cases, the hidden-character cases among them, directly and through the `PreToolUse` hook the tree's `config/settings.json` registers, one line per case. Run by hand only. |
 | `scripts/test-web-guidance-gate.sh` | Runs the Modern Web Guidance gate of its own tree in scratch repositories against a fixed set of cases, directly and through the `PreToolUse` hook `plugins/my-harness/hooks/hooks.json` registers, one line per case. Run by hand only. |

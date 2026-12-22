@@ -32,7 +32,7 @@ CONFIG="$WORK/config"
 PLUGIN="$CONFIG/plugins/cache/meklon-skills/diagrams/plug'in \$(x)"
 MARKER="$WORK/marker"
 mkdir -p "$TOOLS" "$PLUGIN/skills/illustration/scripts"
-for tool in bash cut env sed sleep timeout touch tr; do
+for tool in bash env sed sleep timeout touch; do
   path=$(type -P "$tool") && script "$TOOLS/$tool" "exec $(printf '%q' "$path") \"\$@\""
 done
 cp -R "$TOOLS" "$WORK/notimeout" && rm -f "$WORK/notimeout/timeout"
@@ -50,6 +50,28 @@ check "verify.sh names no kit.py, import kit or skills/illustration" \
   echo 'echo "fail=$fail"'
 } > "$WORK/diagrams.sh"
 check "verify.sh defines DIAGRAMS_PROBE and diagrams_report" grep -q '^diagrams_report() {' "$WORK/diagrams.sh"
+
+eval "$(sed -n -e '/^\(sanitize\|cap\|lower\)() {.*}$/p' -e '/^line_count() {$/,/^}$/p' "$VERIFY")"
+LONG=$(printf '\303\251%.0s' {1..100})
+BYTES=$(for ((byte = 1; byte < 256; byte++)); do printf "\\x$(printf '%02x' "$byte")"; done)
+TEXTS=("" "plain" $'two\nlines' $'\n\nblank lines first' $'a\ttab\r\e[31m\x7f' "a * ? [x] & \\ \$x" "ответ, é, 漢字" $'\xff\xfe invalid \xc3' $'ОТВЕТ É \xc2\x85 \xe2\x80\xa8' $'ends in newlines\n\n' $'\n' "$LONG" "$BYTES")
+as() {
+  local text want got name=$1
+  local -x LC_ALL=C.UTF-8
+  shift
+  for text in "${TEXTS[@]}"; do
+    want=$(printf '%s' "$text" | LC_ALL=C "$@"; echo .)
+    got=$("$name" "$text"; echo .)
+    [ "${got%.}" = "${want%.}" ] || { printf '%s %q -> [%q], expected [%q]\n' "$name" "$text" "${got%.}" "${want%.}"; return 1; }
+  done
+}
+by_tr() { tr '\n' ' ' | tr '\000-\037\177' '?'; }
+by_cut() { head -n 1 | cut -b 1-120 | tr -d '\n'; }
+by_lines() { grep -a -c '' | tr -d '\n'; }
+check "sanitize gives what tr gives, over every byte" as sanitize by_tr
+check "cap gives the first 120 bytes of the first line" as cap by_cut
+check "lower changes ASCII letters only" as lower tr A-Z a-z
+check "line_count gives the number of lines" as line_count by_lines
 
 stubs() {
   local spec
