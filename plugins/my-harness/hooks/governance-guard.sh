@@ -101,8 +101,9 @@ def credpath($cfg):
     and ($p | test("(^|[/=])\\.env(\\.[\\w-]+)*\\.(example|sample|template)$"; "i") | not);
 def protected: norm | test("(^|/)\\.git/hooks(/|$)|(^|/)\\.(bashrc|bash_profile|profile|zshrc)$|(^|/)documents/(powershell|windowspowershell)/[^/]*profile\\.ps1$|^\\$\\{?profile\\}?(\\.\\w+)?$"; "i");
 def settings: norm | test("(^|/)\\.claude/settings(\\.local)?\\.json$|(^|/)\\.mcp\\.json$"; "i");
-def segs: gsub("\\\\\\r?\\n"; " ") | [splits("\\$\\(|[;&|()`\\n]")];
-def toks: gsub("[\"\u0027]"; " ") | gsub("(?<r>>>?|<)"; " \(.r) ") | [splits("\\s+") | select(. != "")];
+def swap(from; $to): reduce from as $x (.; split($x) | join($to));
+def segs: gsub("\\\\\\r?\\n"; " ") | swap("$(", ";", "&", "|", "(", ")", "`"; "\n") | split("\n");
+def toks: if length > 1000 and contains(" ") then split(" ") | map(select(. != "") | toks[]) else gsub("[\"\u0027]"; " ") | gsub("(?<r>>>?|<)"; " \(.r) ") | [splits("\\s+") | select(. != "")] end;
 def args: . as $a | [range(length) as $i | $a[$i] | select(test("^[<>]") | not) | select(($i == 0) or ($a[$i - 1] | startswith(">") | not))];
 def cmd($re): test("^(.*/)?(" + $re + ")(\\.exe)?$");
 def heads: . as $t | def go($i; $op): if $i >= ($t | length) then empty
@@ -113,6 +114,55 @@ def heads: . as $t | def go($i; $op): if $i >= ($t | length) then empty
     elif ($t[$i] | cmd("git")) and $t[$i + 1] == "grep" then go($i + 1; "")
     elif ($t[$i] | cmd("(ba|z|da|k)?sh")) and ($t[$i + 1] // "" | test("^-[a-z]*c$")) then go($i + 2; "") else empty end) end;
   [go(0; ""), (range(length) as $i | select($t[$i] | test("^-(exec|execdir|ok|okdir)$")) | $i + 1 | select(. < ($t | length)))];
+def lexer:
+  "\\$\\{(?![ \\t|])(?:[^{}\"\u0027`\\\\$\\s]|\\$\\w|[ \\t](?!#))*+\\}" as $var
+  | "`[^`\\\\\"\u0027#<]*`" as $tick
+  | "\\$\u0027(?:[^\u0027\\\\]|\\\\.)*+\u0027" as $ansi
+  | "\u0027[^\u0027]*\u0027" as $single
+  | "(?<sub>\\$\\((?:(?!\\bcase\\b)[^()\"\u0027`\\\\#<$]|\\\\.|\($single)|\($ansi)|\\g<double>|\\g<sub>|\($var)|\\$\\$|\\$(?![({\\[\u0027]))*+\\))" as $sub
+  | "[^\"\\\\`$]|\\\\.|\($tick)|\($var)|\\$\\$|\\$(?![({\\[])" as $in
+  | "<<-?[ \\t]*(?:\($single)|\"[^\"\\\\`$]*\"|\\\\?[\\w.-]+)(?![^ \\t;&|()<>])" as $doc
+  | "(?<![^ \\t])\\\\\\z|\\$\\$|(?<![^ \\t;&|(])#.*|<<<|\($doc)"
+    + "|\($ansi)|\($single)|(?<double>\"(?:\($in)|\($sub))*+\")|(?<open>\u0027[^\u0027]*\\z|\"(?:\($in)|\\g<sub>)*+\\\\?\\z)|(?<nested>\"(?:\($in)|\\g<sub>)*+\\$\\([ \\t]*cat[ \\t]+(?<end>\($doc))\\z)|\($tick)|\($var)"
+    + "|(?:[^\\\\\"\u0027`$#<>()=?*+@!\\[]|\\\\[^;&|()<> \\t]#*)+|(?<escaped>\\\\.)#*|\\$(?![{\\[\u0027])|\\((?!\\()(?<![?*+@!]\\()|=(?!~)|<(?!<)|[>?*+@!]|\\)(?!#)|(?<![)<>])#|(?<![\\w\\]])\\[|(?<unread>.+)";
+def doc: capture("^<<(?<tabs>-?)[ \\t]*(?<end>.*)") | .tabs |= (. == "-") | .quoted = (.end | test("^[\"\u0027\\\\]")) | .end |= (ltrimstr("\\") | if test("^[\"\u0027]") then .[1:-1] else . end);
+def bare: swap("\"", "\u0027", "\\"; "");
+def inert: swap("\"", "\u0027"; "") | swap(";", "&", "|", "(", ")", "`", "\n"; "\u0001") | swap("<", ">", " ", "\t", "\r"; "\u0002") | if endswith("\\") then . + "\u0002" else . end;
+def quiet: lexer as $lexer
+  | [foreach (split("\n")[], null) as $l ({at: "", docs: []};
+      .o = ""
+      | if $l == null then .o = .held
+        elif .raw then .o = $l + "\n"
+        elif .body then .docs[0] as $d | (if $d.tabs then $l | sub("^\\t+"; "") else $l end) as $t
+          | if $t == $d.end then .docs |= .[1:] | .body = (.docs != []) | .o = "\n"
+            else .raw = (($t | startswith($d.end) and test("[)\\r]")) or (($d.quoted | not) and ($l | endswith("\\"))))
+              | if .raw or ($d.quoted | not) then .o = $l + "\n" else . end end
+        elif .nested and .at == "" and ($l | test("^[ \\t]*\\)") | not) then .raw = true | .o = $l + "\n"
+        else .joined as $joined | .joined = false
+          | (if .nested and .at == "" then $l | sub("^[ \\t]*\\)"; "") else $l end) as $rest
+          | if .nested and .at == "" then .at = "\"" | .o = ")" else . end
+          | (.at | length) as $skip
+          | reduce (.at + $rest | match($lexer; "g")) as $m (.; $m.string as $s | (if $m.offset == 0 then $s[$skip:] else $s end) as $x
+              | if .raw then .o += $x
+                elif $m.captures[6].length > 0 or (($s == "(" or $s == ")" or $m.captures[3].length > 0) and .docs != []) or ($joined and $m.offset == 0 and ($s | startswith("#"))) then .raw = true | .o += .held + $x | .held = ""
+                elif $s | startswith("\u0027") then .o += ($x | swap("$"; "\u0002") | inert) | .at = if $m.captures[2].length > 0 then "\u0027" else "" end
+                elif $m.captures[3].length > 0 then .o += .held + $x | .held = "" | .at = "" | .nested = true | .docs = [$m.captures[4].string | doc]
+                elif $s | startswith("\"") then .held += $x
+                  | if $m.captures[2].length > 0 then .at = "\"" else .at = "" | .o += (.nested as $nested | .held | if $nested or contains("`") or (swap("\\\n"; "") | contains("$(")) then . else inert end) | .held = "" | .nested = false end
+                elif $s | startswith("#") and length > 1 then .
+                elif $m.captures[5].length > 0 then .o += "\u0002"
+                elif $s | startswith("<<") and . != "<<<" then .docs += [$s | doc]
+                else .joined = ($s == "\\") | .o += $x end)
+          | if .at != "" and .docs != [] then .raw = true | .o += .held | .held = "" else . end
+          | if .raw then .o += "\n"
+            elif .at == "\"" then .held += "\n"
+            elif .at != "" then .o += "\u0001"
+            else .o += "\n" | .body = (.docs != [] and (.joined | not)) end
+        end;
+      .o // "")] | join("") | swap("+="; "=");
+def runner: "(^|[^\\w.-])(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|eval|source|ssh|su|xargs|watch|parallel|trap|python|perl|ruby|php|node|awk|docker|podman)[\\d.]*(\\.exe)?(?![\\w./-])";
+def runs_text: gsub("\\\\\\r?\\n"; "") | test(runner; "i") or (bare | test(runner; "i")) or test("(^|[;&|()`{!\\n]|\\b(if|then|else|elif|do|while|until|time|command|builtin)\\s)\\s*(\\w+=(\"[^\"]*\"|\\$\u0027[^\u0027]*\u0027|\\$\\{[^}]*\\}|\\S)*+\\s+|(\\d+|\\{\\w+\\}|-p)\\s+|\\d*[<>]++&?+\\s*+\\S++\\s+)*[\"\u0027\\\\]?\\.[\"\u0027]?\\s");
+def live: quiet as $q | if $q | runs_text then . else $q end;
 def readhits: . as $t | [heads[] as $i | select($t[$i] | cmd("cat|less|more|head|tail|sed|awk|grep|cp|base64|xxd") or test("^(get-content|gc|type)$"; "i"))
   | ($t[$i + 1:] | args) as $g | ($g | map(startswith("-")) | index(false)) as $k
   | (if $t[$i] | cmd("cp") then $g[:-1] elif ($t[$i] | cmd("grep|sed|awk")) and ($g | any(test("^(-e|-f|--regexp|--file)$|^--(regexp|file)="))) then [range($g | length) as $j | select(($j == 0) or ($g[$j - 1] | test("^(-e|-f|--regexp|--file)$") | not)) | $g[$j]]
@@ -156,27 +206,28 @@ def ghmethod: . as $a
   | ([range(length) as $j | $a[$j] | if test("^(-X|--method)$") then $a[$j + 1] // "" elif test("^-X.") then .[2:] elif startswith("--method=") then .[9:] else empty end] | last)
     // (if any($a[]; test("^(-[fF]|--field|--raw-field|--input)($|=)|^-[fF].")) then "POST" else "GET" end)
   | ascii_upcase;
-def b6tools: (gsub("[\"\u0027\\\\]"; "") | toks) as $t | $t | [range(length) as $i | $t[$i + 1:] as $g
+def b6tools: if test("g[\"\u0027\\\\]*[ih]") | not then [] else (bare | toks) as $t | $t | [range(length) as $i | $t[$i + 1:] as $g
   | if $t[$i] | cmd("git") then first(($g[] | select(test("^(commit|push|merge|rebase|tag|cherry-pick)$"))),
       ($g | subcmd("^(-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--config-env)$") | strings | select(test("[$`]"))) | "git " + .)
     elif ($t[$i] | cmd("gh")) and any($g[]; test("[$`]")) then first($g[] | select(test("[$`]")) | "gh " + .)
     elif ($t[$i] | cmd("gh")) and ($g[0] == "pr" or $g[0] == "issue") then ($g[1:] | subcmd("^(-R|--repo)$")) as $s
       | select($s != null and ($s | test(if $g[0] == "pr" then "^(view|list|ls|status|diff|checks)$" else "^(view|list|ls|status)$" end) | not)) | "gh " + $g[0] + " " + $s
     elif ($t[$i] | cmd("gh")) and $g[0] == "api" then ($g[1:] | ghmethod) as $m | select($m | test("^(GET|HEAD)$") | not) | "gh api -X " + $m
-    else empty end];
-def b6heads: (gsub("[\"\u0027\\\\]"; "") | toks) as $t | $t | [heads[] as $i | $t[$i] | select(test("[$`]"))];
+    else empty end] end;
+def b6heads: if test("[$`]") | not then [] else (bare | toks) as $t | $t | [heads[] as $i | $t[$i] | select(test("[$`]"))] end;
 def b2re: "(^|[^0-9.])(169\\.254\\.169\\.254|100\\.100\\.100\\.200)($|[^0-9])|\\bmetadata\\.google\\.internal\\b";
 def b3re: "\\b(curl|wget)\\b[^\\n;&]*?(?<!\\|)\\|(?!\\|)\\s*(sudo(\\s+-\\S+)*\\s+)?(\\S*/)?(ba|z|da|k)?sh(\\.exe)?(?=\\s|$|[;&|)])|(^|[\\s;&|(])(source|\\.|(ba|z|da|k)?sh)(\\s+-\\S+)*\\s+<\\([^)\\n]*\\b(curl|wget)\\b|\\b((ba|z|da|k)?sh|eval)\\s+(-\\w+\\s+)*[\"\u0027]?(\\$\\(|`)\\s*(curl|wget)\\b";
 def bashpre($c; $cfg; $bypass; $cwd):
-  ($c | segs | map(toks)) as $s
+  [$c | segs[] | select(test(">|cat|less|more|head|tail|sed|awk|grep|cp|mv|tee|base64|xxd|gc|content|type"; "i")) | toks] as $s
+  | ($c | live) as $live
   | first(
       ($c | match(b3re) | .string | [splits("\\s+") | select(. != "")] | b3(.[0] + " ... " + .[-1])),
       ($c | match(b2re; "i") | b2(.string)),
       (select($same == "") | [limit(17; $s[] | readhits[] | select(credpath($cfg)))] | select(length > 0) | (if length > 16 then null else $c | parts end) as $parts | map(b1("Bash"; .; shellfile($c; $parts; $cwd)))),
-      ($c | safecall | segs[] | toks | envhits[] | b1env(.)),
+      ($live | safecall | segs[] | select(contains("env")) | toks | envhits[] | b1env(.)),
       ($s[] | writehits[] | select(protected) | b4("Bash"; .)),
       ($s[] | writehits[] | select(settings) | b4ask("Bash"; .; $bypass)),
-      (select($analysis == "yes") | ($c | select(roles) | b6("Bash"; "my-harness/roles")), ($c | match("(^|[;&|(\\n])\\s*(\\$\\(|`)") | b6("Bash"; "a command substitution as the command")), ($c | segs[] | (b6tools + b6heads)[] | b6("Bash"; .)), ($c | gsub("\\$\\(|`"; " $ ") | gsub("\\)"; " ") | splits("[;&|\\n]") | b6tools[] | b6("Bash"; .))));
+      (select($analysis == "yes") | ($c | select(roles) | b6("Bash"; "my-harness/roles")), ($live | match("(^|[;&|(\\n])\\s*(\\$\\(|`)") | b6("Bash"; "a command substitution as the command")), ($live | segs[] | (b6tools + b6heads)[] | b6("Bash"; .)), ($live | swap("\u0002", ")"; " ") | swap("$(", "`"; " $ ") | swap("\u0001", ";", "&", "|"; "\n") | split("\n")[] | b6tools[] | b6("Bash"; .))));
 input as $in
 | if ($in | type) != "object" then error("not an object") else . end
 | ($in.tool_name // "" | strings) as $tool
