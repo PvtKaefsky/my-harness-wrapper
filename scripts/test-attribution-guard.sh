@@ -577,6 +577,13 @@ gh api "repos/o/r/contents/a.md?a=1&b=2" --raw-field message="@"
 gh api repos/o/r/contents/a.md --jq '.a | .b' --field message="@"
 gh api "repos/o/r/contents/a.md?message=@" --method=DELETE
 gh api repos/$(gh api user | jq -r .login)/r/contents/a.md -f message="@"
+gh api repos/$(gh api user | jq -r '(.login)')/r/contents/a.md -f message="@"
+gh api repos/$(gh api user | jq -r 'select(.a) | .login')/r/contents/a.md -f message="@"
+gh api repos/$(echo $(echo o) | cat)/r/contents/a.md -f message="@"
+gh api repos/$(cat r | tr -d \")/r/contents/a.md -f message="@"
+gh api repos/$(sed "s/\"//g" r | head -1)/r/contents/a.md -f message="@"
+gh api repos/$(echo it\'s | cat)/r/contents/a.md -f message="@"
+gh api repos/$(echo $'it\'s' | cat)/r/contents/a.md -f message="@"
 gh api repos/`gh api user | jq -r .login`/r/contents/a.md -f message="@"
 gh api repos/o/r/git/commits -f message="@" -f tree=t
 gh api repos/o/r/git/commits 2>&1 -f message="@" -f tree=t

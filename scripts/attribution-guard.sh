@@ -121,7 +121,7 @@ if [ "$TOOL" = Bash ]; then
   SHORT_F=no
   GH='(^|[^[:alnum:]_-])gh(\.exe)?["'"'"']?[[:space:]]+'
   REPO=$'((-R|--repo)[=[:space:]]*("[^"]*"|\'[^\']*\'|[^[:space:]"\'])+[[:space:]]+)*'
-  UNPIPED=$'([^|;&"\'\\\001]|\\\\.|"([^"\\]|\\\\.)*"|\'[^\']*\'|\\$\\([^()]*\\)|`[^`]*`|[<>]&|&>)*([[:space:]]|\\\\?\001)'
+  UNPIPED=$'([^|;&"\'\\\001]|\\\\.|"([^"\\]|\\\\.)*"|\'[^\']*\'|\\$\\(([^()"\'\\]|\\\\.|"([^"\\]|\\\\.)*"|\'[^\']*\'|\\([^()]*\\))*\\)|\\$\\([^()]*\\)|`[^`]*`|[<>]&|&>)*([[:space:]]|\\\\?\001)'
   if printf '%s\n' "$CMD" | grep -a -c -E -- "$GH$REPO(pr[[:space:]]+$REPO(create|new|edit|comment|review|close|reopen|merge|revert)|issue[[:space:]]+$REPO(create|new|edit|comment|close|reopen))([^[:alnum:]_-]|\$)" >/dev/null; then WRITE_OP=yes; SHORT_F=yes; fi
   if printf '%s\n' "$CMD" | grep -a -c -E -- "${GH}api([[:space:]]|\$)" >/dev/null; then
     if printf '%s\n' "$CMD" | grep -a -c -E -- '/(pulls|issues)([^[:alnum:]_-]|$)' >/dev/null; then WRITE_OP=yes; fi
