@@ -1,6 +1,6 @@
 # ADR-MHW-379: поток анализа и хранилище знаний в проекте Claude Code
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-21
 - Pull request: [#379](https://github.com/PvtKaefsky/my-harness-wrapper/pull/379)
 - Задачи: #377, #378
