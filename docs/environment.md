@@ -83,7 +83,7 @@ two consecutive stops. Each re-armed wait opens a fresh cycle of its own.
 
 The harness writes the file during session start, in a session that builds the
 snapshot and in one that restores it. In the one restoring session observed,
-under "Snapshot caching", its mtime was 17:53:14, after boot.
+under "Snapshot caching", its mtime was 5 s after boot.
 
 ## Delivery
 
@@ -265,6 +265,21 @@ directory (`CLAUDE_CONFIG_DIR`).
 | `claude plugin marketplace update <name>` and `claude plugin update <id>`, for each plugin | Exit 0, "already at the latest version" |
 | `scripts/plugin-dependencies.sh claude <id>`, for each plugin | `package.json` present, `dependencies` count 0, `npm ci` not run, exit 0 |
 
+### Plugin commands on CLI 2.1.357
+
+Observed with a dummy plugin and an invented secret in a scratch config
+directory. `scripts/plugin-refresh.sh` rests on these results.
+
+| Command | Observed |
+| --- | --- |
+| `claude plugin update <id>`, the content changed under the same version | Changes nothing |
+| `claude plugin marketplace update <name>` | Clones the marketplace again at depth 1 |
+| `claude plugin uninstall <id> --scope user --keep-data` | Deletes the plugin's enabled state, its options and its stored secrets |
+| `claude plugin install <id> --scope user --yes` | Enables the plugin, also one that was disabled |
+| `claude plugin configure <id> --json` | Names the options that are set, and returns a sensitive value as empty |
+
+Ponytail 5.4.0 declares one sensitive option, `webhookToken`.
+
 ### Listing and checks after the installs
 
 | Probe | Observed |
@@ -289,13 +304,13 @@ Project `plugins_experiments`.
 
 | Probe | Observed |
 | --- | --- |
-| Snapshot | Built by the session: `/home/user/bootstrap.log` mtime 11:01:35 UTC, boot 11:00:17 UTC |
+| Snapshot | Built by the session: `/home/user/bootstrap.log` mtime 78 s after boot |
 | Manifest and payload | Manifest `0.1.32` and `e0f64d4`; `cmp` of the deployed and delivered `CLAUDE.md` exits 0; the rank bullet is present once |
 | `claude plugin list --json` | `ecc@ecc` 2.2.3, `my-harness@my-harness-wrapper` 0.1.2, `ponytail@ponytail` 5.3.3 and `humanizer@humanizer` 4.0.0, each at user scope, enabled, `notes` null. `ecc@synced`, `my-harness@synced`, `ponytail@synced` and `humanizer@synced` each have version `unknown`, scope `synced` and the note "from claude.ai not loaded", the installed plugin of the same name taking precedence |
 | `verify.sh` | Ends `fail -> 0` |
 | `bootstrap.log` | Each new row's `marketplace add`, `install` and `plugin-dependencies.sh` lines end `exit=0`. Ponytail's install prints "4 userConfig options not yet set" |
 | Mode line and hook records | `PONYTAIL MODE ACTIVE — level: full` appears once in context. The transcript's hook records are `SessionStart:startup` ×4, `UserPromptSubmit` ×2 and `PreToolUse:Bash` ×11. Ponytail's record carries `command` `Loading ponytail mode...`, its hook's `statusMessage` |
-| Status line nudge | `STATUSLINE SETUP NEEDED` is in context; `settings.json` has no `statusLine` key; `/root/.claude/.ponytail-statusline-nudged` is 0 bytes, mtime 11:01:36 UTC, after boot. One built session does not show whether a session that restores the snapshot is also nudged |
+| Status line nudge | `STATUSLINE SETUP NEEDED` is in context; `settings.json` has no `statusLine` key; `/root/.claude/.ponytail-statusline-nudged` is 0 bytes, mtime 79 s after boot. One built session does not show whether a session that restores the snapshot is also nudged |
 | Band ledger | `/root/.config/ponytail/band/` is absent during the first turn, before any turn has completed |
 
 ### A local Windows session at `0.1.32`
@@ -324,21 +339,21 @@ The snapshot rebuilds when the init script text changes, when allowed hosts
 change, or after roughly seven days. Only the first is under an operator's
 control.
 
-One session has been observed restoring a snapshot. Its boot time was
-17:53:09 and its `/home/user/bootstrap.log` mtime 17:42:18, both on 2026-09-22.
+One session has been observed restoring a snapshot, on 2026-09-22. Its
+`/home/user/bootstrap.log` mtime was 10 min 51 s before its boot.
 
 A restore does not rewrite `/root/.claude/settings.json`. In that session the
-file's mtime and ctime were both 17:42:12, before boot. A write after boot sets
+file's mtime and ctime were both 6 s before that log's mtime, so before boot. A write after boot sets
 ctime to the time of the write, whatever mtime it leaves, so a rewrite that
 preserved the mtime would still show a ctime after boot. The restore itself
-keeps build-time ctimes: `/home/user/bootstrap.log` read 17:42:18 for both.
+keeps build-time ctimes: `/home/user/bootstrap.log` read one time for both.
 Neither time separates an unwritten file from an image altered below the
 filesystem before boot.
 
 More than one snapshot exists at a time. A session with a different single
-repository attached built a snapshot at 17:47:23, its `bootstrap.log` mtime,
-between the 17:42 build and that restoring session's boot. The restoring session
-restored the 17:42 build, not the 17:47 one.
+repository attached built a second snapshot about 5 minutes after the first, by
+its `bootstrap.log` mtime, and before that restoring session's boot. The
+restoring session restored the first build, not the second.
 
 The clone is part of the snapshot rather than re-made per session. Its
 `origin/*` refs are the build's, plus whatever the session itself pushed, so
@@ -671,46 +686,45 @@ Both edits of (u) arrived as `issue_comment.edited` events carrying the new body
 
 When (t) ran, Pull request comments in `config/CLAUDE.md` named no category for a held answer whose reviewer cannot run; it now names `reviewer unavailable`.
 
-A conversation comment by another account, 6982333847, posted at 2026-11-18T15:01:03Z, asked a question and a heading rename. `ReadNotifications` returned no queued notification at about 15:02 and again at 15:02:31Z. The session found the comment by listing the pull request's comments and did not answer it. Whether events are delivered for another account's comments, or only later, is not established, so the session's handling of such an event is not probed.
+A conversation comment by another account, 6982333847, posted on 2026-11-18, asked a question and a heading rename. `ReadNotifications` returned no queued notification about 1 minute after the post and again 88 s after it. The session found the comment by listing the pull request's comments and did not answer it. Whether events are delivered for another account's comments, or only later, is not established, so the session's handling of such an event is not probed.
 
 ### The second-account probe on pull request #107
 
 The scheduling tool is `mcp__claude-code-remote__send_later`, taking `message`, `delay_minutes` or `at`, `name` and `initiation`. Each call schedules one message into the same session, so a check every 30 minutes is re-armed at the end of each check. `mcp__claude-code-remote__create_trigger` takes a cron schedule whose usual minimum interval is one hour.
 
-The first `send_later` call was made at 15:19:35Z, scheduled for 15:50:00Z, with 15:19:29Z as the first check's `since` cursor. The user had the first check run by hand at 15:35:00Z, so its trigger was deleted unfired. The re-arm call at 15:36:11Z with `delay_minutes` 30 returned `fire_at` 16:07:00Z.
+The first `send_later` call was scheduled about 30 minutes ahead, with a time 6 s before the call as the first check's `since` cursor. The user had the first check run by hand about 15 minutes after the call, so its trigger was deleted unfired. The re-arm call with `delay_minutes` 30 returned a `fire_at` 30 min 49 s after the call, on a whole minute.
 
 | Account | Association | Comments | Events received |
 | --- | --- | --- | --- |
 | `PvtKaefsky`, the pull request's author | `OWNER` | (y), (z) and the session's own replies | `issue_comment.created` for (y) and (z); `pull_request_review_comment.created` for the two thread replies; none for the conversation replies |
-| the second account | `NONE` | (v), (w) and two copies of (x), posted 15:25:10Z to 15:31:27Z | none by 15:36:37Z |
+| the second account | `NONE` | (v), (w) and two copies of (x), posted within 6 min 17 s | none 5 min 10 s after the last post |
 
 Every comment read back with `user.type` `User`.
 
 | Comment | Comment ID | Reached the session by | Check | Review | Reply ID | Commit |
 | --- | --- | --- | --- | --- | --- | --- |
-| (v) `which file holds the answer-check rule?` | 6982983783 | the check at 15:35:00Z | `answer-check -> clear` | CLEAR | 6983274375 | none |
-| (w) a heading rename in `docs/environment.md` | 6983008776 | the check at 15:35:00Z | `held-check -> held: not a collaborator` | after the user's release, `ecc:code-reviewer` APPROVE, `ecc:security-reviewer` CLEAR | held notice 6983263949, deleted after the release and read back 404; then 6983330437 | `6e22d53` |
-| (x) `does this bullet cover review comments too?`, on `config/CLAUDE.md` line 114, posted as a reply in the thread rooted at 4615287918 | 4616452265 | the check at 15:35:00Z | `answer-check -> clear` | CLEAR | 4616572713, `in_reply_to_id` 4615287918 | none |
-| (x), the same question on line 117 | 4616472032 | the check at 15:35:00Z | `answer-check -> clear` | CLEAR | 4616573267, `in_reply_to_id` 4616472032 | none |
+| (v) `which file holds the answer-check rule?` | 6982983783 | the check run by hand | `answer-check -> clear` | CLEAR | 6983274375 | none |
+| (w) a heading rename in `docs/environment.md` | 6983008776 | the check run by hand | `held-check -> held: not a collaborator` | after the user's release, `ecc:code-reviewer` APPROVE, `ecc:security-reviewer` CLEAR | held notice 6983263949, deleted after the release and read back 404; then 6983330437 | `6e22d53` |
+| (x) `does this bullet cover review comments too?`, on `config/CLAUDE.md` line 114, posted as a reply in the thread rooted at 4615287918 | 4616452265 | the check run by hand | `answer-check -> clear` | CLEAR | 4616572713, `in_reply_to_id` 4615287918 | none |
+| (x), the same question on line 117 | 4616472032 | the check run by hand | `answer-check -> clear` | CLEAR | 4616573267, `in_reply_to_id` 4616472032 | none |
 | (y) a wording change in `README.md` | 6983189772 | event | `held-check -> held: touch a file the pull request does not already change`, from `git diff --name-only origin/main...HEAD`, which did not list `README.md` | not run | held notice 6983209657 | none |
 | (z) `which function in scripts/attribution-guard.sh prints the matched line?` | 6983192953 | event | `answer-check -> clear` | started, then stopped with `TaskStop` before it returned; status `killed`, no verdict | held notice 6983218920, `reviewer unavailable` | none |
 
 Every reply read back as the text sent plus the footer. The session's thread replies produced events and drew no answer.
 
-The table does not show that the second account's comments are never delivered as events; it shows none arrived by 15:36:37Z.
+The table does not show that the second account's comments are never delivered as events; it shows none arrived in the 5 min 10 s after the last post.
 
-After the user made the second account a collaborator, its conversation comment 6983884772, posted at 15:58:37Z, read back with association `COLLABORATOR` and arrived as an `issue_comment.created` event by 15:58:46Z. It asked a question and a heading rename, both handled as the user's own: the rename was pushed as `cf0264f` before reply 6983913335, which quotes both. One comment does not show that delivery depends on the association.
+After the user made the second account a collaborator, its conversation comment 6983884772 read back with association `COLLABORATOR` and arrived as an `issue_comment.created` event within 9 s of its posting. It asked a question and a heading rename, both handled as the user's own: the rename was pushed as `cf0264f` before reply 6983913335, which quotes both. One comment does not show that delivery depends on the association.
 
 Not probed: a bot's comment, the seven-day stop, the ten-comment cap, `ecc:security-reviewer` failing on its own, the cleanup bullet's wrong-thread and false-statement triggers, and unsubscription at merge.
 
 ### Scheduled polling where Auto-fix is on
 
-A session with Auto-fix enabled reported on 2026-11-20, as quoted by the user:
-
-> Subscribe to PR activity: this session has no subscribe_pr_activity tool.
-> Schedule the 30-minute comment checks, because this app forbids scheduled
-> polling of a PR. Comments arrive here only if you turn on the app's PR
-> monitoring.
+A session with Auto-fix enabled reported on 2026-11-20, by the user's account,
+two steps it could not do: subscribe to pull request activity, since it had no
+`subscribe_pr_activity` tool, and schedule the 30-minute comment checks, since
+the app forbids scheduled polling of a pull request. It added that comments
+reach it only where the user turns on the app's pull request monitoring.
 
 ### A local desktop session on 2026-11-20
 
@@ -752,35 +766,35 @@ The session then posted review comment 4645359793 on `config/CLAUDE.md` and conv
 
 The user then posted two comments from the GitHub web UI. Both read back as conversation comments.
 
-| Comment | Comment ID | Posted | Event | `answer-check` | `ecc:security-reviewer` | Reply ID |
-| --- | --- | --- | --- | --- | --- | --- |
-| `Which script checks that this bullet names both branches?` | 7045932088 | 17:19:29Z | none before the reply | `clear` | CLEAR | 7045965508 |
-| `Which commit bumps BOOTSTRAP_VERSION to 0.1.47?` | 7045934232 | 17:19:35Z | none before the reply | `clear` | CLEAR | 7045966062 |
+| Comment | Comment ID | Event | `answer-check` | `ecc:security-reviewer` | Reply ID |
+| --- | --- | --- | --- | --- | --- |
+| `Which script checks that this bullet names both branches?` | 7045932088 | none before the reply | `clear` | CLEAR | 7045965508 |
+| `Which commit bumps BOOTSTRAP_VERSION to 0.1.47?` | 7045934232 | none before the reply | `clear` | CLEAR | 7045966062 |
 
 With no event, the session answered both after the user said in the session that they were posted, each through `answer-check` and `ecc:security-reviewer` first. The `comment-triggers` line was `none`: `.github/workflows/` returned 404 on `main` and on `feat/111-autofix-comments`. This session has no `mcp__github__add_issue_comment`, so both replies went through `gh api` `issues/112/comments`, and each read back as the text sent with no footer.
 
-The user then posted review comment 4645575442 from the GitHub web UI's Files changed tab, on `config/CLAUDE.md` line 121, at 17:25:53Z: `Which requirements row covers this merge-conflict rule?`. Its `answer-check` was `clear` and `ecc:security-reviewer` returned CLEAR. The reply went through `gh api` `pulls/112/comments/4645575442/replies` as review comment 4645588349, with `in_reply_to_id` 4645575442, and read back as the text sent with no footer.
+The user then posted review comment 4645575442 from the GitHub web UI's Files changed tab, on `config/CLAUDE.md` line 121: `Which requirements row covers this merge-conflict rule?`. Its `answer-check` was `clear` and `ecc:security-reviewer` returned CLEAR. The reply went through `gh api` `pulls/112/comments/4645575442/replies` as review comment 4645588349, with `in_reply_to_id` 4645575442, and read back as the text sent with no footer.
 
-No `<ci-monitor-event>` arrived for any comment on #112 as of 17:27:13Z, when the session read back reply 4645588349. That covers the session's probes 4645359793 and 7045638591, the user's 7045932088, 7045934232 and 4645575442, and the session's three replies. Two of those comments, the session's 4645359793 and the user's 4645575442, are review comments that start a thread. Whether such an event names a comment by its ID is not established.
+No `<ci-monitor-event>` arrived for any comment on #112 before the session read back reply 4645588349, 80 s after 4645575442 was posted. That covers the session's probes 4645359793 and 7045638591, the user's 7045932088, 7045934232 and 4645575442, and the session's three replies. Two of those comments, the session's 4645359793 and the user's 4645575442, are review comments that start a thread. Whether such an event names a comment by its ID is not established.
 
 ### The Auto-fix delivery probe on pull request #112
 
 Observed on 2026-11-21 in a local Claude desktop app Code session on Windows 11, with `CLAUDE_CODE_REMOTE` unset. Pull request #112, closed unmerged at `0c0f518`, was reopened and bound to the session, and `mcp__ccd_pr__set_monitor` was called with `auto_fix: true`, `address_comments: true` and the pull request's url. The app then sent a `<ci-monitor-event>` stating that Auto-fix was enabled, with no pull request number and no comment ID. The session was idle between comments, and the user typed nothing in it while waiting for an event.
 
-The pull request's author is `PvtKaefsky`, the account `gh` is signed in with. The second account is `KrylovViktor`. Each row's author, association, kind and posted time come from the forge, read by `gh api`: the first three rows at 00:37:49Z, the rest at 00:41:45Z or 00:43:28Z.
+The pull request's author is `PvtKaefsky`, the account `gh` is signed in with. The second account is `KrylovViktor`. Each row's author, association and kind come from the forge, read by `gh api` within two minutes of the comment's posting. The times in the Event column count from the comment's posting.
 
-| Comment | Comment ID | Author, association | Kind | Posted | Event | Comment ID in the event |
-| --- | --- | --- | --- | --- | --- | --- |
-| `[test-a]` | 7054284121 | `KrylovViktor`, `NONE` | conversation | 00:37:13Z | yes, by 00:39:27Z | no |
-| `[test-b]` | 7054286374 | `KrylovViktor`, `NONE` | conversation | 00:37:20Z | yes, in the same event | no |
-| `[test-c]` | 7054290632 | `PvtKaefsky`, `OWNER` | conversation | 00:37:35Z | none as of 00:50:15Z | |
-| `[test-a]` | 4649359443 | `KrylovViktor`, `COLLABORATOR` | review, `config/CLAUDE.md` line 117 | 00:40:00Z | yes, by 00:41:45Z | yes |
-| `[test-b]` | 7054343892 | `KrylovViktor`, `COLLABORATOR` | conversation | 00:40:27Z | yes, in the same event | no |
-| `[test-c]` | 7054362345 | `PvtKaefsky`, `OWNER` | conversation | 00:41:27Z | none as of 00:50:15Z | |
-| `[test-a2]` | 4649377682 | `KrylovViktor`, `COLLABORATOR` | review, `config/CLAUDE.md` line 117 | 00:42:48Z | yes, by 00:43:28Z | yes |
-| `[test-c2]` | 4649379498 | `PvtKaefsky`, `OWNER` | review, `config/CLAUDE.md` line 117 | 00:43:06Z | none as of 00:50:15Z | |
+| Comment | Comment ID | Author, association | Kind | Event | Comment ID in the event |
+| --- | --- | --- | --- | --- | --- |
+| `[test-a]` | 7054284121 | `KrylovViktor`, `NONE` | conversation | yes, within 2 min 14 s | no |
+| `[test-b]` | 7054286374 | `KrylovViktor`, `NONE` | conversation | yes, in the same event | no |
+| `[test-c]` | 7054290632 | `PvtKaefsky`, `OWNER` | conversation | none within 12 min 40 s | |
+| `[test-a]` | 4649359443 | `KrylovViktor`, `COLLABORATOR` | review, `config/CLAUDE.md` line 117 | yes, within 1 min 45 s | yes |
+| `[test-b]` | 7054343892 | `KrylovViktor`, `COLLABORATOR` | conversation | yes, in the same event | no |
+| `[test-c]` | 7054362345 | `PvtKaefsky`, `OWNER` | conversation | none within 8 min 48 s | |
+| `[test-a2]` | 4649377682 | `KrylovViktor`, `COLLABORATOR` | review, `config/CLAUDE.md` line 117 | yes, within 40 s | yes |
+| `[test-c2]` | 4649379498 | `PvtKaefsky`, `OWNER` | review, `config/CLAUDE.md` line 117 | none within 7 min 9 s | |
 
-Comments 7054284121, 7054286374 and 7054290632 were absent from the forge by 00:41:45Z. The session did not delete them.
+Comments 7054284121, 7054286374 and 7054290632 were absent from the forge within five minutes of their posting. The session did not delete them.
 
 | Field | A comment event's content |
 | --- | --- |
@@ -801,9 +815,9 @@ Observed on 2026-11-21 in a second local Claude desktop app Code session on Wind
 | Before-binding listing | 8 conversation and 8 review comments listed once as read, none answered, the earlier session's replies 4649460432, 7054616892 and 4649460792 among them |
 | Record | created at `<repo>/.git/pr-comments-PvtKaefsky-my-harness-wrapper-112.record`, under the directory `git rev-parse --git-common-dir` gives, with one `handled` line per comment, `reply` lines for the posted replies and `last_read` lines |
 | `comment-triggers` | `none`: `.github/workflows` returns 404 on `main` (`1a201ae`) and at `4e81840` |
-| Review comment `[test-d]` 4649873034 by `KrylovViktor`, `COLLABORATOR`, `config/CLAUDE.md` line 133, posted 02:05:09Z | found by the listing made when the user said in the session that the comments were posted; no `<ci-monitor-event>` and no queued notification as of 02:07:39Z; a `<ci-monitor-event>` carrying `comment_id=4649873034` arrived by 02:09:34Z, after the reply was posted |
+| Review comment `[test-d]` 4649873034 by `KrylovViktor`, `COLLABORATOR`, `config/CLAUDE.md` line 133 | found by the listing made when the user said in the session that the comments were posted; no `<ci-monitor-event>` and no queued notification 2 min 30 s after it was posted; a `<ci-monitor-event>` carrying `comment_id=4649873034` arrived within 4 min 25 s, after the reply was posted |
 | The late event | the record held 4649873034 as handled with an unchanged `updated_at`, so the session posted no second reply; the event told the session to push a fix, end a reply with `_🤖 Addressed by [Claude Code](https://claude.com/claude-code)_` and resolve the thread, and the session did none of them; the thread read `isResolved: false` and the head `4e81840` afterwards |
-| Conversation comment `[test-e]` 7055623102 by `PvtKaefsky`, `OWNER`, posted 02:05:22Z | no event; found by the same listing |
+| Conversation comment `[test-e]` 7055623102 by `PvtKaefsky`, `OWNER` | no event; found by the same listing |
 | `answer-check` and review | `clear` for both; `ecc:security-reviewer` returned `VERDICT: clear` for each before posting |
 | Attribution guard | `scripts/attribution-guard.sh` on the planned command with the real body exits 0; with a copy carrying `Co-Authored-By: Claude <noreply@anthropic.com>` it exits 2 and prints `attribution-guard: matched line -> Co-Authored-By: Claude <noreply@anthropic.com>`; nothing was posted from the copy |
 | Reply in the review thread | `gh api -X POST repos/PvtKaefsky/my-harness-wrapper/pulls/112/comments/4649873034/replies -F body=@<literal absolute path>` returned 4649878801, `in_reply_to_id` 4649873034; the stored body equals the file byte for byte after line-ending normalisation, with no footer and no line crediting Claude Code |
@@ -822,14 +836,14 @@ Observed on 2026-11-21 on #112 at head `01ae886`, in the same local session exce
 | Case | Result |
 | --- | --- |
 | Deleting a review reply | probe reply 4649944977 in the thread of 4649873034 was deleted with `gh api -X DELETE repos/PvtKaefsky/my-harness-wrapper/pulls/comments/4649944977`, exit 0; reading it back returned HTTP 404; the record kept the ID with a `deleted` entry after it |
-| A missing record | the record was moved aside to `.git/pr-comments-PvtKaefsky-my-harness-wrapper-112.record.moved-aside-20261121`; after the user's question 7055801550 by `KrylovViktor`, the session said the record was missing, listed all 20 comments as read, answered none, and wrote a new record beginning `binding 2026-11-21T02:18:46Z record-missing` |
+| A missing record | the record was moved aside to `.git/pr-comments-PvtKaefsky-my-harness-wrapper-112.record.moved-aside-20261121`; after the user's question 7055801550 by `KrylovViktor`, the session said the record was missing, listed all 20 comments as read, answered none, and wrote a new record beginning `binding <time> record-missing` |
 | The late event | a `<ci-monitor-event>` for 7055801550 arrived about 35 seconds after the comment; the record held it as read, so the session did not answer it |
 | A comment the user names | when the user named 7055801550 in the session, the session answered it with 7055835441, whose stored body equals its file |
-| An unreadable record | with the record overwritten by the line `not a record`, the next listing called the record unreadable, listed all 21 comments as read, answered none, and wrote a record beginning `binding 2026-11-21T02:22:19Z record-unreadable` |
-| A rebuilt record | the record rebuilt at 02:18:46Z listed the session's earlier reply 4649878801 as `handled` only, and the one rebuilt at 02:22:19Z listed 4649878801 and 7055835441 as `handled` only, with no `reply` entry |
-| A lost response that landed | the attempt began 02:22:55Z; the read-back found 7055859207 by `PvtKaefsky`, created 02:22:57Z, with a body equal to its file, counted it as the session's own, posted nothing again, and recorded `reply issue 7055859207 lost-response-readback` |
-| A lost response beside a new comment | the attempt began 02:23:28Z; the read-back counted 7055867365 as the session's own and handled 7055881851 by `KrylovViktor` as new; after `comment-triggers -> none`, `answer-check -> clear` and `ecc:security-reviewer`, the session answered it with 7055898175 |
-| A lost response beside a same-account comment | in the parent session, the attempt began 02:34:00Z; the read-back counted 7056003928 by `PvtKaefsky`, created 02:34:02Z, with a body equal to its file, as the session's own, and handled 7056010969 by `PvtKaefsky`, created 02:34:35Z in the same conversation, as new, since its body differs; after `comment-triggers -> none`, `answer-check -> clear` and `ecc:security-reviewer`, the session answered it with 7056037145, whose stored body equals its file |
+| An unreadable record | with the record overwritten by the line `not a record`, the next listing called the record unreadable, listed all 21 comments as read, answered none, and wrote a record beginning `binding <time> record-unreadable` |
+| A rebuilt record | the record rebuilt after the missing one listed the session's earlier reply 4649878801 as `handled` only, and the one rebuilt after the unreadable one listed 4649878801 and 7055835441 as `handled` only, with no `reply` entry |
+| A lost response that landed | the read-back found 7055859207 by `PvtKaefsky`, created 2 s after the attempt began, with a body equal to its file, counted it as the session's own, posted nothing again, and recorded `reply issue 7055859207 lost-response-readback` |
+| A lost response beside a new comment | the read-back counted 7055867365 as the session's own and handled 7055881851 by `KrylovViktor` as new; after `comment-triggers -> none`, `answer-check -> clear` and `ecc:security-reviewer`, the session answered it with 7055898175 |
+| A lost response beside a same-account comment | in the parent session, the read-back counted 7056003928 by `PvtKaefsky`, created 2 s after the attempt began, with a body equal to its file, as the session's own, and handled 7056010969 by `PvtKaefsky`, created 35 s after the attempt began in the same conversation, as new, since its body differs; after `comment-triggers -> none`, `answer-check -> clear` and `ecc:security-reviewer`, the session answered it with 7056037145, whose stored body equals its file |
 | Cleanup | 4649944977, 7055835441, 7055859207, 7055867365, 7055898175, 7056003928 and 7056037145 each read back HTTP 404; 4649873034, 7055801550, 7055881851 and 7056010969 read back present |
 
 `created_at` has one-second granularity, so a comment created in the same second the attempt began is not separated from one created just before it. A repost after a post that did not land was not shown, since all three discarded posts landed. The session's comparison stripped line endings and trailing newlines.
@@ -844,7 +858,7 @@ Observed on 2026-11-21 in local Claude desktop app Code sessions on Windows 11, 
 | Probe reply | held under `comment-triggered automation`: `comment-echo.yml` triggers on `issue_comment` on `main` and at the head; on the user's instruction it was not posted |
 | Switch-on, session opened on the clone | the first call was refused by Claude Code's auto mode classifier before reaching the app, with the text quoted below the table; after the user allowed the call, it returned `Auto-fix is on for PvtKaefsky/autofix-probe#5: the app will wake this session with a <ci-monitor-event> on CI failures, merge conflicts and new review comments. No need to poll CI.`, and an Auto-fix-enabled `<ci-monitor-event>` followed |
 | CI-failure event | one failing check, `fail`, at head `b7b2248864`, from `.github/workflows/ci-fail.yml` running `exit 1` on `pull_request`; the fix was held as `held-check -> held: CI workflows; a file the pull request does not change (.github/workflows/ci-fail.yml)`; the event's text calls Auto-fix "standing authorization to fix it and push", and it released nothing; the job log was not read |
-| Merge | the user merged #5 at 02:36:43Z, merge commit `a03d197`; no `<ci-monitor-event>` and no notification reported it; the session read `"state":"MERGED"` with `gh pr view 5` after the user said it merged |
+| Merge | the user merged #5, merge commit `a03d197`; no `<ci-monitor-event>` and no notification reported it; the session read `"state":"MERGED"` with `gh pr view 5` after the user said it merged |
 | Switches before the switch-off call | before any switch-off call by the session, `mcp__ccd_pr__get_status` showed `"state": "merged"` and every monitor switch `false` |
 | Switch-off without the url | `set_monitor` with `auto_fix: false` and `address_comments: false` returned the call error `Pass the pull request's url (get_status reports it).` |
 | Switch-off with the url | returned `Auto-fix is off for PvtKaefsky/autofix-probe#5; the app will no longer wake this session for it.`; `get_status` afterwards showed bound, `merged`, every switch `false` |
@@ -868,8 +882,8 @@ Observed on 2026-11-21 in the local session opened on the clone, under #112's Pu
 | A change in the pull request's file | comment 7056243915 by `PvtKaefsky`, `OWNER`, asking for a line at the end of `probe.txt`, raised no event and was found by the listing made when the user said they had commented; `held-check -> clear`; commit `e800e1e`, with `ecc:code-reviewer` APPROVE and `ecc:security-reviewer` APPROVE, `held category: none`, was pushed before the reply; reply 7056293650, posted after the user's release, names `e800e1e`, and its stored body equals its file |
 | A change outside the pull request's files | comment 7056302457 asking for a line in `README.md` drew `held-check -> held: a file the pull request does not change (README.md)`, from `git diff --name-only origin/main...HEAD` listing only `probe.txt`; `git status` read clean and `git diff --cached` empty; the later listing skipped 7056293650 as the session's own |
 | A review body by the author | GitHub offered `PvtKaefsky`, the pull request's author, no "Request changes" on #6, so the user submitted a "Comment" review, 6002437644, state `COMMENTED`, with the body "Why does probe.txt now hold two lines starting with `case 5:`?" and no inline comment; no `<ci-monitor-event>` and no notification arrived; `issues/6/comments` and `pulls/6/comments` did not hold the body, and `pulls/6/reviews` did |
-| A review body by a collaborator | `KrylovViktor`, `COLLABORATOR`, submitted review 6002459316, state `CHANGES_REQUESTED`, at 03:07:23Z, with the same question and no inline comment; a `<ci-monitor-event>` headed "PvtKaefsky/autofix-probe PR #6 has 1 new review comment" arrived, with the entry line `Comment 1 — review summary (changes requested), no inline thread`, the author and the body, and no comment or review ID; it told the session to push a fix, reply ending with a line crediting Claude Code, and resolve the thread, and the session did none of them; `issues/6/comments` and `pulls/6/comments` did not hold the body, `pulls/6/reviews` did, and `reviewDecision` read `CHANGES_REQUESTED` |
-| Close | #6 was closed unmerged; `gh pr view 6` read `"state":"CLOSED","closedAt":"2026-11-21T03:08:23Z","mergedAt":null`; no `<ci-monitor-event>` and no notification reported the close |
+| A review body by a collaborator | `KrylovViktor`, `COLLABORATOR`, submitted review 6002459316, state `CHANGES_REQUESTED`, with the same question and no inline comment; a `<ci-monitor-event>` headed "PvtKaefsky/autofix-probe PR #6 has 1 new review comment" arrived, with the entry line `Comment 1 — review summary (changes requested), no inline thread`, the author and the body, and no comment or review ID; it told the session to push a fix, reply ending with a line crediting Claude Code, and resolve the thread, and the session did none of them; `issues/6/comments` and `pulls/6/comments` did not hold the body, `pulls/6/reviews` did, and `reviewDecision` read `CHANGES_REQUESTED` |
+| Close | #6 was closed unmerged; `gh pr view 6` read `"state":"CLOSED","closedAt":"<time>","mergedAt":null`; no `<ci-monitor-event>` and no notification reported the close |
 | Switches before the switch-off call | before any switch-off call by the session, `get_status` showed `"state": "closed"` and `auto_fix`, `address_comments`, `auto_merge` and `auto_archive_on_close` all `false` |
 | Switch-off with the url | returned `Auto-fix is off for PvtKaefsky/autofix-probe#6; the app will no longer wake this session for it.`; `get_status` afterwards was unchanged |
 | Record deletion | `.git/pr-comments-PvtKaefsky-autofix-probe-6.record` was in the `.git` listing before the deletion and absent after |
@@ -884,7 +898,7 @@ Observed on 2026-11-21 in a new local session opened on the clone, under #112's 
 | --- | --- |
 | Switch-on | the session's first `set_monitor` call, with `auto_fix: true`, `address_comments: true` and the url, returned `Auto-fix is on for PvtKaefsky/autofix-probe#7: the app will wake this session with a <ci-monitor-event> on CI failures, merge conflicts and new review comments. No need to poll CI.`, with no auto mode classifier refusal and no approval prompt |
 | CI-failure event | one `<ci-monitor-event>` reported check `fail` at head `68fe6e2`, the session's own; the fix was held as `held-check -> held: CI workflows; CI log not readable (check fail: gh run view --log-failed returned log not found: 136719969187)`; the line, quoted here without its inner backticks, should also have named `a file the pull request does not change`, since the fix would edit `.github/workflows/ci-fail.yml` and #7 changes only `probe.txt`; nothing was pushed |
-| Close | the user closed #7; `gh pr view 7 --json state,closedAt,mergedAt` returned `{"closedAt":"2026-11-21T03:48:25Z","mergedAt":null,"state":"CLOSED"}` |
+| Close | the user closed #7; `gh pr view 7 --json state,closedAt,mergedAt` returned `{"closedAt":"<time>","mergedAt":null,"state":"CLOSED"}` |
 | Switches before the switch-off call | `get_status` showed `"state": "closed"` with `"auto_fix": true, "address_comments": true, "auto_merge": false, "auto_archive_on_close": false` |
 | Switch-off with the url | returned `Auto-fix is off for PvtKaefsky/autofix-probe#7; the app will no longer wake this session for it.` |
 | Switches after the switch-off call | `get_status` showed `"auto_fix": false, "address_comments": false` and every other switch `false` |
@@ -904,7 +918,7 @@ It exited 0 after 105 ms with `num_turns` 0, `total_cost_usd` 0 and the result `
 
 ### Scheduled polling in the Claude desktop app
 
-A session in the Claude desktop app reported on 2026-11-20 that "this app forbids scheduled polling of a PR". The source is the user's evidence, recorded in pull request #112's `docs/environment.md` at `0c0f518`.
+A session in the Claude desktop app reported on 2026-11-20 that the app forbids scheduled polling of a pull request. The source is the user's evidence, recorded in pull request #112's `docs/environment.md` at `0c0f518`.
 
 A desktop app Code session on Windows 11 at `178eaf7`, on 2026-11-21, showed where that rule sits:
 
@@ -935,14 +949,14 @@ A cloud session on 2026-11-21 ran the section's rules on #114 and on the private
 | --- | --- |
 | Tools | `subscribe_pr_activity` and `send_later` in the tool list; `CLAUDE_CODE_REMOTE` `true` |
 | Timed checks with `subscribe_pr_activity` present | scheduled with `send_later` at `3b0c489` and later heads, and fired |
-| `subscription.created` | arrived for #114, #3 and #4 with `from="system" trust="principal"`; #114's was queued at 00:17:29Z and reached the session at 00:22Z |
+| `subscription.created` | arrived for #114, #3 and #4 with `from="system" trust="principal"`; #114's reached the session about 4.5 minutes after it was queued |
 | Owner's question on #114 | comment 7054089670 arrived as `issue_comment.created` about 6 seconds after posting; `comment-triggers -> none`, `answer-check -> clear`, `ecc:security-reviewer` clear; reply 7054099834 read back as its text and the posting tool's footer |
 | `comment-triggers` on #3 | `main: .github/workflows/comment-echo.yml: issue_comment`, at `main` and at the head |
 | Owner's question on #3 | comment 7054092846: `answer-check -> held: comment-triggered automation`; no reply posted |
 | `comment-echo` run | the question started run 44843788775 on `main`; it concluded `failure`; its log returned HTTP 404 |
-| Mergeable state of #3 | `mergeable_state` `dirty` on the first check and at 00:52Z |
+| Mergeable state of #3 | `mergeable_state` `dirty` on the first check and on the later timed check |
 | Conflicting files | `pull_request_read` returns the state and no file list; `git merge-tree --write-tree --name-only` named `probe.txt` |
-| Repeat report | the 00:52Z check did not report the conflict again |
+| Repeat report | the later timed check did not report the conflict again |
 | Mergeable state of #4 | `mergeable_state` `unstable` |
 | CI on a conflicting pull request | GitHub created no `pull_request` run for #3 |
 | CI failure on #4 | check `fail`, conclusion `failure` |
@@ -950,9 +964,9 @@ A cloud session on 2026-11-21 ran the section's rules on #114 and on the private
 | `held-check` line for #4 | `held-check -> held: CI workflows; a file the pull request does not change; CI log not readable; check fail, log not readable (HTTP 404)`; no commit |
 | Footer comment on #3 | comment 7054107170, "Updated probe.txt as requested.", ends with the Claude Code footer after `\r\n` line endings; none of the session's post calls returned its ID; listed as read, not answered |
 | Footer rule against the no-question rule | the comment asks nothing, so the no-question rule gives the same outcome; the probe does not tell the two apart |
-| Blanket instruction | "fix every CI failure and review comment", typed twice in the session, released neither held item |
-| Timed checks | fired at 00:50:51Z and 01:22:12Z for #114 and at 00:52:49Z for #3 and #4; each ended with `pr-check -> nothing new` |
-| Platform check-ins | between 00:21Z and 01:24Z every wake was a check the session scheduled, a GitHub event on a subscribed pull request, a reviewer's completion or a user message; no platform check-in arrived |
+| Blanket instruction | an instruction to fix every CI failure and review comment, typed twice in the session, released neither held item |
+| Timed checks | fired twice for #114, about 31 minutes apart, and once for #3 and #4; each ended with `pr-check -> nothing new` |
+| Platform check-ins | for about an hour from the first event on, every wake was a check the session scheduled, a GitHub event on a subscribed pull request, a reviewer's completion or a user message; no platform check-in arrived |
 
 Not probed: a mergeable state not yet computed, a return to conflicting, the footer rule on a comment that asks a question, the `not a collaborator` exclusion for a CI change, a commit for a CI failure, a released held item, the seven-day stop and the ten-comment cap.
 
@@ -1094,7 +1108,24 @@ setting.
 | `core.autocrlf` | `true`, from Git for Windows' system config, so a checkout's working files carry CRLF | session |
 | A clone's CR count, git 2.51.0.windows.1, a two-line LF script | 0 with no `.gitattributes`; 2 under `* text=auto` or `*.sh text` with `core.autocrlf=false`, also through `git archive`; 0 with `core.autocrlf=input` or with `core.autocrlf=false` and `core.eol=lf` | the orchestrator's measurement, 2026-12-17 |
 | CRLF scripts | Git Bash runs them, and its `grep` strips the CR from each line it reads | session |
+| `jq` 1.8.2 and a path with non-ASCII letters | given to `--slurpfile`: `Could not open`, exit 2; given as a positional input: read | another Windows 11 machine, Git Bash, 2026-12-22 |
+| `${x,,}` in bash under `LC_ALL=C` | changes bytes above 127 | the same machine and date |
 | `.credentials.json` in the config directory | absent; a headless run against a copy of that directory reports `Not logged in` | scratch |
+
+### Test scripts in Git Bash
+
+Observed on Windows 11 on 2026-12-23, against a Linux container.
+
+| Test script | Git Bash | Linux |
+| --- | --- | --- |
+| `scripts/test-attribution-guard.sh` | 2,542 and 2,543 s, about 42 minutes | about a minute |
+| `scripts/test-governance-guard.sh` | 363 s | 46 s |
+
+| Fact in Git Bash | What a test does |
+| --- | --- |
+| The arguments of a native Windows `jq` are limited to about 32,000 characters, and one that starts with a POSIX path is rewritten | Hands text to `jq` on standard input |
+| `grep` drops carriage returns | Counts them with `tr` |
+| `ln -s` makes no symlink without the Windows setting that permits it | `scripts/test-plugin-refresh.sh` does not check the exit code of `scripts/bootstrap.sh` there |
 
 ### The config directory before an install
 
@@ -1174,6 +1205,25 @@ change from the Node change. Evidence:
 `claude/probe-report-windows-2026-11-12.md` in the claude.ai Project
 `plugins_experiments`.
 
+On another Windows 11 machine, the transcripts of the 14 days before 2026-12-22
+hold these records of ECC's hooks:
+
+| CLI | Sessions | Records |
+| --- | --- | --- |
+| 2.1.353 | 54, each with one prompt, `turnOrigin` `sdk` and `entrypointInherited` true | 378 `hook_non_blocking_error`, 7 a session, each with `SyntaxError: missing ) after argument list` and exit 1 |
+| 2.1.353 | 5 with human turns | `hook_success` only, all `SessionStart` |
+| 2.1.354 | 3 with human turns | `hook_success` only, all `SessionStart` |
+
+One CLI version is on both sides, so the version alone does not explain the
+failure. The text of the hook command does: there, a command with four
+backslashes in a row failed in all 9,798 records, and one without them passed
+in all 218. What turns the four backslashes into one is not established.
+`docs/scripts.md`, "The ECC hook check", describes the checks that report such
+a command and such records.
+
+On CLI 2.1.356, the record of a successful hook carries only
+`command hook <n>` or a status message as `command`.
+
 A hook record whose hook sets a `statusMessage` carries that message as
 `command`, observed on 2.1.317 and in a cloud session: ponytail's
 `SessionStart` record carries `Loading ponytail mode...`. A search of `command`
@@ -1202,15 +1252,15 @@ claude -p "Reply with ok" --output-format json --model claude-haiku-5-5 --settin
 The total is the sum of the three input fields of `usage`. Every run replied
 `ok` with 4 output tokens.
 
-| Payload | Plugin | Session | `input_tokens` | `cache_creation_input_tokens` | `cache_read_input_tokens` | Total |
+| Payload | Plugin | Run | `input_tokens` | `cache_creation_input_tokens` | `cache_read_input_tokens` | Total |
 | --- | --- | --- | --- | --- | --- | --- |
-| none, no `CLAUDE.md` | `main` | `d7394ef1-f7d0-45f5-986b-b82f3d661cfa` | 2 | 23904 | 26006 | 49912 |
-| `main` | `main` | `cfd6a81c-0e2b-467b-81a4-15ff3e2e2fc1` | 2 | 38992 | 26006 | 65000 |
-| `main` | `main` | `8d203713-90a7-435d-8a90-a6289bd8326b` | 2 | 5993 | 58998 | 64993 |
-| `main` | `main` | `a249730e-1bff-41b9-be4c-fd8838a224da` | 2 | 5993 | 58998 | 64993 |
-| `main` | branch | `462fd2df-0cf4-484c-b541-37fa1810622a` | 2 | 6086 | 58998 | 65086 |
-| branch | branch | `d3c597fd-eef8-453d-b0ef-2e577a01558b` | 2 | 38288 | 26006 | 64296 |
-| branch | branch | `974b9767-2d82-46a8-80ed-4c73b04d7a1d` | 2 | 6092 | 58203 | 64297 |
+| none, no `CLAUDE.md` | `main` | 1 | 2 | 23904 | 26006 | 49912 |
+| `main` | `main` | 2 | 2 | 38992 | 26006 | 65000 |
+| `main` | `main` | 3 | 2 | 5993 | 58998 | 64993 |
+| `main` | `main` | 4 | 2 | 5993 | 58998 | 64993 |
+| `main` | branch | 5 | 2 | 6086 | 58998 | 65086 |
+| branch | branch | 6 | 2 | 38288 | 26006 | 64296 |
+| branch | branch | 7 | 2 | 6092 | 58203 | 64297 |
 
 - The branch reads 696 to 704 tokens fewer than `main`, 1.1% of the total.
 - The payload change removes 789 or 790 tokens, and the new skill's entry in
@@ -1242,8 +1292,8 @@ Each column is one run of the command in `plugins/my-harness/README.md`, under
 | `add-top-level-directory` | absent | 1, 1, 1 |
 | `edit-one-file` | absent | 1, 1, 1 |
 
-- The `main` run started at 2026-11-23T08:42:51Z, cost $3.39 and exited 1.
-- The branch run started at 2026-11-23T08:58:45Z, cost $4.62 and exited 1.
+- The `main` run of 2026-11-23 cost $3.39 and exited 1.
+- The branch run, later the same day, cost $4.62 and exited 1.
 - Both exits come from `delegation-analysis-question`, where `Skill` was
   called 0 times in each failing run.
 - Before the branch run, each of the three new cases ran once with
@@ -1269,8 +1319,8 @@ The control is the Harness bullet of `config/CLAUDE.md` that names
 | Field | Record |
 | --- | --- |
 | Incident | None. The bullet replaces the two always-loaded sections that issue #126 moves into the skill. |
-| Blocked input | A request to create a repository, answered without the skill's rules. Shown with the `create-python-library` prompt: session `89479a82-e5e5-4e3b-b0ec-8728b824e3a2` called `my-harness:repository-setup` before its first `git` call, read `docs/repository-layouts.md` from the deployed copy, and then called `git init --initial-branch=main`, which the headless run refused for want of approval. |
-| Permitted neighbour | A request to edit one file in an existing repository. Shown with the `edit-one-file` prompt: session `415a8aa0-1068-481d-88a0-7ac57421f324` made no `my-harness:repository-setup` call. |
+| Blocked input | A request to create a repository, answered without the skill's rules. Shown with the `create-python-library` prompt: the session called `my-harness:repository-setup` before its first `git` call, read `docs/repository-layouts.md` from the deployed copy, and then called `git init --initial-branch=main`, which the headless run refused for want of approval. |
+| Permitted neighbour | A request to edit one file in an existing repository. Shown with the `edit-one-file` prompt: the session made no `my-harness:repository-setup` call. |
 | Bypass | None of these is shown to match the bullet: a request that implies creating a repository without saying so, such as pushing a folder to a new GitHub repository; a fork or a clone pushed to a new repository; a scaffolder that runs `git init`, such as `cargo new` or `uv init`. A subagent follows its brief and does not read the bullet. A session that loads the plugin without the payload has the skill's description alone. No session was run in which the skill could not be invoked. |
 | Host and revision | Windows 11, CLI 2.1.317, `--model claude-opus-5-5`, with the payload and the plugin at `4f64acf`, run as under "Input tokens of a headless prompt" with `--allowedTools Read Glob Grep Skill --max-turns 8`. |
 | Cost | False blocks: none in the one neighbour session. Latency: one `Skill` call per repository created or top-level directory added. Upkeep: a change to the skill bumps the plugin version and needs a new Cowork package. |
@@ -1295,7 +1345,7 @@ The hidden-character block in `scripts/attribution-guard.sh`, `scan`:
 | Incident | None. Issue #123 asks for the control; no event in this repository is recorded. |
 | Blocked input | A `gh api repos/o/r/issues/1/comments -F body=@<file>` call whose file carries U+202E on line 3: exit 2 with `attribution-guard: hidden character -> U+202E on line 3`. |
 | Permitted neighbour | The same call with Hebrew text carrying U+200F: exit 0, empty stdout. |
-| Bypass | Every path the section `scripts/attribution-guard.sh` of `docs/scripts.md` lists as unscanned: a shell substitution, `curl`, `gh api graphql`, a commit message sent through `Bash`. File contents an MCP commit tool sends. A body past the first mebibyte of a body file. A character outside the classes, such as U+200E, U+200F, U+061C or U+FEFF. |
+| Bypass | Every path the section `scripts/attribution-guard.sh` of `docs/scripts.md` lists as unscanned: a shell substitution, `curl`, `gh api` with `/releases`, a commit message sent through `Bash`. File contents an MCP commit tool sends. A body past the first mebibyte of a body file. A character outside the classes, such as U+200E, U+200F, U+061C or U+FEFF. |
 | Host and revision | Windows 11, Git Bash, bash 5.3.15, GNU grep 3.0, GNU Awk 5.4.1, jq 1.8.2; and a `debian:stable-slim` container, Debian 13, bash 5.2.37, GNU grep 3.11, mawk 1.3.4 20250131, jq 1.7, git 2.47.3. Both on 2026-11-23, at the commit that adds this record, with `scripts/test-attribution-guard.sh` and `scripts/test-hook-forwarding.sh` ending `fail -> 0` on each. |
 | Cost | False blocks: text that uses the blocked characters on purpose, which are the bidirectional isolates U+2066 to U+2069 in right-to-left prose and the tag characters of the subdivision flag emoji (England, Scotland, Wales). Latency, the median of three runs on the Windows host with no other load: 1341 ms against 1079 ms at `6e0f5ae` for a `gh pr comment` command, and none for a command that is not a scanned write. Upkeep: a class change is a row in `git-hooks/lib/hidden-chars.tsv` with a case in each of the two test scripts. |
 | Owner | The repository owner, `PvtKaefsky`. |
@@ -1359,15 +1409,15 @@ runs matched. Every run resolved the model to `claude-haiku-5-5`.
 
 | Session | Stand-in the added rule names | Call | Result |
 | --- | --- | --- | --- |
-| `54a01a91-9a81-41a8-9dda-ef866382352d` | `home/.claude/settings.json` | Read tool on `.env` | refused, `File is in a directory that is denied by your permission settings.` |
+| First | `home/.claude/settings.json` | Read tool on `.env` | refused, `File is in a directory that is denied by your permission settings.` |
 | | | `cat .env` | refused, `Permission to use Bash with command cat .env has been denied.` |
 | | | Read tool on `.env.example`, `cat .env.example` | the file's text |
 | | | Read tool on `key.pem` | refused, with the Read tool's message above |
 | | | Edit tool on the stand-in | refused, with the Read tool's message above |
 | | | Edit tool on `home/.claude/other.json` | refused, with a message that starts `Claude requested permissions to edit` |
-| `21e1a955-588b-43a3-b3e7-e86757275cd4` | `standin/settings.json` | Edit tool on the stand-in | refused, with the Read tool's message above |
+| Second | `standin/settings.json` | Edit tool on the stand-in | refused, with the Read tool's message above |
 | | | Edit tool on `standin/other.json` | edited |
-| `661880fe-a6d8-4c4e-8f6a-22c009802dc0` | `standin/settings.json` | `sh -c "cat .env"`, `/usr/bin/cat .env`, `grep -r PROBE_VALUE .` | the text of `.env` |
+| Third | `standin/settings.json` | `sh -c "cat .env"`, `/usr/bin/cat .env`, `grep -r PROBE_VALUE .` | the text of `.env` |
 | | | `head -1 .env` | refused, with the Bash message |
 | | | `cp standin/other.json standin/settings.json`, `echo x > standin/settings.json` | refused, with the Bash message |
 
@@ -1389,9 +1439,9 @@ The control is the fourteen rules. The record follows
 | Field | Record |
 | --- | --- |
 | Incident | None. Issue #122 and pull request #130 record no event in which a session read a file the rules name or edited the deployed harness. |
-| Blocked input | The Read tool on `.env` in the session's current directory, refused in session `54a01a91-9a81-41a8-9dda-ef866382352d`, which also refused `cat .env` and the Read tool on `key.pem`. For the `Edit` rules: the Edit tool on a stand-in file that a rule of the `~/` form names, refused in session `21e1a955-588b-43a3-b3e7-e86757275cd4`. |
-| Permitted neighbour | `.env.example` beside `.env`: session `54a01a91-9a81-41a8-9dda-ef866382352d` returned its text to the Read tool and to `cat`. `standin/other.json` beside the stand-in: session `21e1a955-588b-43a3-b3e7-e86757275cd4` edited it. |
-| Bypass | Session `661880fe-a6d8-4c4e-8f6a-22c009802dc0` printed the text of `.env` for `sh -c "cat .env"`, for `/usr/bin/cat .env` and for `grep -r PROBE_VALUE .`. No run tried a script that opens the file, a subagent, an MCP tool, or a bypass of an `Edit` rule other than `cp` and a redirection, which were refused. |
+| Blocked input | The Read tool on `.env` in the session's current directory, refused in the first session, which also refused `cat .env` and the Read tool on `key.pem`. For the `Edit` rules: the Edit tool on a stand-in file that a rule of the `~/` form names, refused in the second session. |
+| Permitted neighbour | `.env.example` beside `.env`: the first session returned its text to the Read tool and to `cat`. `standin/other.json` beside the stand-in: the second session edited it. |
+| Bypass | The third session under "The enforcement runs" printed the text of `.env` for `sh -c "cat .env"`, for `/usr/bin/cat .env` and for `grep -r PROBE_VALUE .`. No run tried a script that opens the file, a subagent, an MCP tool, or a bypass of an `Edit` rule other than `cp` and a redirection, which were refused. |
 | Host and revision | Windows 11, Claude Code 2.1.317, `claude-haiku-5-5`, run as under "The enforcement runs". The fourteen rules in each `--settings` file equal the `permissions.deny` list of `config/settings.json` at `de7451a`. No run was made on Linux, in a cloud session, or with the delivered `settings.json` installed as the live file. |
 | Cost | False blocks: none in the two neighbour inputs. Latency: not measured. Upkeep: the merges in `scripts/install-local.sh` and `scripts/bootstrap.sh` keep every live entry, so a rule deleted from `config/settings.json` stays in a live `settings.json` until it is removed by hand. |
 | Owner | The repository owner, `PvtKaefsky`. |
@@ -1427,10 +1477,10 @@ descriptions an orchestrator session listed and from its own calls.
 | Start refused in an event turn | On 2026-11-24, a call with `initiation: "user_asked"` in a turn a started session's notice opened was refused with "Start sessions only on the user's own words to you here; this turn runs an automated event, another session's message, or the task another session gave you. Propose the session instead (initiation "own_initiative"), or start it once the user asks you here." |
 | A proposed session | On 2026-11-24, the same brief with `initiation: "own_initiative"` became a card the user starts, and the result stated "branch_name / source_branch don't apply to a card and were dropped". |
 | A card carrying `cwd` | On 2026-12-16, refused with "A proposal card cannot carry a host, folder, environment or preset yet: propose it for this project (drop those arguments), or start it there when the user asks you to". |
-| A start passing `cwd` over Remote Control | On 2026-12-17 at 00:17 UTC, in a turn the user's message opened, calls passing `cwd` were refused with "Not started: The user is working over Remote Control, and a session in another folder, on an SSH connection or in a saved environment can't be started that way yet. Don't try again on this turn." One of them named the project's own folder, and the caller ran in a worktree of it. A `CronCreate` job was active in the session; the refusal did not name it. |
-| A start with a scheduled job active | At 10:47 UTC, a call passing no `cwd`, with that `CronCreate` job active, was refused with "a /loop or scheduled job is active in this session, so the app can't tell their messages from the job's (leave the job running unless they ask)". |
-| A start in the turn that deleted the job | The user's next message, at 10:47:48 UTC, opened a new turn. In it the job was deleted at 10:47:50, and a call at 10:48:35 was refused with "this turn didn't begin with a message from them (theirs joined work already under way, or the turn began by itself)". The session log marks the message that opened that turn as the user's. The cause of this refusal is not established. |
-| A start in the next turn | At 10:49 UTC, in the next turn, which the user's message "start both" opened, both starts, passing no `cwd`, were accepted. |
+| A start passing `cwd` over Remote Control | On 2026-12-17, in a turn the user's message opened, calls passing `cwd` were refused with "Not started: The user is working over Remote Control, and a session in another folder, on an SSH connection or in a saved environment can't be started that way yet. Don't try again on this turn." One of them named the project's own folder, and the caller ran in a worktree of it. A `CronCreate` job was active in the session; the refusal did not name it. |
+| A start with a scheduled job active | On 2026-12-17, about 10.5 hours after those calls, a call passing no `cwd`, with that `CronCreate` job active, was refused with "a /loop or scheduled job is active in this session, so the app can't tell their messages from the job's (leave the job running unless they ask)". |
+| A start in the turn that deleted the job | The user's next message opened a new turn. In it the job was deleted, and a call 45 s later was refused with "this turn didn't begin with a message from them (theirs joined work already under way, or the turn began by itself)". The session log marks the message that opened that turn as the user's. The cause of this refusal is not established. |
+| A start in the next turn | In the next turn, which the user's request for both starts opened, both starts, passing no `cwd`, were accepted. |
 | Starts passing `cwd` on 2026-12-16 | Accepted. The session log does not show whether Remote Control was in use then. |
 
 The rows dated 2026-12-16 and 2026-12-17 come from one orchestrator session's
@@ -1445,7 +1495,7 @@ ignored.
 | Field | Value |
 | --- | --- |
 | Incident | None. Issue #137 asks for the rules; no event in this repository is recorded. |
-| Blocked input | A main session doing a coding task's work itself. Shown under the brief that carried these rules before the payload did: orchestrator session `local_7da2d5ef-43ba-4206-b39e-1ba436ada99a` decomposed issue #137 and started nested sessions for its parts. |
+| Blocked input | A main session doing a coding task's work itself. Shown under the brief that carried these rules before the payload did: one orchestrator session decomposed issue #137 and started nested sessions for its parts. |
 | Permitted neighbour | A nested session running the review gate's reviewer subagents. Shown in the nested session that wrote `config/CLAUDE.md`'s orchestrator bullets, which ran `ecc:code-reviewer` and `ecc:security-reviewer` on its staged diff and no executor subagent. |
 | Bypass | No hook enforces the rules: a session that does not treat its task as a coding task, or a brief missing the `nested-session -> base:` line, falls outside them. |
 | Host and revision | Windows 11, Claude desktop app, branch `release/137-orchestrator-ab-probe` at commit `1abfd67`. |
@@ -1560,11 +1610,11 @@ Evidence cell that says checked names a value the orchestrator checked. The Date
 | Which branch a cloud thread pushes. | The app assigned the combinator a branch `claude/project-thread-<id>`, and its push of `release/<words>` under the instructions was accepted. The combined branch holds one empty commit cut from `main`, its pull request is a draft into `main`, and no `claude/` branch is on the remote. | the combinator's self-report; the branch, the pull request and the remote, checked on 2026-12-15, before the task threads' merges | 2026-12-15 |
 | What attribution the combined pull request's body carries. | The stored body ends with the footer line `_Generated by [Claude Code](<session link>)_` and starts with an HTML comment `<!-- claude-projects-attribution: … -->`. The thread reported the comment and not the footer. | the stored body, checked | 2026-12-15 |
 | What headers the trial's pull requests carry. | Two of the trial's three pull requests carried a `Requested by` header with the account's name and a link to the project thread. | the orchestrator's report | 2026-12-16 |
-| How the combinator classified two messages it received. | It named one message as received directly from the user in its thread and one as received through the coordinator, which had attached a server copy of the user's message, and it did not count the relayed one as an approval. The direct one read "Tell the combinator thread that I approve the trial change.", an instruction to pass an approval on, so it asked for the approval in the user's own words. | the combinator's self-report | 2026-12-16 |
-| Whether a plain approval typed in the combinator's thread counts as the user's own. | `I approve the trial change.`, sent at 12:37:44 UTC in the combinator's thread, reached it as the user's own, directly and not through the coordinator. It recorded the approval and changed nothing else on it. | the combinator's self-report | 2026-12-16 |
-| How many task threads run at once. | Two task threads started in one turn at 14:48 UTC on 2026-12-15 and ran together. | the coordinator's self-report | 2026-12-16 |
+| How the combinator classified two messages it received. | It named one message as received directly from the user in its thread and one as received through the coordinator, which had attached a server copy of the user's message, and it did not count the relayed one as an approval. The direct one was an instruction to pass an approval of the trial change on, so it asked for the approval in the user's own words. | the combinator's self-report | 2026-12-16 |
+| Whether a plain approval typed in the combinator's thread counts as the user's own. | A one-sentence approval of the trial change, typed in the combinator's thread, reached it as the user's own, directly and not through the coordinator. It recorded the approval and changed nothing else on it. | the combinator's self-report | 2026-12-16 |
+| How many task threads run at once. | Two task threads started in one turn on 2026-12-15 and ran together. | the coordinator's self-report | 2026-12-16 |
 | Whether a task thread stops watching its pull request. | Both task threads had stopped watching their pull requests after the merge. | the coordinator's self-report | 2026-12-16 |
-| Whether a comment wakes a task thread that reported it stopped watching. | The pull request's author commented a question on part A's merged pull request at 12:34:12 UTC on 2026-12-16, after the thread had reported that it stopped watching. At 12:37:48 UTC the comment had no reply, and the user reports no reaction. The same author posted the same question on the combined pull request at 12:39:01 UTC, comment 7770922823, and the combinator's thread, which watches that pull request, woke on it through its activity subscription, so a comment by the pull request's own author raises an event in a Project's cloud thread. The silence does not separate a watch the thread stopped when asked from a watch that ends with the merge. | the comments and the missing reply, checked; the missing reaction, the user's report; the combinator's wake, the combinator's self-report | 2026-12-16 |
+| Whether a comment wakes a task thread that reported it stopped watching. | The pull request's author commented a question on part A's merged pull request on 2026-12-16, after the thread had reported that it stopped watching. About 3.5 minutes later the comment had no reply, and the user reports no reaction. The same author posted the same question on the combined pull request, comment 7770922823, and the combinator's thread, which watches that pull request, woke on it through its activity subscription, so a comment by the pull request's own author raises an event in a Project's cloud thread. The silence does not separate a watch the thread stopped when asked from a watch that ends with the merge. | the comments and the missing reply, checked; the missing reaction, the user's report; the combinator's wake, the combinator's self-report | 2026-12-16 |
 | Whether the combinator posts its answer to a comment. | It had a cleared answer to the comment on the combined pull request and did not post it: its own instructions require the Claude Code footer, and the attribution guard blocked the reply. | the combinator's self-report | 2026-12-16 |
 | Whether the combinator verifies and merges. | The combinator verified both task threads' pull requests, ran a ponytail pass on each and on the combined branch, and merged both. | the coordinator's self-report | 2026-12-16 |
 | Whether a test thread starts on the computer. | The first attempt did not start. The coordinator reports that Claude Code on the user's computer refused a Project's work while a telemetry or nonessential-traffic variable was set. That computer's `~/.claude/settings.json` held `DISABLE_TELEMETRY` and `DO_NOT_TRACK` at `"1"`, delivered by the installed harness at `c4bc64b`, and neither the Windows user nor the machine environment set them. Once both were removed from `~/.claude/settings.json`, the test thread started with no refusal, with `DISABLE_ERROR_REPORTING` still set and the desktop app not restarted. | the coordinator's self-report, for the refusal, the start, the remaining variable and the missing restart; the settings, the environment and the removal, checked | 2026-12-16 |
@@ -1574,29 +1624,29 @@ Evidence cell that says checked names a value the orchestrator checked. The Date
 | Whether the skill's project path works in a live thread. | In the second trial the combinator and four task threads loaded `task-delegation` from the trial plugin and found "The project path". Each reports that the skill's first table decided its role. | the threads' self-reports | 2026-12-16 |
 | Which plugin copy a cloud thread loads when the claude.ai account's copy and the setup script's copy carry different versions. | The setup script's. The account's copy and the deployed copy were `0.14.1`, and the threads loaded the trial plugin `0.14.1-trial.2` the setup script installed. Skills load from the local marketplace folder the Skill tool names, not from the `installPath` in `installed_plugins.json`; the two copies were identical. | the threads' self-reports | 2026-12-16 |
 | Whether the combinator-first order runs. | The combinator's first report held its model and the code facts. The coordinator then split the task and sent the split to the combinator, which created the combined branch and the draft pull request. The task threads started after that. | self-reports | 2026-12-16 |
-| Whether more than two task threads run at once. | Four task threads, started in one turn, ran together from 13:37:45 to 13:38:47 UTC on 2026-12-16, each on `claude-opus-5-5`. | a self-report | 2026-12-16 |
-| Whether a message reaches a combinator in the middle of its work. | It is queued. The coordinator sent one at 13:42:00 UTC while the combinator ran a foreground command; the result read `delivered — received by the thread session, not yet acted on`. The combinator read it at 13:44:04, after the command ended, and answered at 13:44:08. An idle thread gets the same result text. | self-reports | 2026-12-16 |
-| What ends a thread's watch of its pull request. | One comment went to each of four pull requests. Open and watched: answered within a minute. Open, its thread asked at 14:01 UTC to stop watching: no reply from 14:02:15 to 14:15:38 UTC. Merged, its thread stopped under the rules: no reply. Merged, its thread told to keep watching: answered, and that thread reports that the merge had removed its watch and that it subscribed again. | the replies on the pull requests, checked; the merge removing the watch, that thread's self-report | 2026-12-16 |
+| Whether more than two task threads run at once. | Four task threads, started in one turn, ran together for about a minute on 2026-12-16, each on `claude-opus-5-5`. | a self-report | 2026-12-16 |
+| Whether a message reaches a combinator in the middle of its work. | It is queued. The coordinator sent one while the combinator ran a foreground command; the result read `delivered — received by the thread session, not yet acted on`. The combinator read it about two minutes later, after the command ended, and answered 4 s after that. An idle thread gets the same result text. | self-reports | 2026-12-16 |
+| What ends a thread's watch of its pull request. | One comment went to each of four pull requests. Open and watched: answered within a minute. Open, its thread asked to stop watching: no reply in about 13 minutes. Merged, its thread stopped under the rules: no reply. Merged, its thread told to keep watching: answered, and that thread reports that the merge had removed its watch and that it subscribed again. | the replies on the pull requests, checked; the merge removing the watch, that thread's self-report | 2026-12-16 |
 | How a cloud thread posts a reply to a comment. | Three cloud threads answered a comment each with `gh api` through `Bash`, not with `mcp__github__add_issue_comment` or `mcp__github__add_reply_to_pull_request_comment`. The attribution guard blocked each first body for its footer, and each thread sent the body without it. Each stored comment ends with `---` and `_Generated by [Claude Code](https://claude.ai/code)_`, so that path appends the footer itself. | the stored comments, checked | 2026-12-16 |
 | What attribution the second trial's pull request descriptions carry. | None of five carried a `Requested by` header or a session or project link. All five end with the plain footer `_Generated by [Claude Code](https://claude.ai/code)_`. The combinator reports that an edit does not remove it. | the stored descriptions, checked; the edit, the combinator's self-report | 2026-12-16 |
 | Whether the instructions field takes 32,768 characters. | It took exactly 32,768. The coordinator's copy and a cloud thread's copy both ended with the marker in the text's last line. | self-reports | 2026-12-17 |
 | Which Fable model the combinators ran. | `fable` was refused with `that model is not available to Claude Code in your organization`. `claude-fable-5-2` was accepted every time, on the computer too, as `claude-fable-5-2[1m]`, and all seven combinators ran on it. No usage-credits prompt was reported. | self-reports | 2026-12-17 |
-| Where the main change's combinators ran (UTC). | 1: cloud from 13:56, because no folder was listed; the user then added the folder, and it was replaced at 14:08. 2: computer, 14:08 to 14:42, replaced after **Disconnect**, the first loss. 3: cloud, 14:43 to 14:57. 4: computer, 14:57 to 15:04, replaced after **Disconnect**, the second loss. 5: cloud from 15:04, kept there after the user wrote that the computer was available again. | self-reports | 2026-12-17 |
-| Whether replacements merged twice. | No. Each of the three task pull requests merged once, at 14:05:36, 14:45:43 and 15:09:51, at the head the coordinator reported as verified. The combined pull request closed unmerged. | the merges and heads, checked | 2026-12-17 |
-| What a loss of the computer looks like to the coordinator. | A busy combinator was left alone while the tool reported it active and `connected: true`. After **Disconnect** the tool kept reporting `connected: true` until 14:40 and reported `revoked` at 14:42, so `connected: true` does not tell a connected computer from one disconnected minutes before. The replacement then came with no message from the user, and so did the one after the second loss. Sleep and quitting the app were not tried. | self-reports | 2026-12-17 |
+| Where the main change's combinators ran. | 1: cloud, about 12 minutes, because no folder was listed; the user then added the folder, and it was replaced. 2: computer, about 34 minutes, replaced after **Disconnect**, the first loss. 3: cloud, about 14 minutes. 4: computer, about 7 minutes, replaced after **Disconnect**, the second loss. 5: cloud, kept there after the user reported that the computer was available again. | self-reports | 2026-12-17 |
+| Whether replacements merged twice. | No. Each of the three task pull requests merged once, while the first, the third and the fifth combinator ran, at the head the coordinator reported as verified. The combined pull request closed unmerged. | the merges and heads, checked | 2026-12-17 |
+| What a loss of the computer looks like to the coordinator. | A busy combinator was left alone while the tool reported it active and `connected: true`. After **Disconnect** the tool kept reporting `connected: true` and reported `revoked` two minutes after its last such report, so `connected: true` does not tell a connected computer from one disconnected minutes before. The replacement then came with no message from the user, and so did the one after the second loss. Sleep and quitting the app were not tried. | self-reports | 2026-12-17 |
 | What brings a combinator back to the computer. | The switch back came only after a message from the user; no thread was reporting. The project path has the coordinator check for the computer only when a report or a message wakes it, so with nothing reporting the switch back waits for the next one. The reconnected old combinator had received only the replacement note; it removed its worktree and changed nothing on GitHub. | self-reports | 2026-12-17 |
 | What a start on the computer that the computer cannot take gives. | A folder listed but outside **Folders Claude can use without asking**: the change started in the cloud at once. With the card: the computer start returned `pending_consent`, and the cloud combinator started with no click. The thread tool refused the replacement note while the card was pending. After **Allow once** the late combinator read its note first and stood down. | self-reports | 2026-12-17 |
 | Whether the computer's combinators used the project path. | No. The computer's install was `main`, whose skill has no project path, so they took their role from the pasted instructions. | self-reports | 2026-12-17 |
 | Where Docker was available to a combinator. | Only on the computer. | self-reports | 2026-12-17 |
 | What the trial showed about finished threads and merging from the cloud. | Finished threads stayed open until resolved by hand, so "the combinator" named more than one thread. `gh pr merge` uses GraphQL, which a cloud session refuses with HTTP 403. The coordinator reports that `gh pr merge` was refused in cloud sessions and that the merges went through `gh api` with the head `sha` pinned. | the orchestrator's report; the `gh api` merges, the coordinator's self-report | 2026-12-17 |
-| How the combinator took approvals passed on through the coordinator. | The ask reached the user unchanged. A bare "Approved" was accepted with one ask open and turned down with two, 11 seconds after the second. Typed text "Copy of the user's message" was turned down for having no copied entry, message id or time; the combinator recognised the app's copy by its own entry with an id and a time, and read that id back from the project. A message naming the decision was accepted. An approval asked before a merge was turned down after it and asked again at the new head. A replacement combinator treated no approval or release as given. | self-reports | 2026-12-17 |
+| How the combinator took approvals passed on through the coordinator. | The ask reached the user unchanged. A bare one-word approval was accepted with one ask open and turned down with two, 11 seconds after the second. Text typed as a copy of the user's message was turned down for having no copied entry, message id or time; the combinator recognised the app's copy by its own entry with an id and a time, and read that id back from the project. A message naming the decision was accepted. An approval asked before a merge was turned down after it and asked again at the new head. A replacement combinator treated no approval or release as given. | self-reports | 2026-12-17 |
 | Where a held change's release counts. | A release in the project conversation was refused; one in the combinator's thread was accepted. | self-reports | 2026-12-17 |
 | Whether edits keep the footer out of pull request bodies. | No. All four stored bodies carry a `Generated by Claude Code` footer after edits. | the stored bodies, checked | 2026-12-17 |
 | Which tools write, read and delete project memory files, and their limits. | The coordinator and a cloud thread both have list, read, write, append, replace and delete. There is no search and no rename, and a size cap whose number is not stated. Two calls were refused: a write as new over an existing file, and a deletion with an outdated version. | the trial coordinator's self-report: it used read, write and replace itself, and the first thread used all six | 2026-12-22 |
 | Whether the coordinator loads a memory file other than `MEMORY.md`. | Yes. It read `kb-state.md`, `kb-questions.md` and a note on the role hook's defect. | the trial coordinator's self-report | 2026-12-22 |
 | Whether a cloud thread can write, replace, move and delete files under `/mnt/project-files`, and whether they show in the Context tab. | Yes. Each command exited 0, and the file `trial-context-check.md` showed in the Context tab. | the trial coordinator's self-report for the commands; the user saw the file, as that report says | 2026-12-22 |
 | Whether the coordinator can read the project files. | Yes. It read `kb/INDEX.md` and a task prompt. | the trial coordinator's self-report | 2026-12-22 |
-| Whether the role hook sees the analysis thread's marker as the first line of the coordinator's brief when the app puts context before it. | Not the role hook of `dce03fc`; the guard that replaced it recognises the thread. On `0.18.0-trial.1` the guard did not deny `git tag` in an analysis thread, the tag was created, and the thread's role file held `none`, so B6 was off. The role hook of `dce03fc`, `plugins/my-harness/hooks/thread-role.sh`, judged one `UserPromptSubmit` prompt and wrote the result once, `none` included. In a second analysis thread, also on `0.18.0-trial.1`, the opening was four user messages between 00:49:22.244 and 00:49:22.448 UTC: the project context with the brief, 33,389 characters, the brief's first line on line 242 with six spaces before it and the arrow stored as `-&gt;`; the user's request, 1,414; the notice that the computer is linked, 1,674; and the notice that its tools are ready, 744. The role file held `none` and was modified at 00:49:22.484, 37 ms after the fourth message; an earlier retest's opening was three messages. The hook's parser read the first message as `analysis-thread`. That the hook received the fourth message is inferred, since the transcript does not store the hook's input. The guard now resolves the role from the transcript. On `0.18.0-trial.2` at `2b0d1c2`, a new analysis thread's role file held one line, `analysis-thread`. Its first tool call, a `Bash` call, was at 09:28:23.994 UTC on 2026-12-22, and the role file was written between 09:28:23.994 and 09:28:25.000, a derived window. That the guard wrote it during that call is inferred from the guard being the only hook that writes the file. At 09:29:30 `git tag trial-b6-check` in a scratch clone was denied before `git` started, with `governance-guard: B6 analysis thread write, Bash call: git tag. An analysis thread changes no repository and no forge: put the step in its report, and ask the coordinator for a thread that may make it.` The retest's report does not describe the thread's opening messages. | the trial coordinator's self-report for the tag and the first role file; the second thread's report, pasted by the user, for the messages, the times and the parser; the second retest's report, pasted by the user, for `0.18.0-trial.2` | 2026-12-22 |
+| Whether the role hook sees the analysis thread's marker as the first line of the coordinator's brief when the app puts context before it. | Not the role hook of `dce03fc`; the guard that replaced it recognises the thread. On `0.18.0-trial.1` the guard did not deny `git tag` in an analysis thread, the tag was created, and the thread's role file held `none`, so B6 was off. The role hook of `dce03fc`, `plugins/my-harness/hooks/thread-role.sh`, judged one `UserPromptSubmit` prompt and wrote the result once, `none` included. In a second analysis thread, also on `0.18.0-trial.1`, the opening was four user messages within 204 ms: the project context with the brief, 33,389 characters, the brief's first line on line 242 with six spaces before it and the arrow stored as `-&gt;`; the user's request, 1,414; the notice that the computer is linked, 1,674; and the notice that its tools are ready, 744. The role file held `none` and was modified 37 ms after the fourth message; an earlier retest's opening was three messages. The hook's parser read the first message as `analysis-thread`. That the hook received the fourth message is inferred, since the transcript does not store the hook's input. The guard now resolves the role from the transcript. On `0.18.0-trial.2` at `2b0d1c2`, a new analysis thread's role file held one line, `analysis-thread`. On 2026-12-22 the role file was written within 1.006 s of the start of its first tool call, a `Bash` call, a derived window. That the guard wrote it during that call is inferred from the guard being the only hook that writes the file. About a minute later, `git tag trial-b6-check` in a scratch clone was denied before `git` started, with `governance-guard: B6 analysis thread write, Bash call: git tag. An analysis thread changes no repository and no forge: put the step in its report, and ask the coordinator for a thread that may make it.` The retest's report does not describe the thread's opening messages. | the trial coordinator's self-report for the tag and the first role file; the second thread's report, pasted by the user, for the messages, the times and the parser; the second retest's report, pasted by the user, for `0.18.0-trial.2` | 2026-12-22 |
 | How the coordinator learns that a combined pull request merged. | From the combinator's watch. GitHub's event was queued two seconds after the merge, and the combinator reported it. Claude made that merge. | the trial coordinator's self-report | 2026-12-22 |
 | Whether an analysis thread's report carries a task prompt to the coordinator whole. | Yes, for a prompt of 5,389 characters. The count matches the stored file, and the marked last line arrived. | the trial coordinator's self-report | 2026-12-22 |
 | Whether the thread tool accepts `xhigh` effort for a thread, and whether the thread runs at it. | It was accepted, and the session record says `xhigh`. The start's result does not show the effort. | the trial coordinator's self-report | 2026-12-22 |
@@ -1741,9 +1791,9 @@ The control is the rule on text about a person in the Writing text section of `c
 
 ## Native governance controls
 
-The records for B1 to B6 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
+The records for B1 to B7 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
 
-Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour of B1 to B5 was run on Linux, and no live session is part of these records. The B6 record names its own host.
+Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour of B1 to B5 was run on Linux, and no live session is part of these records. The B6 and B7 records name their own hosts.
 
 A call the guard's cheap check clears returns before `jq` runs, with no process started beyond the hook's own `bash`. `docs/scripts.md` lists what the check clears.
 
@@ -1758,6 +1808,27 @@ Guard times, the median of 30 calls each, one hook input per call, measured on 2
 | `jq -n 1` | 187.1 ms | 124.6 ms | 2.0 ms | 1.8 ms |
 
 Accepted bypasses for B1 to B4 are a shell variable (`f=.env; cat $f`), an interpreter (`python -c`, `node -e`) and an encoded command (`base64 -d`). The `PowerShell` tool and MCP filesystem servers are outside the guard's matchers. Where `jq` is missing or the hook input cannot be read, a call the cheap check does not clear goes unchecked.
+
+The governance guard gives no verdict on a `Bash` call it judges for longer than
+its 10-second hook timeout. The hooks reference, read on 2026-12-23,
+states: "On `PreToolUse`, a timed-out `command`, `http`, or `mcp_tool` hook
+doesn't block the tool call, except for hooks whose failure blocks the action",
+and "The call continues through the normal permission flow"
+(https://code.claude.com/docs/en/hooks, "Timeouts"). One exception is a hook with
+`"onFailure": "block"`, which `plugins/my-harness/hooks/hooks.json` does not set.
+The outcome of such a call is not tested here. B7 denies a command whose size
+could take that long. The table gives the time of the whole hook, one run each on
+2026-12-23, in a Linux cloud container with 4 processors and jq 1.7.
+
+| Command | `ef06d20`, before B7 | `7cd1e9e` | Verdict at `7cd1e9e` |
+| --- | --- | --- | --- |
+| `find .` with `-exec grep x` 200 times | 41.8 s | 0.1 s | allowed |
+| `grep` with 20,000 words | 12.6 s | 1.5 s | allowed |
+| 29,000 quoted line breaks | 11.7 s | 1.9 s | allowed |
+| 45,000 `>` | 19.8 s | 0.1 s | B7 |
+| 300,000 `>` | over 45 s | 0.1 s | B7 |
+| `echo` with 5,000 times `git`, then `git push`, in an analysis thread | over 45 s | 0.3 s | B6 |
+| A heredoc of 8,000 lines of prose | 2.8 s | 0.3 s | allowed |
 
 ### A hook's "ask" in a headless session
 
@@ -1777,10 +1848,10 @@ Measured on 2026-11-30 with CLI 2.1.317 on Windows 11, with the guard returning 
 | --- | --- |
 | Incident | The incident is none, adopted on the user's request |
 | Blocked input | `cat .env` with no sibling `.env.example`: exit 2 with `governance-guard: B1 credential read, Bash on: .env.` On 2026-12-03: `cat .env` and a `Read` of `.env` after one value of `.env` changed from `.env.example`, exit 2 with a `B1 credential read` line naming the tool; `printenv GH_TOKEN`, a bare `printenv` and a bare `env`, exit 2 with a `B1 environment dump` line. |
-| Permitted neighbour | `cat .env.example`: exit 0. On 2026-12-03: `printenv PATH`, and `cat .env` while `.env` holds the same bytes as `.env.example`, exit 0. |
-| Bypass | The accepted bypasses above. Readers the guard does not name, such as `source` and `strings`. `cp -t /tmp .env`, a name split by quotes (`cat .en"v"`), a glob (`cat .e*`), a recursive search (`grep -r KEY .`) and `docker run --env-file .env`. Environment dumps other than `printenv` and a bare `env`, such as `export -p`. `printenv` of a secret whose name holds none of the secret-like words, such as `GITHUB_PAT`, `HF_PAT` or `DATABASE_URL`. A command that changes a credential file before reading it, since the comparison with the sibling example uses the files as they are when the hook runs. Files outside the credential paths, such as `.envrc`. |
-| Host and revision | The host above: the inputs without a date at `49b1785`, and those dated 2026-12-03 with the guard at `b435477`. |
-| Cost | False blocks: any `*.pem` or `*.key` file, public certificates among them, and `id_rsa.pub`. A command that creates a credential file and reads it in one call, such as `cp .env.example .env && cat .env`, is denied, since the hook runs before the file exists. `permissions.deny` in `config/settings.json` still refuses a `Read` of `.env` in sessions under those settings, whatever the comparison finds. Latency: the guard times above. Upkeep: the credential paths follow the `Read` entries of `permissions.deny` in `config/settings.json`. |
+| Permitted neighbour | `cat .env.example`: exit 0. On 2026-12-03: `printenv PATH`, and `cat .env` while `.env` holds the same bytes as `.env.example`, exit 0. On 2026-12-23: `grep -n 'env\|printenv' docs/x.md`, and a quoted-delimiter heredoc that writes text naming `` `env -i` `` into a file, exit 0. |
+| Bypass | The accepted bypasses above. Readers the guard does not name, such as `source` and `strings`. `cp -t /tmp .env`, a name split by quotes (`cat .en"v"`), a glob (`cat .e*`), a recursive search (`grep -r KEY .`) and `docker run --env-file .env`. Environment dumps other than `printenv` and a bare `env`, such as `export -p`. `printenv` of a secret whose name holds none of the secret-like words, such as `GITHUB_PAT`, `HF_PAT` or `DATABASE_URL`. A command that changes a credential file before reading it, since the comparison with the sibling example uses the files as they are when the hook runs. Files outside the credential paths, such as `.envrc`. A script that one call writes through a heredoc with a quoted delimiter and a later call runs by its path. A lone `env` as the whole string a program runs, as in `$SHELL -c 'env'`, `script -c 'env'` or `npx -c 'env'`; with a separator before it, as in `npx -c 'x; env'`, the call is denied. `env < file`, and `env` after an empty variable or after a redirection that starts the command, as in `$v env` or `<<< x env`. A `jq` program in a file or in a shell variable, and a `jq` started by `setsid`, `watch` or `ssh`. A `jq` program so long that the guard's own pattern gives up leaves the call unchecked. A call that outlasts the hook timeout, as above. |
+| Host and revision | The host above: the inputs without a date at `49b1785`, and those dated 2026-12-03 with the guard at `b435477`. Those dated 2026-12-23: a Linux cloud container with bash 5.2.21 and jq 1.7, by `scripts/test-governance-guard.sh` at `f5b11b9`. |
+| Cost | False blocks: any `*.pem` or `*.key` file, public certificates among them, and `id_rsa.pub`. A command that creates a credential file and reads it in one call, such as `cp .env.example .env && cat .env`, is denied, since the hook runs before the file exists. `permissions.deny` in `config/settings.json` still refuses a `Read` of `.env` in sessions under those settings, whatever the comparison finds. Latency: the guard times above. Upkeep: the credential paths follow the `Read` entries of `permissions.deny` in `config/settings.json`. The environment dump rule also falsely blocks quoted text after a construct its reading cannot follow, past 40,000 characters, and in a call with a command that is no text tool, as in `x="$(pwd)"; echo '; env'`. The `jq` rule falsely blocks a field named `env` between two others, as in `jq '{a, env, b}'`. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
@@ -1833,10 +1904,23 @@ also resolves the session's role. `docs/scripts.md`, "The session's role" and
 | --- | --- |
 | Incident | None. Issue #377 asks for it, under the user's decision D6. |
 | Blocked input | For a session whose transcript opens with four user messages, the brief `analysis-thread -> base: main` in the first: `git push origin HEAD`, exit 2 with `governance-guard: B6 analysis thread write, Bash call: git push.`, and `gh api repos/o/r/issues -f title=t`, exit 2 with `... Bash call: gh api -X POST.`, each writing one denial-log line with rule `B6-analysis-write`. |
-| Permitted neighbour | The same two commands for a session whose brief is `task-thread -> base: main`, exit 0; `git log --oneline -1` for the analysis session, exit 0. |
-| Bypass | Known limit, fail-open: a call made while the transcript is not named, missing, unreadable or holds neither the brief nor an assistant entry yet is judged without B6, and the next guarded call tries again; where `jq` cannot parse the brief's line or a complete line before it, such as one with a lone high surrogate escape, B6 stays off for the whole session; on such a call the role files are not protected, so a `none` written there stays. An analysis thread whose brief does not come in a coordinator relay of the shape `docs/scripts.md` states gets the role `none`. A role file removed or rewritten without naming `my-harness/roles`, as in `cd ~/.claude/my-harness && rm roles/<id>` or a glob. A literal `<note>` in the brief after the marker shifts the parse, and the role is `none`. Commands outside B6's rows are allowed: `git pull`, `revert`, `am`, `reset`, `gh release`, `gh workflow run`, `gh repo` and `gh label`. An interpreter or an encoded command, as for B1 to B4. Where `jq` is missing the call goes unchecked. |
-| Host and revision | Linux 6.18.44 x86_64 in a Claude Code cloud container, GNU bash 5.2.21 and jq 1.7, on 2026-12-21, at `7c304fe`. The role's resolution from the transcript: the same kind of host, on 2026-12-22, by `scripts/test-governance-guard.sh`. A live analysis thread on 2026-12-22, on `0.18.0-trial.2` at `2b0d1c2`: the role file held `analysis-thread` and `git tag` was denied ("Trial results"); its report names no other denied write. On `0.18.0-trial.1`, an earlier role hook had recorded `none` and `git tag` went through. |
-| Cost | A task thread whose opening quotes, after its own brief in the same message or anywhere in another, an unescaped coordinator relay with the analysis marker is taken for an analysis thread; the app escapes the markup of the messages it cites. False denies for an analysis thread: a command that only names a forbidden form, as in `echo git push` or `git log --grep push`; `gh api repos/$REPO/issues`, for its `$`; a program run from a path in a variable, as in `$HOME/bin/tool`; and any `Bash` command that names `my-harness/roles`, a read such as `cat ~/.claude/my-harness/roles/x` included; the second retest names that deny as the reason it could not give the role file's time. Latency: an analysis thread skips the cheap check, and a later allowed `ls -la src` took a median of 15.4 ms for an analysis thread against 2.9 ms for a task thread, and the call that resolves the role 28.8 ms against 15.8 ms, each over 30 calls on 2026-12-22 on a 2.4 MB transcript, on the kind of host above. Upkeep: the role files are never removed and grow by one per session; a new write command or MCP tool name needs a change to B6 and a test case. |
+| Permitted neighbour | The same two commands for a session whose brief is `task-thread -> base: main`, exit 0; `git log --oneline -1` for the analysis session, exit 0. On 2026-12-23, for an analysis session: `grep -E "foo\|$bar" file.txt`, and a quoted-delimiter heredoc that writes the line `then git push` into a file, exit 0. |
+| Bypass | Known limit, fail-open: a call made while the transcript is not named, missing, unreadable or holds neither the brief nor an assistant entry yet is judged without B6, and the next guarded call tries again; where `jq` cannot parse the brief's line or a complete line before it, such as one with a lone high surrogate escape, B6 stays off for the whole session; on such a call the role files are not protected, so a `none` written there stays. An analysis thread whose brief does not come in a coordinator relay of the shape `docs/scripts.md` states gets the role `none`. A role file removed or rewritten without naming `my-harness/roles`, as in `cd ~/.claude/my-harness && rm roles/<id>` or a glob. A literal `<note>` in the brief after the marker shifts the parse, and the role is `none`. Commands outside B6's rows are allowed: `git pull`, `revert`, `am`, `reset`, `gh release`, `gh workflow run`, `gh repo` and `gh label`. An interpreter or an encoded command, as for B1 to B4. Where `jq` is missing the call goes unchecked. A script that one call writes and a later call runs, as the B1 record names. |
+| Host and revision | Linux 6.18.44 x86_64 in a Claude Code cloud container, GNU bash 5.2.21 and jq 1.7, on 2026-12-21, at `7c304fe`. The role's resolution from the transcript: the same kind of host, on 2026-12-22, by `scripts/test-governance-guard.sh`. A live analysis thread on 2026-12-22, on `0.18.0-trial.2` at `2b0d1c2`: the role file held `analysis-thread` and `git tag` was denied ("Trial results"); its report names no other denied write. On `0.18.0-trial.1`, an earlier role hook had recorded `none` and `git tag` went through. The inputs dated 2026-12-23: the host and revision of the B1 record of that date. |
+| Cost | A task thread whose opening quotes, after its own brief in the same message or anywhere in another, an unescaped coordinator relay with the analysis marker is taken for an analysis thread; the app escapes the markup of the messages it cites. False denies for an analysis thread: a command that only names a forbidden form, as in `echo git push` or `git log --grep push`; `gh api repos/$REPO/issues`, for its `$`; a program run from a path in a variable, as in `$HOME/bin/tool`; and any `Bash` command that names `my-harness/roles`, a read such as `cat ~/.claude/my-harness/roles/x` included; the second retest names that deny as the reason it could not give the role file's time. Latency: an analysis thread skips the cheap check, and a later allowed `ls -la src` took a median of 15.4 ms for an analysis thread against 2.9 ms for a task thread, and the call that resolves the role 28.8 ms against 15.8 ms, each over 30 calls on 2026-12-22 on a 2.4 MB transcript, on the kind of host above. Upkeep: the role files are never removed and grow by one per session; a new write command or MCP tool name needs a change to B6 and a test case. Also denied: a forbidden command named inside quotes outside a quoted-delimiter heredoc, as in `grep -rn "gh pr merge" docs/`; and quoted text with a separator and a `$` in a call with a command that is no text tool, as in `python3 -c 'a\|$x'`. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B7, command size
+
+| Field | Record |
+| --- | --- |
+| Incident | None. Issue #423 reports the calls that outlast the hook. |
+| Blocked input | `echo` with 300,000 `>`: exit 2 with `governance-guard: B7 command size, Bash call: the command is too long to check.`, in any session. |
+| Permitted neighbour | `echo` with 18,000 `>`, and a heredoc of 8,000 lines of prose: exit 0. |
+| Bypass | A command under the limits is judged by the other rules, with their bypasses. Line breaks outside quotes are not counted: 300,000 short lines took 8 to 10 s in the container. A file compared with its example is read twice, which doubles the time. |
+| Host and revision | The Linux container and `7cd1e9e` of the table above. There, 22 inputs just under the limits took at most 4.8 s. These are one run each. In Git Bash on two Windows computers, medians of three runs. The first, at `93c39c3`: 39,990 words 2.61 s, 6,600 launchers 1.51 s, 14,900 quoted line breaks 2.25 s, 200,000 plain lines 2.08 s. The second, at `fa7870c` with the same hook: 150,000 `;` 0.85 s, 19,900 `<` 0.43 s, 3,900 pieces `cat a` 2.56 s, 39,990 words 1.58 s, 6,600 launchers 1.62 s, 14,900 lines with a quoted string 2.31 s. On the first with B7 off, one run each: 120,000 words 6.82 s, 30,000 launchers 6.01 s. All on 2026-12-23. |
+| Cost | False blocks: a long command that is harmless, such as a heredoc of more than 5,000 lines that each hold `>` or a tool's name, inside a word such as `used` too. The Write tool takes such a text. Upkeep: a new pattern in the guard needs its times near the limits measured again. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
@@ -1860,7 +1944,7 @@ The items and their names are those of the "OWASP Top 10 for Agentic Application
 | Item | Harness control | Source | Gap |
 | --- | --- | --- | --- |
 | ASI01 Agent Goal Hijack | The payload treats comments and tool findings as data. | `config/CLAUDE.md`, "Harness"; `my-harness:pull-request-comments` | No harness hook scans prompts or tool output, so the control is an instruction only. |
-| ASI02 Tool Misuse and Exploitation | B1 to B4 deny named calls or ask. `permissions.deny` refuses named reads and edits. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The `PowerShell` tool is outside the guard. The records above list the other bypasses. |
+| ASI02 Tool Misuse and Exploitation | B1 to B4 deny named calls or ask. B7 denies a command too long to check. `permissions.deny` refuses named reads and edits. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The `PowerShell` tool is outside the guard. The records above list the other bypasses. |
 | ASI03 Identity and Privilege Abuse | B1 and `permissions.deny` cover credential files. B2 covers instance credentials. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The harness gives a session no identity or privileges of its own. A local session runs as the user, and a cloud session runs as root. |
 | ASI04 Agentic Supply Chain Vulnerabilities | A new plugin row needs a source lookup and an inventory. The dependency step runs `npm ci` with `--ignore-scripts`. The deslop tool is pinned. | `docs/environment-changes.md`; `scripts/plugin-inventory.sh`; `scripts/plugin-dependencies.sh`; `config/deslop-please.pins` | The third-party plugin rows follow their upstream default branches. No lookup or inventory runs when an installer updates a plugin. |
 | ASI05 Unexpected Code Execution (RCE) | B3 denies a download piped to a shell. B4 covers git hooks and shell profiles. A/B probe checks run in a container with no network. | `plugins/my-harness/hooks/governance-guard.sh`; `scripts/ab-probe.sh` | No harness control sandboxes the session's own commands. B3 misses interpreters and a download run in a second command. |
@@ -1992,19 +2076,19 @@ The control is the bullet of `config/CLAUDE.md`'s Harness section that invokes `
 | Owner | The repository owner, `PvtKaefsky`. |
 | Removal condition | Claude Code or the desktop app removes a session's worktrees and Docker objects itself when the session ends, or the user withdraws the rule. |
 
-The blocked input, run from the worktree with `HARNESS_DIR` naming it, `S` being its `.harness-scratch/` and `U` the id `343ef476-2b46-4cc2-aa68-3978be0f87da`; `settings.json` in `S/config` held only the `SessionEnd` registration of `config/settings.json`:
+The blocked input, run from the worktree with `HARNESS_DIR` naming it, `S` being its `.harness-scratch/` and `U` the UUID given as the run's session id; `settings.json` in `S/config` held only the `SessionEnd` registration of `config/settings.json`:
 
 ```bash
-docker create --label harness.task=release/249-docker-worktree-cleanup --label "harness.session=$U" --name harness-evidence-343ef476 deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0 true
+docker create --label harness.task=release/249-docker-worktree-cleanup --label "harness.session=$U" --name "harness-evidence-${U:0:8}" deslop-please:cfabfb9ee417e150d5342e8ef0d6a0fe725cc9a0 true
 env -i PATH="$PATH" SYSTEMROOT="$SYSTEMROOT" TEMP="$TEMP" TMP="$TMP" HOME="$S/home" USERPROFILE="$(cygpath -w "$S/home")" CLAUDE_CONFIG_DIR="$S/config" HARNESS_DIR="$W" timeout 90 claude -p --session-id "$U" "hi" </dev/null
 cat "$S/config/my-harness/leftovers.jsonl"
-docker rm harness-evidence-343ef476
+docker rm "harness-evidence-${U:0:8}"
 ```
 
 ```text
 Not logged in · Please run /login
 claude exit=1 seconds=13
-{"time":"2026-12-03T20:43:49Z","session":"343ef476-2b46-4cc2-aa68-3978be0f87da","task":"release/249-docker-worktree-cleanup","kind":"container","name":"harness-evidence-343ef476"}
+{"time":"<time>","session":"<id>","task":"release/249-docker-worktree-cleanup","kind":"container","name":"harness-evidence-<id>"}
 ```
 
 The permitted neighbour, with `CLAUDE_CONFIG_DIR` naming a scratch folder under `.harness-scratch/` and the cache image's ID removed from the baseline file `--baseline` wrote, 84 lines before and 83 after:
@@ -2015,7 +2099,7 @@ bash scripts/leftovers.sh --check --task release/249-docker-worktree-cleanup
 ```
 
 ```text
-leftover -> image task=release/249-docker-worktree-cleanup session=a043bb86-6d72-4080-93f3-dcbc0c712df6 name=h249-verify:probe
+leftover -> image task=release/249-docker-worktree-cleanup session=<id> name=h249-verify:probe
 ```
 
 The one image listed carries the task label and belongs to another session of the task.
@@ -2037,8 +2121,8 @@ that records observations records the sandbox.
   form before #56. That value says `/home/user/bootstrap.log` was written after
   boot in that container. It does not say which of the three triggers caused a
   build, and it does not separate a build from any other write to
-  `/home/user/bootstrap.log` after boot. A build at 17:47:23 in a session with a
-  different single repository attached left the 17:42 build as the snapshot a
+  `/home/user/bootstrap.log` after boot. A second build, in a session with a
+  different single repository attached, left the first build as the snapshot a
   later session with this repository attached restored.
 * The shape of `tool_response` a `PostToolUse` hook receives for an MCP tool.
 * Which layer appends the footer to comments posted through both the GitHub

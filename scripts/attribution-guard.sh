@@ -1,5 +1,7 @@
 #!/bin/bash
 set -uo pipefail
+unset BODIES BODY BODY_FILE CMD CMD_FILTER COUNT DECODED EVENT FAILED GH GUARD_DIR HIDDEN_FILE HIDDEN_LIB INPUT JOINED JQ_RC KEEP KIND \
+  PLAIN_FOOTER RE RE_FILE REPO SHORT_F SRC START STRIPPED STRIP_FOOTER TEXTS TOOL UNPIPED WARN WRITE_OP action cp found hit line rc
 
 case "${BASH_SOURCE[0]}" in */*) GUARD_DIR=${BASH_SOURCE[0]%/*} ;; *) GUARD_DIR=. ;; esac
 RE_FILE="$GUARD_DIR/../git-hooks/lib/attribution.ere"
@@ -115,12 +117,21 @@ if [ "$TOOL" = Bash ]; then
   CMD_FILTER='if (.tool_input | type) == "object" then (.tool_input.command // empty) else empty end'
   CMD=$(printf '%s' "$INPUT" | jq -r "$CMD_FILTER" 2>/dev/null | LC_ALL=C tr -d '\000')
   if [ -z "$CMD" ]; then exit 0; fi
+  JOINED=$(printf '%s\n' "$CMD" | LC_ALL=C awk '{ ORS = sub(/\\\r?$/, " ") ? "" : "\n"; print }') || JOINED=$CMD
   WRITE_OP=no
   SHORT_F=no
-  if printf '%s\n' "$CMD" | grep -a -c -E -- '(^|[^[:alnum:]_-])gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit)([^[:alnum:]_-]|$)' >/dev/null; then WRITE_OP=yes; SHORT_F=yes; fi
-  if printf '%s\n' "$CMD" | grep -a -c -E -- '(^|[^[:alnum:]_-])gh[[:space:]]+(issue[[:space:]]+comment|pr[[:space:]]+(comment|review))([^[:alnum:]_-]|$)' >/dev/null; then WRITE_OP=yes; SHORT_F=yes; fi
-  if printf '%s\n' "$CMD" | grep -a -c -E -- '(^|[^[:alnum:]_-])gh[[:space:]]+api([[:space:]]|$)' >/dev/null \
-     && printf '%s\n' "$CMD" | grep -a -c -E -- '/(pulls|issues)([^[:alnum:]_-]|$)' >/dev/null; then WRITE_OP=yes; fi
+  START='^(.*[^[:alnum:]_-])?'
+  GH='gh(\.exe)?["'"'"']?[[:space:]]+'
+  REPO=$'((-R|--repo)[=[:space:]]*("[^"]*"|\'[^\']*\'|[^[:space:]"\'])+[[:space:]]+)*'
+  UNPIPED=$'([^|;&"\'\\\001]|\\\\.|"([^"\\]|\\\\.)*"|\'[^\']*\'|\\$\\(([^()"\'\\]|\\\\.|"([^"\\]|\\\\.)*"|\'[^\']*\'|\\([^()]*\\))*\\)|\\$\\([^()]*\\)|`[^`]*`|[<>]&|&>)*[[:space:]]'
+  if printf '%s\n' "$JOINED" | LC_ALL=C grep -a -c -E -- "$START$GH$REPO(pr[[:space:]]+$REPO(create|new|edit|comment|review|close|reopen|merge|revert)|issue[[:space:]]+$REPO(create|new|edit|comment|close|reopen)|release[[:space:]]+$REPO(create|new|edit)|discussion[[:space:]]+$REPO(create|new|edit|comment))([^[:alnum:]_-]|\$)" >/dev/null; then WRITE_OP=yes; SHORT_F=yes; fi
+  if printf '%s\n' "$JOINED" | LC_ALL=C grep -a -c -E -- "$START${GH}gist[[:space:]]+(create|new|edit)([^[:alnum:]_-]|\$)" >/dev/null; then WRITE_OP=yes; fi
+  if printf '%s\n' "$JOINED" | grep -a -c -E -- "(^|[^[:alnum:]_-])${GH}api([[:space:]]|\$)" >/dev/null; then
+    if printf '%s\n' "$JOINED" | grep -a -c -E -- '/(pulls|issues)([^[:alnum:]_-]|$)' >/dev/null; then WRITE_OP=yes; fi
+    if printf '%s\n' "$JOINED" | LC_ALL=C grep -a -c -E -- "^.*/(contents/|(git/commits|merges|commits/.+/comments)([^[:alnum:]_-]|\$))|^.*repos/.+/comments/|${START}graphql([^[:alnum:]_-]|\$)" >/dev/null \
+       && printf '%s' "$JOINED" | LC_ALL=C tr '\n' '\001' \
+         | LC_ALL=C grep -a -c -E -- "$START${GH}api$UNPIPED((-X|--method)[=[:space:]]*[\"']?(POST|PUT|PATCH|DELETE)|-i?[fF]|--(field|raw-field|input)[=[:space:]])" >/dev/null; then WRITE_OP=yes; fi
+  fi
   if [ "$WRITE_OP" != yes ]; then exit 0; fi
   SRC=command
   scan "$CMD" < <(printf '%s' "$INPUT" | jq -r "$CMD_FILTER" 2>/dev/null)
@@ -142,16 +153,16 @@ if [ "$TOOL" = Bash ]; then
       scan "$DECODED" < <(printf '%s' "$BODY" | jq -r '.. | strings' 2>/dev/null)
     fi
   done < <({
-      printf '%s\n' "$CMD" \
-        | grep -a -o -E -- '--body-file[=[:space:]]+[^[:space:]]+|-F[=[:space:]]+[^[:space:]]+=@[^[:space:]]+|body=@[^[:space:]]+' \
-        | sed -E 's/^--body-file[=[:space:]]+//; s/^.*=@//; s/^/R:/'
-      printf '%s\n' "$CMD" \
+      printf '%s\n' "$JOINED" \
+        | grep -a -o -E -- '--(body|notes)-file[=[:space:]]+[^[:space:]]+|(-i?F|--field)[=[:space:]]*[^[:space:]]+=@[^[:space:]]+|body=@[^[:space:]]+' \
+        | sed -E 's/^--(body|notes)-file[=[:space:]]+//; s/^.*=@//; s/^/R:/'
+      printf '%s\n' "$JOINED" \
         | grep -a -o -E -- '--input[=[:space:]]+[^[:space:]]+' \
         | sed -E 's/^--input[=[:space:]]+//; s/^/J:/'
       if [ "$SHORT_F" = yes ]; then
-        printf '%s\n' "$CMD" \
-          | grep -a -o -E -- '(^|[[:space:]])-F[=[:space:]]*[^[:space:]]+' \
-          | sed -E 's/^[[:space:]]*-F[=[:space:]]*//; s/^/R:/'
+        printf '%s\n' "$JOINED" \
+          | grep -a -o -E -- '(^|[[:space:]])-[[:lower:]]*F[=[:space:]]*[^[:space:]]+' \
+          | sed -E 's/^[[:space:]]*-[[:lower:]]*F[=[:space:]]*//; s/^/R:/'
       fi
     } | sed -E 's/^([RJ]:)["'"'"']+/\1/; s/["'"'"']+$//')
 else

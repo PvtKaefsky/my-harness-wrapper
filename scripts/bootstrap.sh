@@ -152,6 +152,9 @@ if [ -f "$PLUGINS" ]; then
       claude plugin update "$plugin_id"; rc=$?
       echo "claude plugin update $plugin_id -> exit=$rc"
       [ "$rc" -eq 0 ] || fails=$((fails + 1))
+      bash "$SRC/scripts/plugin-refresh.sh" claude "$plugin_id" "$CONFIG_DIR"; rc=$?
+      echo "bash $SRC/scripts/plugin-refresh.sh claude $plugin_id $CONFIG_DIR -> exit=$rc"
+      [ "$rc" -eq 0 ] || fails=$((fails + 1))
     else
       claude plugin marketplace add "$mp_source"; rc=$?
       echo "claude plugin marketplace add $mp_source -> exit=$rc"

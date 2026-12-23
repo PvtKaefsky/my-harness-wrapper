@@ -34,6 +34,16 @@ limited() {
   return "$code"
 }
 
+record_lines() {
+  local id=$1 status=pass start=$EPOCHREALTIME
+  shift
+  while [ "$#" -gt 0 ]; do
+    grep -q -x -F -e "$2" "$LOGS/$1.log" 2>/dev/null || status=fail
+    shift 2
+  done
+  record "$id" "$status" "$(elapsed "$start")"
+}
+
 for path in "$TREE"/scripts/test-*.sh; do
   [ -f "$path" ] || continue
   name=${path##*/}
@@ -85,6 +95,27 @@ start=$EPOCHREALTIME
 status=fail
 grep -q -x "the payload's gender-neutral rule -> pass" "$LOGS/test-decision-record-rules.sh.log" 2>/dev/null && status=pass
 record gender-neutral-wording "$status" "$(elapsed "$start")"
+
+record_lines attribution-gh-writes \
+  test-attribution-guard.sh "added gh write, gh pr close 5 --comment '@', Co-Authored-By -> expected exit=2, actual exit=2 carrying the marker, 1 log lines, pass"
+record_lines inherited-variables \
+  test-attribution-guard.sh 'inherited BODY, clean 300 KB --body-file -> expected exit=0, actual exit=0, 0 log lines, pass' \
+  test-governance-guard.sh 'inherited variable IN exported, 300 KB command, deny Bash: cat ~/.netrc -> pass' \
+  test-web-guidance-gate.sh 'inherited variable INPUT exported, npx with a 300 KB comment in the .py repository -> expected exit=2, actual exit=2 carrying the marker, 1 log lines, pass'
+record_lines governance-quoted-text \
+  test-governance-guard.sh "B1 quoted text, allow Bash: grep -n 'env|printenv' docs/x.md -> pass"
+record_lines governance-long-command \
+  test-governance-guard.sh 'long command, deny Bash: echo with 300,000 redirection signs -> pass'
+record_lines labels-on-block \
+  test-labels.sh 'on block: labeled in comments, a step name and issues in permissions do not count -> pass'
+record_lines verify-ecc-hooks \
+  test-verify-ecc-hooks.sh 'a failed ECC hook record gives a FAIL -> pass'
+record_lines verify-live-values \
+  test-install-settings.sh 'a verify run on wrong live settings prints none of their values -> pass'
+record_lines adr-private-details \
+  test-decision-record-rules.sh 'repository: no ADR under docs/adr/ holds a private detail a pattern finds -> pass'
+record_lines docs-private-details \
+  test-private-details.sh 'repository: no tracked Markdown outside docs/adr/ and evals holds a private detail a pattern finds -> pass'
 
 start=$EPOCHREALTIME
 status=fail
