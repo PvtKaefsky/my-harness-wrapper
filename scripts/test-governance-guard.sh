@@ -86,14 +86,14 @@ deny_text 'false heredoc' "(( 1 $HD ))"$'\nenv' "cat <<$Q$HD"$'\nenv' "x=\$(cat 
 deny_text 'substitution' 'echo `env`' 'echo "a;$(env)"' 'echo "a;`env`"' $'cat <<X\n$(env)\nX' 'echo "$(echo "a;b"; env)"' 'echo "$(env)" '"'a;b'"
 deny_text 'string operand' "ssh h 'x; env'" "cat $HD | bash"$'\nenv\nX' $'bash <<X\nenv\nX' "ba\"sh\" -c 'x; env'" "b\\ash -c 'x; env'" $'ba\\\nsh -c \'x; env\'' \
   "/usr/bin/python3.11 -c 'x; env'" "C:/Git/bin/bash.exe -c 'x; env'" "'C:\\Git\\bin\\bash.exe' -c 'x; env'" "cat > f $HD"$'\nenv\nX\n. ./f' "cat > f $HD"$'\nenv\nX\nif true; then . ./f; fi' "cat > f $HD"$'\nenv\nX\nA=1 command . ./f'
-for w in sh bash zsh dash ash ksh csh tcsh fish '$SHELL -c' '${SHELL} -c' '"$SHELL" -c' '${SHELL-bash} -c' '${SHELL/x/y} -c' pwsh powershell cmd eval source ssh su xargs watch parallel trap python perl ruby php node awk gawk mawk nawk 'flock l -c' docker podman; do deny_text 'string operand' "$w 'x; env'"; done
+for w in sh bash zsh dash ash ksh csh tcsh fish '$SHELL -c' '${SHELL} -c' '"$SHELL" -c' '${SHELL-bash} -c' '${SHELL/x/y} -c' '${!SHELL} -c' pwsh powershell cmd eval source ssh su xargs watch parallel trap python perl ruby php node awk gawk mawk nawk 'flock l -c' docker podman; do deny_text 'string operand' "$w 'x; env'"; done
 deny_text 'quoted assignment' "IFS=';' env" 'A="x ;" env' "A='a && ' B+=';' env" "A='x > y;' env" $'A=\'x\ny;\' env' 'A="x \" ;" env' $'echo \'a\\\'\nenv' "A=a\\ \\;' ;' env" 'A+=1 env; echo fish'
 deny_text 'string operand' ">f . /dev/stdin $HD"$'\nenv\nX' "A+='x y' . /dev/stdin $HD"$'\nenv\nX' "A=\"\$(true) x\" . /dev/stdin $HD"$'\nenv\nX' \
   "A=1 0$HD . /dev/stdin"$'\nenv\nX' "{fd}$HD . /dev/fd/10"$'\nenv\nX' "A=\$'x y' . /dev/stdin $HD"$'\nenv\nX' "A=\${v:-x y} . /dev/stdin $HD"$'\nenv\nX' "command -p . /dev/stdin $HD"$'\nenv\nX'
 allow_text 'quoted text' "cat > a $HD"$'\nRun it with `env -i`, then read the log.\nX' "cat > a $HD"$'\nit\'s `printenv`\nX' "cat >> a <<-'X'"$'\n\tRun `env -i`.\n\tX' \
   "grep -n 'env|printenv' docs/x.md" 'grep -n "env|printenv" docs/x.md' "echo 'a;env'" $'echo \'a\nenv\n\'' $'echo "a\nenv\n"' 'ls # ; env' $'# it\'s; env\nls' \
   $'cat > a <<\\X\nenv\nX' $'cat > a <<"X"\nenv\nX' "cat $HD <<'Y'"$'\nenv\nX\nenv\nY\nls' "git commit -m \"\$(cat $HD"$'\nit\'s "x"; run `env -i`\nX\n)"' \
-  "grep 'SHELL|env' Makefile"'$SHELL -c '"'ls | wc -l'" "cat > a.sh $HD"$'\nbash x\nenv\nX' "x=\"\$(pwd)\"; echo '; env'" 'echo "$(basename "$PWD")"; echo "; env"'
+  "grep 'SHELL|env' Makefile" "grep -r 'SHELL|env'" "echo \"\$shell\"; grep -r 'a|env'" "\$SHELL -c 'ls | wc -l'" "cat > a.sh $HD"$'\nbash x\nenv\nX' "x=\"\$(pwd)\"; echo '; env'" 'echo "$(basename "$PWD")"; echo "; env"'
 
 EQ="$WORK/eq"
 mkdir -p "$EQ/sub" "$EQ/a b/sub"
@@ -326,6 +326,16 @@ rm -f "$LOG"
 check 'inherited variables, every word of the guard exported, 300 KB command, deny Bash: cat ~/.netrc, one denial line' eval 'denied "$BIG_DENY" B1 && [ "$(lines)" -eq 1 ]'
 check 'inherited variables, every word of the guard exported, 300 KB command, allow Bash: cat README.md' allowed "$(big 'cat README.md')"
 RUNNER=(bash "$GUARD")
+check 'quoted text, deny analysis thread Bash: bash -c after an escaped backslash, CRLF and an empty line' denied "$(who a-1 Bash command $'echo a\\\\\r\n\nbash -c \'x|$g push\'')" B6
+long() { who a-1 Bash command "$1" | jq -c --arg c "$2" --argjson n "$3" --arg e "$4" '.tool_input.command += $n * $c + $e'; }
+for c in = '*'; do
+  check "long line, deny analysis thread Bash: git push; echo and 200,000 $c, within 10 s" eval 'SECONDS=0; denied "$(long "git push; echo " "$c" 200000 "")" B6 && [ "$SECONDS" -lt 10 ]'
+done
+check 'long line, deny analysis thread Bash: git push and a heredoc of 60,000 line continuations, within 10 s' \
+  eval 'SECONDS=0; denied "$(long "git push; cat <<X"$'"'"'\n'"'"' $'"'"'\\\n'"'"' 60000 X)" B6 && [ "$SECONDS" -lt 10 ]'
+check 'long line, deny analysis thread Bash: a double-quoted git push substitution before 41,000 characters' denied "$(long $'echo "$(git push)\n' x 41000 '"')" B6
+check 'long line, allow analysis thread Bash: grep with 39,000 quoted characters and |$y' allowed "$(long "grep -E '" x 39000 "|\$y' f")"
+check 'long line, deny analysis thread Bash: grep with 41,000 quoted characters and |$y' denied "$(long "grep -E '" x 41000 "|\$y' f")" B6
 
 mkdir -p only
 ln -s "$(command -v bash)" only/bash && ln -s "$(realpath "$(command -v jq)")" only/jq

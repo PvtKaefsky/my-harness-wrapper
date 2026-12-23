@@ -103,7 +103,7 @@ def credpath($cfg):
 def protected: norm | test("(^|/)\\.git/hooks(/|$)|(^|/)\\.(bashrc|bash_profile|profile|zshrc)$|(^|/)documents/(powershell|windowspowershell)/[^/]*profile\\.ps1$|^\\$\\{?profile\\}?(\\.\\w+)?$"; "i");
 def settings: norm | test("(^|/)\\.claude/settings(\\.local)?\\.json$|(^|/)\\.mcp\\.json$"; "i");
 def swap(from; $to): reduce from as $x (.; split($x) | join($to));
-def segs: gsub("\\\\\\r?\\n"; " ") | swap("$(", ";", "&", "|", "(", ")", "`"; "\n") | split("\n");
+def segs: swap("\\\r\n", "\\\n"; " ") | swap("$(", ";", "&", "|", "(", ")", "`"; "\n") | split("\n");
 def toks: if length > 1000 and contains(" ") then split(" ") | map(select(. != "") | toks[]) else gsub("[\"\u0027]"; " ") | gsub("(?<r>>>?|<)"; " \(.r) ") | [splits("\\s+") | select(. != "")] end;
 def args: . as $a | [range(length) as $i | $a[$i] | select(test("^[<>]") | not) | select(($i == 0) or ($a[$i - 1] | startswith(">") | not))];
 def cmd($re): test("^(.*/)?(" + $re + ")(\\.exe)?$");
@@ -139,7 +139,8 @@ def quiet: lexer as $lexer
             else .raw = (($t | startswith($d.end) and test("[)\\r]")) or (($d.quoted | not) and ($l | endswith("\\"))))
               | if .raw or ($d.quoted | not) then .o = $l + "\n" else . end end
         elif .nested and .at == "" and ($l | test("^[ \\t]*\\)") | not) then .raw = true | .o = $l + "\n"
-        else .joined as $joined | .joined = false
+        elif .seen + ($l | length) > 40000 then .raw = true | .o = .held + $l + "\n" | .held = ""
+        else .seen += ($l | length) | .joined as $joined | .joined = false
           | (if .nested and .at == "" then $l | sub("^[ \\t]*\\)"; "") else $l end) as $rest
           | if .nested and .at == "" then .at = "\"" | .o = ")" else . end
           | (.at | length) as $skip
@@ -162,7 +163,7 @@ def quiet: lexer as $lexer
         end;
       .o // "")] | join("") | swap("+="; "=");
 def runner: "(^|[^\\w.-])(sh|bash|zsh|dash|ash|ksh|csh|tcsh|fish|pwsh|powershell|cmd|eval|source|ssh|su|xargs|watch|parallel|trap|python|perl|ruby|php|node|awk|gawk|mawk|nawk|flock|docker|podman)[\\d.]*(\\.exe)?(?![\\w./-])|(?-i:\\$\\{?!?SHELL\\b)";
-def runs_text: gsub("\\\\\\r?\\n"; "") | test(runner; "i") or (bare | test(runner; "i")) or test("(^|[;&|()`{!\\n]|\\b(if|then|else|elif|do|while|until|time|command|builtin)\\s)\\s*(\\w+=(\"[^\"]*\"|\\$\u0027[^\u0027]*\u0027|\\$\\{[^}]*\\}|\\S)*+\\s+|(\\d+|\\{\\w+\\}|-p)\\s+|\\d*[<>]++&?+\\s*+\\S++\\s+)*[\"\u0027\\\\]?\\.[\"\u0027]?\\s");
+def runs_text: swap("\\\r\n"; "\\\n") | swap("\\\n"; "") | test(runner; "i") or (bare | test(runner; "i")) or test("(^|[;&|()`{!\\n]|\\b(if|then|else|elif|do|while|until|time|command|builtin)\\s)\\s*(\\w+=(\"[^\"]*\"|\\$\u0027[^\u0027]*\u0027|\\$\\{[^}]*\\}|\\S)*+\\s+|(\\d+|\\{\\w+\\}|-p)\\s+|\\d*[<>]++&?+\\s*+\\S++\\s+)*[\"\u0027\\\\]?\\.[\"\u0027]?\\s");
 def live: quiet as $q | if $q | runs_text then swap("+="; "=") else $q end;
 def readhits: . as $t | [heads[] as $i | select($t[$i] | cmd("cat|less|more|head|tail|sed|awk|grep|cp|base64|xxd") or test("^(get-content|gc|type)$"; "i"))
   | ($t[$i + 1:] | args) as $g | ($g | map(startswith("-")) | index(false)) as $k
