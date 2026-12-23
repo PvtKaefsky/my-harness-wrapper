@@ -1,6 +1,6 @@
 # ADR-MHW-438: проверка выпусков, gist, обсуждений, комментариев к коммитам и GraphQL
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-23
 - Pull request: [#438](https://github.com/PvtKaefsky/my-harness-wrapper/pull/438)
 - Задачи: нет

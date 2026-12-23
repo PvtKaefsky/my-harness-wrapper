@@ -1,6 +1,6 @@
 # ADR-MHW-439: `verify.sh` находит старые команды хуков ECC и скрывает чужой каталог хуков git
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-23
 - Pull request: [#439](https://github.com/PvtKaefsky/my-harness-wrapper/pull/439)
 - Задачи: #245

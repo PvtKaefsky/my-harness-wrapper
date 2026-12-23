@@ -1,6 +1,6 @@
 # ADR-MHW-437: слитые ADR без форм, указывающих на род человека
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-23
 - Pull request: [#437](https://github.com/PvtKaefsky/my-harness-wrapper/pull/437)
 - Задачи: нет

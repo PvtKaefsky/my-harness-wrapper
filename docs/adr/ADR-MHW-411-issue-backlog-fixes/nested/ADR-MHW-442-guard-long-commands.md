@@ -1,6 +1,6 @@
 # ADR-MHW-442: Длинные команды и текст в кавычках в governance-guard.sh
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-23
 - Pull request: [#442](https://github.com/PvtKaefsky/my-harness-wrapper/pull/442)
 - Задачи: #423, #436
