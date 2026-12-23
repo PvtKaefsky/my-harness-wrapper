@@ -1,6 +1,6 @@
 # ADR-MHW-429: ADR без конфиденциальных и личных сведений
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-23
 - Pull request: [#429](https://github.com/PvtKaefsky/my-harness-wrapper/pull/429)
 - Задачи: нет

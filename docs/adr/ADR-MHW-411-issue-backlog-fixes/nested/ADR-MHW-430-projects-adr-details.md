@@ -1,6 +1,6 @@
 # ADR-MHW-430: записи ADR-MHW-320 без конфиденциальных и личных сведений
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-23
 - Pull request: [#430](https://github.com/PvtKaefsky/my-harness-wrapper/pull/430)
 - Задачи: нет
