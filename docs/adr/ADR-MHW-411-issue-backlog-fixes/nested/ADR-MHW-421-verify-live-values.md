@@ -29,7 +29,7 @@
 
 - Строка `FAIL settings.<key>` содержит поставляемые значения только недостающих и отличающихся элементов, а не всего ключа.
 - По строке `FAIL core.hooksPath` при отличающейся тройке нельзя узнать действующий путь. В `docs/runbook.md` эта строка отсылает к `FAIL settings git hooks triple`.
-- `scripts/test-install-settings.sh` запускает `verify.sh` целиком четыре раза и работает дольше.
+- `scripts/test-install-settings.sh` запускает `verify.sh` целиком шесть раз и работает дольше.
 
 ## Альтернативы
 

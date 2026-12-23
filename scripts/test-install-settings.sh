@@ -189,6 +189,7 @@ chmod +x "$WORK/bin/claude"
 run() { cp "$1" "$WORK/Папка é/settings.json"; RUN=$(PATH="$WORK/bin:$PATH" CLAUDE_CONFIG_DIR="$WORK/Папка é" HARNESS_DIR=$ROOT bash "$VERIFY" 2>&1); }
 has() { local text; for text in "$@"; do [[ $RUN == *"$text"* ]] || { echo "absent -> [$text]"; return 1; }; done; }
 hides() { ! grep -F -- "$1" <<< "$RUN"; }
+fails() { local line; line=$(grep -F -- "FAIL $1" <<< "$RUN"); [[ $line == *", actual $2"* ]] || { echo "FAIL line -> [$line]"; return 1; }; }
 TRIPLE='env.GIT_CONFIG_COUNT [1], env.GIT_CONFIG_KEY_0 [core.hooksPath] and env.GIT_CONFIG_VALUE_0 naming '$ROOT/git-hooks
 run "$WORK/wrong.json"
 check 'a verify run names the missing env entry' has 'env.DISABLE_ERROR_REPORTING is missing, expected "1"'
@@ -201,21 +202,36 @@ check 'a verify run hides the effective core.hooksPath and the commit output of 
 check 'a verify run prints no live value of the git hooks triple' hides invented-path
 none() { has "FAIL settings.hooks" && [[ $RUN == *'fail -> 1' ]] && hides invented-; }
 check 'a verify run on wrong live settings prints none of their values' none
+check 'a verify run names the differing part on the FAIL line of the git hooks triple' fails 'settings git hooks triple' 'GIT_CONFIG_COUNT as expected, GIT_CONFIG_KEY_0 as expected, GIT_CONFIG_VALUE_0 differs (jq exit=0)'
+check 'a verify run says that HARNESS_DIR differs on its FAIL line' fails 'hook harness dir' differs
 jq '.hooks[][].hooks[].command = "echo invented-command >&2; exit 3; attribution-guard.sh" | .env.HARNESS_DIR = $h' --arg h "$ROOT" "$WORK/first.json" > "$WORK/no-triple.json"
 run "$WORK/no-triple.json"
 check 'a verify run names an absent git hooks triple' has "FAIL settings git hooks triple: expected $TRIPLE" 'GIT_CONFIG_COUNT absent, GIT_CONFIG_KEY_0 absent, GIT_CONFIG_VALUE_0 absent'
 check 'a verify run gives the exit code and stderr count of a hook command that repeats itself' has 'carrying the footer -> exit=3, 1 lines on stderr, not shown' 'body without the footer -> exit=3, 1 lines on stderr, not shown'
 check 'a verify run prints no stderr text of that hook command' hides invented-
+check 'a verify run names the absent triple on its FAIL line' fails 'settings git hooks triple' 'GIT_CONFIG_COUNT absent, GIT_CONFIG_KEY_0 absent, GIT_CONFIG_VALUE_0 absent (jq exit=0)'
+check 'a verify run counts the stderr lines of the PostToolUse footer check' has 'on a create response whose body carries the footer -> exit=3, 1 lines on stderr, not shown'
+guards() { local event want; for event in PreToolUse PostToolUse; do for want in 2 0; do fails "$event attribution guard: expected exit=$want" 'exit=3, 1 lines on stderr, not shown' || return 1; done; done; }
+check 'a verify run gives the exit code and stderr count on each FAIL line of the attribution guard' guards
 printf '{"env":{"TOKEN":"invented-token' > "$WORK/cut-env.json"
 run "$WORK/cut-env.json"
 check 'a verify run names the state of a cut off live file in the triple lines' has "expected $TRIPLE, actual unreadable or no JSON document" "FAIL settings.env: "
 check 'a verify run prints no value of a cut off live file' hides invented-
+check 'a verify run names the state of a cut off live file on the FAIL line of the triple' fails 'settings git hooks triple' 'unreadable or no JSON document'
 jq --arg h "$ROOT" '.env += {HARNESS_DIR: $h, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: ($h + "/git-hooks")}' "$WORK/first.json" > "$WORK/right.json"
 HD=$(jq -r .env.HARNESS_DIR "$WORK/right.json")
 HD=${HD%$'\r'}
 run "$WORK/right.json"
 check 'a verify run prints a matching git hooks triple' has "exit=0 value=[1] [core.hooksPath] [$HD/git-hooks] (resolves to "
 check 'a verify run prints a matching HARNESS_DIR' has "exit=0 value=$HD"$'\n'"compare env.HARNESS_DIR against $ROOT -> yes"
+jq '.env.GIT_CONFIG_COUNT = "invented-count"' "$WORK/right.json" > "$WORK/wrong-count.json"
+run "$WORK/wrong-count.json"
+check 'a verify run names a wrong GIT_CONFIG_COUNT alone' fails 'settings git hooks triple' 'GIT_CONFIG_COUNT differs, GIT_CONFIG_KEY_0 as expected, GIT_CONFIG_VALUE_0 as expected (jq exit=0)'
+check 'a verify run prints no wrong GIT_CONFIG_COUNT' hides invented-
+jq '.env.GIT_CONFIG_KEY_0 = "invented-section.invented-key"' "$WORK/right.json" > "$WORK/wrong-key.json"
+run "$WORK/wrong-key.json"
+check 'a verify run names a wrong GIT_CONFIG_KEY_0 alone' fails 'settings git hooks triple' 'GIT_CONFIG_COUNT as expected, GIT_CONFIG_KEY_0 differs, GIT_CONFIG_VALUE_0 as expected (jq exit=0)'
+check 'a verify run prints no wrong GIT_CONFIG_KEY_0' hides invented-
 
 eval "$(sed -n '/^hook_run() {$/,/^}$/p' "$VERIFY")"
 GUARD_CMD=$(jq -r '[.hooks.PreToolUse[]?.hooks[]? | .command | select(contains("attribution-guard.sh"))][0]' "$PAYLOAD")
