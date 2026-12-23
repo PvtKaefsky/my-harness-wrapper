@@ -1,6 +1,6 @@
 # ADR-MHW-414: сбои хуков ECC и число процессов в `verify.sh`
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-22
 - Pull request: [#414](https://github.com/PvtKaefsky/my-harness-wrapper/pull/414)
 - Задачи: #62, #245

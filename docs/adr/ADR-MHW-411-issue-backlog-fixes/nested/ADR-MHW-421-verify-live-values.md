@@ -1,6 +1,6 @@
 # ADR-MHW-421: вывод `verify.sh` без живых значений настроек
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-22
 - Pull request: [#421](https://github.com/PvtKaefsky/my-harness-wrapper/pull/421)
 - Задачи: #418

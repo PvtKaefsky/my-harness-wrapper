@@ -1,6 +1,6 @@
 # ADR-MHW-415: вызовы REST и чтение блока `on:` в `scripts/labels.sh`
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-22
 - Pull request: [#415](https://github.com/PvtKaefsky/my-harness-wrapper/pull/415)
 - Задачи: #157, #158, #410
