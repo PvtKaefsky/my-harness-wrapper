@@ -1,6 +1,6 @@
 {
   "name": "my-harness",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": "Fourteen skills (task delegation, Python property and model tests, Russian technical text, stage summaries, separating decisions from I/O in Python, repository setup, research work, glossaries, experiment monitoring, baseline selection, decision records, pull request comments, pictures, and analysis work), two agents for the subagent path, a per-prompt reminder, a gate limiting Modern Web Guidance to front-end work, a thread role record, a governance guard on tool calls, and a log of denials.",
   "author": {
     "name": "PvtKaefsky"
