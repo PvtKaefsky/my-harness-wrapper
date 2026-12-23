@@ -195,6 +195,7 @@
 | [ADR-MHW-421](nested/ADR-MHW-421-verify-live-values.md) | [#421](https://github.com/PvtKaefsky/my-harness-wrapper/pull/421) | Вывод `verify.sh` без действующих значений настроек |
 | [ADR-MHW-425](nested/ADR-MHW-425-backlog-probe-checks.md) | [#425](https://github.com/PvtKaefsky/my-harness-wrapper/pull/425) | Шесть проверок пробы A/B |
 | [ADR-MHW-426](nested/ADR-MHW-426-backlog-fixes-docs.md) | [#426](https://github.com/PvtKaefsky/my-harness-wrapper/pull/426) | Описание исправлений в `docs/scripts.md` и `docs/environment.md` |
+| [ADR-MHW-429](nested/ADR-MHW-429-adr-private-details.md) | [#429](https://github.com/PvtKaefsky/my-harness-wrapper/pull/429) | Требования к ADR без конфиденциальных и личных сведений |
 
 ## Связанные решения
 
