@@ -16,7 +16,7 @@
 
 ## Ограничения
 
-- Решение `PvtKaefsky`: «`DISABLE_TELEMETRY` and `DO_NOT_TRACK` leave `config/settings.json`.»
+- Решение `PvtKaefsky` от 2026-12-15: `DISABLE_TELEMETRY` и `DO_NOT_TRACK` уходят из `config/settings.json`.
 - Решение `PvtKaefsky` D9: `DISABLE_ERROR_REPORTING` и `CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS` остаются в `config/settings.json`. Modern Web Guidance выключает свою телеметрию префиксом `DISABLE_TELEMETRY=1`, который шлюз требует, когда переменной нет в окружении сессии.
 
 ## Решение
