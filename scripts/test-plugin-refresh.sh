@@ -149,7 +149,7 @@ echo new > "$UP/plugins/other/c.txt"; publish other; refresh
 check 'depth 1, equal content with a rewritten yarn.lock, node_modules, .in_use and __pycache__ is kept, and stays disabled' kept 'not behind, files compared: differing=0 missing=0 extra=0'
 
 fixture 1 true; echo new > "$UP/plugins/other/c.txt"; publish other; refresh
-crlf() { grep -q $'\r' "$CFG/plugins/marketplaces/market/plugins/demo/a file.txt" && kept 'not behind, files compared'; }
+crlf() { [ "$(tr -dc '\r' < "$CFG/plugins/marketplaces/market/plugins/demo/a file.txt" | wc -c)" -eq 1 ] && kept 'not behind, files compared'; }
 check 'depth 1, CRLF in the working tree of the clone is no difference' crlf
 
 fixture 1; echo '{"plugins":[{"name":"demo","source":{"source":"github","repo":"t/demo"}}]}' > "$UP/.claude-plugin/marketplace.json"; change; refresh
@@ -196,6 +196,9 @@ check 'the disabled state and the options are written back, keys named and no va
 
 fixture 1; change; settings '.enabledPlugins["demo@market"] = false'; PATH="$WORK/crlf-jq:$PATH" refresh
 check 'the same with a jq that ends its lines with CRLF' back
+sed "s/\\$'\\\\r'/''/g" "$REFRESH" > "$WORK/git-bash.sh"
+fixture 1; change; settings '.enabledPlugins["demo@market"] = false'; REFRESH="$WORK/git-bash.sh" PATH="$WORK/crlf-jq:$PATH" refresh
+check "the same where a \$'\\r' pattern in the script removes nothing" back
 
 fixture 1; change; settings '.enabledPlugins["demo@market"] = false'; STUB_INTERRUPT=1 refresh
 interrupted() { [ "$RC" -eq 143 ] && says '-> interrupted by TERM' && same_settings; }
@@ -253,6 +256,9 @@ sed -e "s|^CONFIG_DIR=/root/.claude\$|CONFIG_DIR=$WORK/cfg|" -e "s|^LINK=/home/u
   "$ROOT/scripts/bootstrap.sh" > "$H/scripts/bootstrap.sh"
 git init -q "$H"; git -C "$H" add -A; git -C "$H" commit -q -m harness
 export HARNESS_REPO_URL="$H"
+LINKS=yes
+ln -s "$WORK/bin" "$WORK/probe" 2>/dev/null; [ -L "$WORK/probe" ] || LINKS=no
+[ "$LINKS" = yes ] || echo "symlinks -> not made here, so the exit code of bootstrap.sh, which its link step fails, is not checked"
 
 installer() { git config --global --unset-all core.hooksPath; bash "$H/scripts/$1" > "$OUT" 2>&1; RC=$?; }
 before_dependencies() {
@@ -261,15 +267,16 @@ before_dependencies() {
 if grep -q -E '^(CONFIG_DIR=/root|LINK=/home)' "$H/scripts/bootstrap.sh"; then
   echo "bootstrap.sh paths replaced by scratch ones -> no"; echo "fail -> not run"; exit 1
 fi
+succeeded() { [ "$RC" -eq 0 ] || { [ "$name" = bootstrap.sh ] && [ "$LINKS" = no ] && grep -q -x 'fails -> 1' "$OUT"; }; }
 for name in install-local.sh bootstrap.sh; do
   fixture 1; change; installer "$name"
-  updated() { [ "$RC" -eq 0 ] && reinstalled 'files compared' && before_dependencies; }
+  updated() { succeeded && says '-> behind, files compared' && says 'after the reinstall -> equal' && content new && before_dependencies; }
   check "$name: the same version with changed content is reinstalled before its dependencies are checked" updated
   fixture 1; change; STUB_FAIL_INSTALL=1 installer "$name"
   lost() { [ "$RC" -ne 0 ] && says 'a second run of the installer installs it'; }
   check "$name: a failed install exits non-zero" lost
   first=$RC; installer "$name"
-  second() { [ "$first" -ne 0 ] && [ "$RC" -eq 0 ] && content new && jq -e '.pluginConfigs["demo@market"].options.url == "private-value"' "$CFG/settings.json"; }
+  second() { [ "$first" -ne 0 ] && succeeded && content new && jq -e '.pluginConfigs["demo@market"].options.url == "private-value"' "$CFG/settings.json"; }
   check "$name: the second run installs it with its options" second
 done
 

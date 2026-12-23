@@ -11,6 +11,8 @@ STATE='def state: {enabledPlugins, pluginConfigs} | map_values(if . == null then
 
 sanitize() { printf '%s' "$1" | LC_ALL=C tr '\n' ' ' | LC_ALL=C tr '\000-\037\177' '?'; }
 
+jqr() { jq "$@" | tr -d '\r'; }
+
 unix_path() {
   local conv
   if command -v cygpath >/dev/null 2>&1 && conv=$(cygpath -u -- "$1" 2>/dev/null) && [ -n "$conv" ]; then
@@ -23,21 +25,21 @@ unix_path() {
 read_places() {
   local raw rc
   SCOPE="" SHA="" INSTALLED="" CLONE="" SOURCE=""
-  raw=$(jq -r --arg id "$ID" '.plugins[$id] // [] | (map(select(.scope == "user"))[0] // (if length == 1 then .[0] else empty end)) | .scope, (.gitCommitSha // ""), (.installPath // "")' 2>/dev/null < "$RECORDS"); rc=$?
-  { IFS= read -r SCOPE; IFS= read -r SHA; IFS= read -r INSTALLED; } <<< "${raw//$'\r'/}"
+  raw=$(jqr -r --arg id "$ID" '.plugins[$id] // [] | (map(select(.scope == "user"))[0] // (if length == 1 then .[0] else empty end)) | .scope, (.gitCommitSha // ""), (.installPath // "")' 2>/dev/null < "$RECORDS"); rc=$?
+  { IFS= read -r SCOPE; IFS= read -r SHA; IFS= read -r INSTALLED; } <<< "$raw"
   [[ "$SHA" =~ ^[0-9a-f]{40,64}$ ]] || SHA=""
   echo "install record of $ID -> scope=[$(sanitize "$SCOPE")] commit=[$SHA] installPath=[$(sanitize "$INSTALLED")]"
   INSTALLED=$(unix_path "$INSTALLED")
   [ -n "$SCOPE" ] && [ -n "$INSTALLED" ] || { WHY="no install record at user scope and no single one at another, jq exit=$rc on $RECORDS"; return 1; }
 
-  raw=$(jq -r --arg m "${ID#*@}" '.[$m].installLocation // empty' 2>/dev/null < "$KNOWN"); rc=$?
-  CLONE=$(unix_path "${raw//$'\r'/}")
+  raw=$(jqr -r --arg m "${ID#*@}" '.[$m].installLocation // empty' 2>/dev/null < "$KNOWN"); rc=$?
+  CLONE=$(unix_path "$raw")
   [ -n "$CLONE" ] || { WHY="no installLocation of the marketplace, jq exit=$rc on $KNOWN"; return 1; }
   raw=$(git -C "$CLONE" rev-parse --show-cdup 2>&1); rc=$?
   [ "$rc" -eq 0 ] && [ -z "$raw" ] || { WHY="the marketplace has no readable git clone, git rev-parse exit=$rc value=[$(sanitize "$raw")]"; return 1; }
 
-  raw=$(jq -r --arg n "${ID%%@*}" '[.plugins[] | select(.name == $n) | .source | strings][0] // empty' 2>/dev/null < "$CLONE/.claude-plugin/marketplace.json"); rc=$?
-  SOURCE=${raw//$'\r'/}
+  raw=$(jqr -r --arg n "${ID%%@*}" '[.plugins[] | select(.name == $n) | .source | strings][0] // empty' 2>/dev/null < "$CLONE/.claude-plugin/marketplace.json"); rc=$?
+  SOURCE=$raw
   case "$SOURCE/" in
     */../*) SOURCE="" ;;
     ./*) [ "$(git -C "$CLONE" cat-file -t "HEAD:${SOURCE#./}" 2>/dev/null)" = tree ] || SOURCE="" ;;
@@ -86,7 +88,7 @@ compare() {
 read_settings() { if [ -s "$SETTINGS" ]; then cat "$SETTINGS"; else echo '{}'; fi; }
 
 changed_keys() {
-  { printf '%s\n' "$BEFORE"; read_settings; } | jq -r -s --arg id "$ID" "$STATE"'
+  { printf '%s\n' "$BEFORE"; read_settings; } | jqr -r -s --arg id "$ID" "$STATE"'
     def leaves: . as $v | [paths(type != "object" or . == {}) | select(length > 1 and all(.[]; type == "string")) | . as $p | {key: join("."), value: [$v | getpath($p)]}] | from_entries;
     (.[0] | leaves) as $b | (.[1] | state | leaves) as $n | ($b + $n) | keys[] | select($b[.] != $n[.])' 2>/dev/null
 }
@@ -95,7 +97,7 @@ write_back() {
   local tmp
   tmp=$(mktemp "$SETTINGS.XXXXXX") || return 1
   if { [ ! -e "$SETTINGS" ] || cp -p "$SETTINGS" "$tmp"; } &&
-    { printf '%s\n' "$BEFORE"; read_settings; } | jq -s --arg id "$ID" '.[0] as $b | .[1]
+    { printf '%s\n' "$BEFORE"; read_settings; } | jqr -s --arg id "$ID" '.[0] as $b | .[1]
       | reduce ("enabledPlugins", "pluginConfigs") as $k (.; if $b[$k] != {} then .[$k] += $b[$k] elif .[$k] != null then del(.[$k][$id]) else . end)' > "$tmp" 2>/dev/null &&
     mv "$tmp" "$SETTINGS"; then
     return 0
@@ -112,7 +114,7 @@ finish() {
     echo "enabled state and options of $ID after the reinstall -> $SETTINGS could not be read"
     fails=1
   elif [ -n "$keys" ]; then
-    keys=$(sanitize "${keys//$'\r'/}")
+    keys=$(sanitize "$keys")
     if write_back && left=$(changed_keys) && [ -z "$left" ]; then
       echo "written back to $SETTINGS -> $keys"
     else
@@ -142,7 +144,7 @@ if [ "$SCOPE" != user ]; then
   echo "reinstall of $ID -> not run, installed at scope $(sanitize "$SCOPE") and not at user scope"
   exit 0
 fi
-if ! BEFORE=$(read_settings | jq -c --arg id "$ID" "$STATE state" 2>/dev/null) || [ -z "$BEFORE" ]; then
+if ! BEFORE=$(read_settings | jqr -c --arg id "$ID" "$STATE state" 2>/dev/null) || [ -z "$BEFORE" ]; then
   echo "reinstall of $ID -> not run, its enabled state and options could not be read from $SETTINGS"
   exit 1
 fi
@@ -150,10 +152,9 @@ fi
 OPTIONS=$("$CLI" plugin configure "$ID" --json 2>/dev/null < /dev/null); rc=$?
 echo "claude plugin configure $ID --json -> exit=$rc"
 MANIFEST="$INSTALLED/.claude-plugin/plugin.json"
-DECLARED=$(jq -r '[.. | objects | .userConfig? | objects | to_entries[] | select(.value.sensitive? == true) | .key] | unique[]' 2>/dev/null < "$MANIFEST") ||
+DECLARED=$(jqr -r '[.. | objects | .userConfig? | objects | to_entries[] | select(.value.sensitive? == true) | .key] | unique[]' 2>/dev/null < "$MANIFEST") ||
   { [ -d "$INSTALLED" ] && [ ! -e "$MANIFEST" ]; } || DECLARED="(names not known)"
-if REPORTED=$(printf '%s' "$OPTIONS" | jq -r -n 'input | .configured as $set | .schema | to_entries[] | .key as $k | (if .value.sensitive == true and any($set[]; . == $k) then "set " else "known " end) + $k' 2>/dev/null); then
-  REPORTED=${REPORTED//$'\r'/}
+if REPORTED=$(printf '%s' "$OPTIONS" | jqr -r -n 'input | .configured as $set | .schema | to_entries[] | .key as $k | (if .value.sensitive == true and any($set[]; . == $k) then "set " else "known " end) + $k' 2>/dev/null); then
   SET=$(sed -n 's/^set //p' <<< "$REPORTED")
   if [ -n "$SET" ]; then
     echo "reinstall of $ID -> not run, the uninstall would delete the stored values of these sensitive options: $(sanitize "$SET")"
@@ -161,9 +162,9 @@ if REPORTED=$(printf '%s' "$OPTIONS" | jq -r -n 'input | .configured as $set | .
     exit 0
   fi
   [ "$DECLARED" != "(names not known)" ] || DECLARED=""
-  DECLARED=$(grep -v -x -F -f <(sed 's/^known //' <<< "$REPORTED") <<< "${DECLARED//$'\r'/}")
+  DECLARED=$(grep -v -x -F -f <(sed 's/^known //' <<< "$REPORTED") <<< "$DECLARED")
 fi
-[ -z "$DECLARED" ] || echo "sensitive options of $ID -> the CLI does not report whether they are set, and the uninstall deletes their stored values; set again those that were set: $(sanitize "${DECLARED//$'\r'/}")"
+[ -z "$DECLARED" ] || echo "sensitive options of $ID -> the CLI does not report whether they are set, and the uninstall deletes their stored values; set again those that were set: $(sanitize "$DECLARED")"
 
 fails=0
 SIGNAL=""
