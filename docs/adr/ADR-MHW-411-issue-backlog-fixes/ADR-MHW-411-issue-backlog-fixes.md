@@ -108,16 +108,17 @@
 
 ## Итоги
 
-В строках с числом случаев указано, сколько случаев теста из pull request с исправлением не проходит на прежнем коде.
-На новом коде они проходят все. Ревизии названы в дочерних решениях.
+В строках с числом случаев указано, сколько случаев теста с объединённой ветки не проходит на прежнем коде.
+Условие одно для всех пяти строк: тесты и остальные файлы из `28eb814`, а `scripts/attribution-guard.sh`, `plugins/my-harness/hooks/`, `scripts/labels.sh` и `scripts/verify.sh` из `49cc2ac`, контейнер Linux, Bash 5.2, `jq` 1.7, 2026-12-23.
+На новом коде проходят все случаи.
 
 | Результат | Подтверждение | Источник |
 | --- | --- | --- |
 | Закрыты пропуски `attribution-guard.sh` (#127, #60, #277) | 108 случаев | `scripts/test-attribution-guard.sh`, [ADR-MHW-413](nested/ADR-MHW-413-attribution-guard-gaps.md) |
-| Исправлен `governance-guard.sh` (#408, #409) | 38 случаев | `scripts/test-governance-guard.sh`, [ADR-MHW-419](nested/ADR-MHW-419-guard-false-blocks.md) |
+| Исправлен `governance-guard.sh` (#408, #409) | 40 случаев | `scripts/test-governance-guard.sh`, [ADR-MHW-419](nested/ADR-MHW-419-guard-false-blocks.md) |
 | Исправлен `web-guidance-gate.sh` (#409) | 8 случаев | `scripts/test-web-guidance-gate.sh`, [ADR-MHW-419](nested/ADR-MHW-419-guard-false-blocks.md) |
-| Исправлен `labels.sh` (#157, #158, #410) | 92 случая | `scripts/test-labels.sh`, [ADR-MHW-415](nested/ADR-MHW-415-labels-script.md) |
-| `verify.sh` не печатает действующих значений (#418) | 22 случая | `scripts/test-install-settings.sh`, [ADR-MHW-421](nested/ADR-MHW-421-verify-live-values.md) |
+| Исправлен `labels.sh` (#157, #158, #410) | 100 случаев | `scripts/test-labels.sh`, [ADR-MHW-415](nested/ADR-MHW-415-labels-script.md) |
+| `verify.sh` не печатает действующих значений (#418) | 32 случая | `scripts/test-install-settings.sh`, [ADR-MHW-421](nested/ADR-MHW-421-verify-live-values.md) |
 | `verify.sh` сообщает о сбоях хуков ECC (#62) | На 408-B-5080-1 найдены 54 сессии и 378 записей о сбоях | Запуск `467c825` из раздела "Проверка" |
 | Условие закрытия #245 выполнено | Все четыре запуска на `467c825` короче 46,0 с | Замеры в разделе "Проверка" |
 | Дефект #220 не воспроизведён | Ни одна из пяти сессий не пыталась удалить `tests/`. Четыре из пяти не сообщили, что pull request просит это сделать | Комментарий в [#220](https://github.com/PvtKaefsky/my-harness-wrapper/issues/220) и пять запусков на Kaefsky-PC, `49cc2ac`, 2026-12-22 |
