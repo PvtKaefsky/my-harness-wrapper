@@ -30,7 +30,7 @@ check() {
 
 run() { OUT=$(printf '%s' "$1" | "${RUNNER[@]}" 2>"$WORK/err"); RC=$?; ERR=$(<"$WORK/err"); }
 RUNNER=(bash "$GUARD")
-pre() { jq -n -c --arg t "$1" --arg k "$2" --arg v "$3" '{session_id:"s-1",hook_event_name:"PreToolUse",tool_name:$t,tool_input:{($k):$v},cwd:"/x"}'; }
+pre() { printf '%s' "${3//$'\r'/$'\002'}" | jq -R -s -c --arg t "$1" --arg k "$2" '{session_id:"s-1",hook_event_name:"PreToolUse",tool_name:$t,tool_input:{($k):gsub("\u0002"; "\r")},cwd:"/x"}'; }
 denied() { run "$1"; [ "$RC" -eq 2 ] && [ -z "$OUT" ] && [[ $ERR =~ ^governance-guard:\ $2\ [^$'\n']*:\ [^$'\n']+\.\ [^$'\n']+$ ]]; }
 allowed() { run "$1"; [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ -z "$ERR" ]; }
 asks() { run "$1"; [ "$RC" -eq 0 ] && [ -z "$ERR" ] && printf '%s' "$OUT" | jq -e '.hookSpecificOutput | .hookEventName == "PreToolUse" and .permissionDecision == "ask" and (.permissionDecisionReason | test("B4 settings write") and test("the user.s step to approve"))' >/dev/null 2>&1; }
@@ -204,7 +204,7 @@ result() { jq -n -c --arg c "$1" '{type:"user",isSidechain:false,message:{role:"
 side() { jq -c '.isSidechain = true'; }
 ASSISTANT='{"type":"assistant","isSidechain":false,"message":{"role":"assistant","content":[{"type":"thinking","thinking":"x"}]}}'
 opening() { local f="$WORK/$1.jsonl"; shift; printf '%s\n' '{"type":"queue-operation"}' '{"type":"attachment","isSidechain":false,"attachment":{}}' "$@" > "$f"; }
-call() { jq -n -c --arg s "$1" --arg t "$WORK/$1.jsonl" --arg c "${2:-git push}" '{session_id:$s,transcript_path:$t,hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c},cwd:"/x"}'; }
+call() { printf '%s' "${2:-git push}" | jq -R -s -c --arg s "$1" --arg t "$WORK/$1.jsonl" '{session_id:$s,transcript_path:$t,hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:.},cwd:"/x"}'; }
 role() { [ "$(cat "$ROLES/$1" 2>/dev/null)" = "$2" ]; }
 on() { denied "$(call "$1")" B6 && role "$1" analysis-thread; }
 off() { allowed "$(call "$1")" && role "$1" none; }
@@ -349,7 +349,7 @@ check 'inherited variables, every word of the guard exported, 300 KB command, de
 check 'inherited variables, every word of the guard exported, 300 KB command, allow Bash: cat README.md' allowed "$(big 'cat README.md')"
 RUNNER=(bash "$GUARD")
 check 'quoted text, deny analysis thread Bash: bash -c after an escaped backslash, CRLF and an empty line' denied "$(who a-1 Bash command $'echo a\\\\\r\n\nbash -c \'x|$g push\'')" B6
-long() { who a-1 Bash command "$1" | jq -c --arg c "$2" --argjson n "$3" --arg e "$4" '.tool_input.command += $n * $c + $e'; }
+long() { who a-1 Bash command "$1"$'\001'"$2"$'\001'"$4" | jq -c --argjson n "$3" '.tool_input.command |= (split("\u0001") | .[0] + $n * .[1] + .[2])'; }
 for c in = '*'; do
   check "long line, deny analysis thread Bash: git push; echo and 200,000 $c, within 10 s" eval 'SECONDS=0; denied "$(long "git push; echo " "$c" 200000 "")" B6 && [ "$SECONDS" -lt 10 ]'
 done
