@@ -308,10 +308,10 @@ the code that runs, also where step 3 has replaced the file it was started from.
 
 The started installer prints `HARNESS_INSTALL_FROM -> <path>` and rewrites the
 log, so the log holds the lines of the second run only. The manifest's
-`git_user_email` is then the one git reads in the deployed copy. An uncommitted
-change to the installer's later steps runs only where `HARNESS_REPO_URL` names a
-repository whose `main` carries it. A checkout from before `BOOTSTRAP_VERSION`
-`0.1.89` has no hand-over.
+`git_user_email` is then the one git reads in the deployed copy. A change to
+the installer's later steps runs only once it is committed on `main` of the
+repository the deployed copy comes from, which `HARNESS_REPO_URL` can name. A
+checkout from before `BOOTSTRAP_VERSION` `0.1.89` has no hand-over.
 
 #### A refresh under running sessions
 
