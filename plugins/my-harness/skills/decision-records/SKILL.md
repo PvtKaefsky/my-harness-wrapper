@@ -84,7 +84,7 @@ The catalogue holds these sections and no other, in this order.
 
 | Section | Include it |
 | --- | --- |
-| `Постановка задачи` | In every standalone or combined ADR, and never in a child's: the task as it was set at its start, its goal, scope and known constraints, paraphrased from the issue and the task with links to them; it is not rewritten to match the outcome |
+| `Постановка задачи` | In every standalone or combined ADR, and never in a child's: the task as it was set at its start, its goal, scope and known constraints, paraphrased from the issue and the task with links to them; a chat session is not linked, as "Header" states; it is not rewritten to match the outcome |
 | `Контекст` | Always: the problem and the facts the decision rests on |
 | `Ограничения` | Where a constraint fixes the decision |
 | `Решение` | Always: each decision, without naming who made it |
@@ -108,7 +108,7 @@ answer enters `Решение` as a decision.
 
 | Section | Columns | Rules |
 | --- | --- | --- |
-| `Альтернативы` | `Вариант`, `Итог`, `Основание` | `Итог` is `принят`, `отклонён` or `отложен`. `Основание` gives the evidence or the stated reason with its source, or `не указано` where no reason was given; no reason is invented. A significant rejected option stays. A decision replaced during the task stays as a row whose `Итог` is `отклонён` and whose `Основание` names what replaced it. |
+| `Альтернативы` | `Вариант`, `Итог`, `Основание` | `Итог` is `принят`, `отклонён` or `отложен`. `Основание` gives the evidence or the stated reason with its source, or `не указано` where no reason was given; no reason is invented. A person's decision is cited there as "Writing" states. A significant rejected option stays. A decision replaced during the task stays as a row whose `Итог` is `отклонён` and whose `Основание` names what replaced it. |
 | `Изменения в ходе работы` | `Изменение`, `Что оно поменяло в решении` | It names no one. |
 | `Итоги` | `Результат`, `Подтверждение`, `Источник` | What was not verified goes under `Риски и непроверенное`. Follow-up work appears only as links to registered issues. It holds no question. |
 
@@ -118,6 +118,10 @@ answer enters `Решение` as a decision.
 - Sections are organised by topic, not by the order of events.
 - An ADR reads on its own, without the conversation or the task prompt.
 - Each observed fact carries its source, as a link, a command or a run, and stays apart from the conclusions drawn from it.
+- An ADR holds no confidential or personal information from the environment or from a chat session: no computer's name, no chat message quoted word for word, no exact live value from an environment variable or a settings file, no key or secret, no absolute path into a home folder, no mail address, no personal name, no session, thread or message id, and no clock time of a chat message or a session.
+- The public GitHub login in `Ответственный` stays, there and where the ADR names that person by it.
+- Measurements, test counts and version numbers stay. The computer a run used is described without its name, for example by its system.
+- A person's decision is cited by its date and subject, in paraphrase.
 - Tables compare, classify or report results, and prose states the logic of a decision.
 - An ADR has no empty field, no empty section, and nothing repeated across sections.
 - An ADR names the person who runs the harness by the login its `Ответственный` field holds, in backticks, as in `` `PvtKaefsky` ``, and never as `пользователь`, `user` or another noun for that person.
@@ -137,9 +141,12 @@ answer enters `Решение` as a decision.
 | `Отменено ADR-<ACR>-<n>` | Cancelled by the ADR numbered `<n>` |
 
 After its merge into the default branch, an ADR changes only in its `Статус`
-line. A later ADR's pull request sets that line and, for a standalone or
-combined ADR, the `Статус` cell of its index row. A fix that changes a decision
-in such an ADR carries its own ADR, even where it would be mechanical.
+line, with one exception: at the user's request, a pull request removes from
+it, or rewords in general terms, details of the kinds "Writing" keeps out of an
+ADR, and leaves its decision unchanged. A later ADR's pull request sets that
+line and, for a standalone or combined ADR, the `Статус` cell of its index row.
+A fix that changes a decision in such an ADR carries its own ADR, even where it
+would be mechanical.
 
 ## Approval
 
@@ -194,4 +201,4 @@ Exit 0 is a pass, 1 a failed check, and 2 a check that did not run. After exit 2
 
 - A spec states the current behaviour and changes with it. An ADR states why one change was made, and links the spec sections that change. The session's instructions on specs still apply.
 - Scientific decisions are the researcher's, and `my-harness:research-workflow` governs their records. An ADR links those records in `Исследование` and duplicates none of them.
-- An ADR links its sources. It copies no attached document or tracker text, under the Attached documents rule.
+- An ADR links its sources, but no chat session, as "Header" states. It copies no attached document or tracker text, under the Attached documents rule.
