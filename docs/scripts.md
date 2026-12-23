@@ -1506,7 +1506,7 @@ printed predicate names those steps. Where `cygpath` is absent, it is
 | Form of one directory | Canonical form |
 | --- | --- |
 | `C:/Users/<long name>/...`, `/c/Users/<long name>/...` | `c:/users/<long name>/...` |
-| An 8.3 short name, `C:/Users/88DF~1/...` or `/c/Users/88DF~1/...` | the long form, expanded by `cygpath -l` |
+| An 8.3 short name, `C:/Users/<short name>/...` or `/c/Users/<short name>/...` | the long form, expanded by `cygpath -l` |
 | Git Bash's `/tmp/...` mount | the long form of `%TEMP%\...` |
 
 `readlink -f` does not expand 8.3 short names, and `cygpath -u` maps a
@@ -3456,7 +3456,7 @@ It appends one JSON line to
 
 | Field | Value |
 | --- | --- |
-| `time` | UTC, as `2026-11-30T09:20:51Z`. |
+| `time` | UTC, as `2026-01-01T00:00:00Z`. |
 | `session` | The hook input's `session_id`. |
 | `hook`, `rule` | The hook's name and the rule the hook's section above lists. |
 | `tool` | The hook input's tool name. |
@@ -3464,7 +3464,7 @@ It appends one JSON line to
 
 Control characters, U+2028 and U+2029 become `?`. The log has no rotation.
 `jq` runs with `MSYS2_ARG_CONV_EXCL='*'`, so Git Bash on Windows passes a
-field such as `/home/u/.netrc` to a native `jq.exe` unchanged.
+field such as `/home/user/.netrc` to a native `jq.exe` unchanged.
 `umask 077` gives a new directory mode 0700 and a new file mode 0600, where the
 file system keeps modes. The function always returns 0 and prints nothing. It
 writes no line where `jq` is absent or fails, where both variables are unset, or
