@@ -30,6 +30,13 @@ check() {
 OUT=
 check "verify.sh defines ecc_hooks_check" grep -q '^ecc_hooks_check() {' "$WORK/step.sh"
 check "verify.sh runs ecc_hooks_check" grep -q '^ecc_hooks_check$' "$VERIFY"
+{
+  sed -n '/^set -/p' "$VERIFY"
+  printf 'fail=0\nCYGPATH=none\nECC_PATH=\n'
+  sed -n -e '/^sanitize() {.*}$/p' -e '/^tested() {.*}$/p' -e '/^line_count() {$/,/^}$/p' -e '/^plugin_deps_check() {$/,/^}$/p' -e '/^ecc_text_check() {$/,/^}$/p' "$VERIFY"
+  printf '[ "$PLUGIN_JSON" = "[]" ] || plugin_deps_check ecc@ecc >/dev/null\necc_text_check\necho "fail=$fail"\n'
+} > "$WORK/text.sh"
+check "verify.sh runs ecc_text_check" grep -q '^ecc_text_check$' "$VERIFY"
 
 ago() { TZ=UTC0 printf "%($2)T" "$((EPOCHSECONDS - $1))"; }
 NOW=$(ago 600 %Y-%m-%dT%H:%M:%S.123Z)
@@ -55,7 +62,7 @@ transcripts() {
 }
 step() { OUT=$("$BASH" "$WORK/step.sh" "$CONFIG" 2>&1); }
 clean() { [[ $OUT == "ECC hooks that failed "*" -> none, $1 transcripts read"$'\nfail=0' ]]; }
-reports() { [[ $OUT == "FAIL ECC hooks: "*", actual $1"$'\nfail=1' ]]; }
+reports() { [[ $OUT == "FAIL ECC hooks: "*", actual $1; a newest time before the last ECC reinstall needs no action"$'\nfail=1' ]]; }
 clean_case() {
   local label=$1
   shift
@@ -145,6 +152,40 @@ printf '#!/bin/bash\n%q "$@"\necho %q\necho %q\n' "$(type -P find)" "$WORK/outsi
 failed "$NOW" s 2.1.353 > "$WORK/outside.jsonl"
 OUT=$(PATH="$WORK/bin:$PATH" STARTED="$WORK/started" "$BASH" "$WORK/step.sh" "$CONFIG" 2>&1)
 check "a transcript that cannot be read gives a NOTE, and a path outside projects is not read" undetermined 0 ", 1 transcripts read, 2 unreadable"
+
+INSTALLED="$WORK/private folder/ecc"
+mkdir -p "$INSTALLED/hooks"
+LISTED=$(printf '[{"id":"ecc@ecc","installPath":"%s"}]' "$INSTALLED")
+OLD_TEXT="$ECC.replace(/\\\\\\\\/g,'/')"
+NEW_TEXT="$ECC.split(String.fromCharCode(92)).join('/')"
+hooks() { printf '%s\n' "$@" | jq -n -R '{hooks: {Stop: [{hooks: [inputs | {type: "command", command: .}]}]}}' > "$INSTALLED/hooks/hooks.json"; }
+text() { OUT=$(DELIVERY=$1 PLUGIN_JSON=${2-$LISTED} "$BASH" "$WORK/text.sh" 2>&1); }
+old_text() { [[ $OUT == "FAIL ECC hook commands: "*"run scripts/$1.sh"$'\nfail=1' && $OUT != *"private folder"* ]]; }
+note() { [[ $OUT == "NOTE ECC hook commands"*"$1"*"; not counted into the exit status"$'\nfail=0' && $OUT != *"private folder"* && $OUT != *$'\n'*$'\n'* ]]; }
+quiet() { [[ $OUT == "ECC hook commands "*$'\nfail=0' ]]; }
+
+hooks "$NEW_TEXT" "$OLD_TEXT"
+text local
+check "a hook command with four backslashes gives a FAIL that names install-local.sh" old_text install-local
+text cloud
+check "a hook command with four backslashes gives a FAIL that names bootstrap.sh outside local delivery" old_text bootstrap
+hooks "$NEW_TEXT" "$OTHER.replace(/\\\\/g,'/')"
+text local
+check "hook commands with the marker and two backslashes give no FAIL and no NOTE" quiet
+hooks "$OTHER"
+text local
+check "hook commands without the marker give a NOTE" note "cannot recognise ECC's hooks"
+printf '{"hooks":' > "$INSTALLED/hooks/hooks.json"
+text local
+check "a hook file that is cut off gives a NOTE" note "not read"
+: > "$INSTALLED/hooks/hooks.json"
+text local
+check "an empty hook file gives a NOTE" note "not read"
+rm "$INSTALLED/hooks/hooks.json"
+text local
+check "an absent hook file gives a NOTE" note "not read"
+text local '[]'
+check "no ECC installed gives a NOTE" note "not read"
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]

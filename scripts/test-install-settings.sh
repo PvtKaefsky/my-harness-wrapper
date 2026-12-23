@@ -186,7 +186,7 @@ jq '.env.TOKEN = "invented-token" | del(.env.DISABLE_ERROR_REPORTING) | .env.HAR
 printf '%s\n' '{"local_checkout":"/"}' > "$WORK/Папка é/.my-harness-wrapper.manifest.json"
 printf '#!/bin/bash\necho "[]"\n' > "$WORK/bin/claude"
 chmod +x "$WORK/bin/claude"
-run() { cp "$1" "$WORK/Папка é/settings.json"; RUN=$(PATH="$WORK/bin:$PATH" CLAUDE_CONFIG_DIR="$WORK/Папка é" HARNESS_DIR=$ROOT bash "$VERIFY" 2>&1); }
+run() { cp "$1" "$WORK/Папка é/settings.json"; RUN=$(PATH="$WORK/bin:$PATH" CLAUDE_CONFIG_DIR="$WORK/Папка é" HARNESS_DIR=${COPY:-$ROOT} bash "$VERIFY" 2>&1); }
 has() { local text; for text in "$@"; do [[ $RUN == *"$text"* ]] || { echo "absent -> [$text]"; return 1; }; done; }
 hides() { ! grep -F -- "$1" <<< "$RUN"; }
 fails() { local line; line=$(grep -F -- "FAIL $1" <<< "$RUN"); [[ $line == *", actual $2"* ]] || { echo "FAIL line -> [$line]"; return 1; }; }
@@ -232,6 +232,31 @@ jq '.env.GIT_CONFIG_KEY_0 = "invented-section.invented-key"' "$WORK/right.json" 
 run "$WORK/wrong-key.json"
 check 'a verify run names a wrong GIT_CONFIG_KEY_0 alone' fails 'settings git hooks triple' 'GIT_CONFIG_COUNT as expected, GIT_CONFIG_KEY_0 differs, GIT_CONFIG_VALUE_0 as expected (jq exit=0)'
 check 'a verify run prints no wrong GIT_CONFIG_KEY_0' hides invented-
+printf '{}\n' > "$WORK/Папка é/.my-harness-wrapper.manifest.json"
+in_cloud() { GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=$1 run "$WORK/first.json"; }
+in_cloud "$ROOT/git-hooks"
+check 'a cloud verify run prints a matching core.hooksPath' has 'git hooks delivery -> cloud' "config --get core.hooksPath -> [" '/git-hooks] (resolves to ' 'trailer -> exit=1 [harness commit-msg: matched line ->'
+mkdir "$WORK/invented-hooks"
+printf '#!/bin/sh\necho invented-output >&2\nexit 1\n' > "$WORK/invented-hooks/commit-msg"
+chmod +x "$WORK/invented-hooks/commit-msg"
+in_cloud "$WORK/invented-hooks"
+check 'a cloud verify run says that core.hooksPath differs' has 'git hooks delivery -> cloud' 'config --get core.hooksPath -> differs, not shown (git exit=0)' 'trailer -> exit=1 [output not shown while core.hooksPath is not confirmed]'
+check 'a cloud verify run says that core.hooksPath differs on its FAIL line' fails core.hooksPath 'differs, not shown (git exit=0)'
+check 'a cloud verify run prints no differing core.hooksPath and no output of its hooks' hides invented-
+git config --file "$WORK/global.config" core.hooksPath "$WORK/invented-hooks"
+mkdir -p "$WORK/copy/git-hooks"
+in_copy() { GIT_CONFIG_COUNT=0 GIT_CONFIG_GLOBAL="$WORK/global.config" COPY="$WORK/copy" run "$WORK/first.json"; }
+unconfirmed() { has "$1" 'trailer -> exit=1 [output not shown while core.hooksPath is not confirmed]' && hides invented-; }
+in_copy
+check 'a cloud verify run on a copy that is no repository prints no output of other hooks' unconfirmed 'config --get core.hooksPath -> repo unreadable'
+git init -q "$WORK/copy"
+git -C "$WORK/copy" config core.hooksPath "$WORK/copy/git-hooks"
+in_copy
+check 'a cloud verify run prints no output of other hooks behind a matching value in the copy' unconfirmed "compare core.hooksPath against $WORK/copy/git-hooks -> yes"
+git config --file "$WORK/global.config" core.hooksPath '~invented-account/invented-hooks'
+in_copy
+unread() { has 'setup exit=' '[output not shown while core.hooksPath is not confirmed]' && hides invented-; }
+check 'a cloud verify run prints no error of a git init that refuses core.hooksPath' unread
 
 eval "$(sed -n '/^hook_run() {$/,/^}$/p' "$VERIFY")"
 GUARD_CMD=$(jq -r '[.hooks.PreToolUse[]?.hooks[]? | .command | select(contains("attribution-guard.sh"))][0]' "$PAYLOAD")
