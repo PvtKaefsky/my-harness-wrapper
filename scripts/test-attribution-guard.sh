@@ -759,6 +759,16 @@ run_utf8() { LC_ALL=C.UTF-8 timeout 10 bash "$GUARD"; }
 { printf '%20000s' '' | sed 's/ /gh -R /g'; printf "release createx\ngh release create v1 --notes '\n%s'" "$TRAILER_CLAUDE"; } > repos.cmd
 run_case 'added gh write, 20,000 gh -R on one line in C.UTF-8, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' repos.cmd)" "$MARK" run_utf8
 run_case 'added gh write, 112,500 commits/ on one line in C.UTF-8, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' commits.cmd)" "$MARK" run_utf8
+{ printf '%20000s' '' | sed 's/ /gh api /g'; printf "graphqlx x\ngh api graphql -f query='\n%s'" "$TRAILER_CLAUDE"; } > apis.cmd
+mkdir regex-grep
+printf '%s\n' '#!/usr/bin/env bash' "case \"\$*\" in *'gh('*|*'contents/'*) export LC_ALL=C.UTF-8 ;; esac" "exec '$(command -v grep)' \"\$@\"" > regex-grep/grep
+chmod +x regex-grep/grep
+run_regex() { PATH="$WORK/regex-grep:$PATH" timeout 10 bash "$GUARD"; }
+for spec in 'repos.cmd:20,000 gh -R' 'commits.cmd:112,500 commits/' 'apis.cmd:20,000 gh api'; do
+  run_case "added gh write, ${spec#*:} on one line, write searches forced into C.UTF-8, within 10 s" 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' "${spec%%:*}")" "$MARK" run_regex
+done
+run_case 'gh pr create after Cyrillic text on the same line' 2 "$(bash_in "echo Ж && gh pr create --body '
+$TRAILER_CLAUDE'")" "$MARK"
 
 printf '%300000s\n' '' | tr ' ' a > clean-300k.txt
 jq -n --rawfile b clean-300k.txt '{body:$b}' > clean-300k.json
