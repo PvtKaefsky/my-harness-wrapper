@@ -112,6 +112,17 @@ From any checkout of this repository, on any branch, in Git Bash:
 bash scripts/install-local.sh
 ```
 
+Where the checkout's installer differs from the one on `main`, it updates the
+deployed copy and hands over to the installer there, so the steps of `main` run.
+A checkout whose `env/setup.sh` carries a `BOOTSTRAP_VERSION` below `0.1.89` has
+no hand-over: its installer runs its own steps, and a step added since then does
+not run. Update that checkout first, or, once its installer has updated the
+deployed copy, run the installer of that copy:
+
+```
+bash "${CLAUDE_CONFIG_DIR-$HOME/.claude}/my-harness-wrapper/scripts/install-local.sh"
+```
+
 In PowerShell, `bash scripts/install-local.sh` has run a bash that rejects
 carriage returns. It printed `set: pipefail\r: invalid option name` and
 `line 16: syntax error near unexpected token $'in\r'`, and stopped before line
@@ -176,6 +187,10 @@ started after the run carries the harness.
 | `prerequisites failing -> <tools>` | The tools that failed the two checks above, or `none`. | Act on each tool's line. |
 | `git -C <copy> config --local --get remote.origin.url equals $HARNESS_REPO_URL -> exit=N yes/no` | Whether the deployed copy's stored origin is the clone URL. A URL beginning with `/`, `X:/` or `X:\` is compared in canonical form where `cygpath` exists, so `/d/...`, `D:/...` and an 8.3 or `/tmp` form of one path read `yes`; any other URL is compared exactly. | Where `no`, read the stored value with `git -C <copy> config --get remote.origin.url`. A relative clone URL is stored absolute and reads `no`: give an absolute one. |
 | `delivery -> stopped, not written: ...` | The run stopped before the deployed copy, `CLAUDE.md`, `settings.json`, the global git config, the plugins and the manifest. | Fix each failing tool, then re-run. |
+| `the installer of <checkout>, as this run started it, equals <copy>/scripts/install-local.sh -> no, ...` | The installer that was started is another version than the one on `main`. | Read the `hand-over` line that follows it. |
+| `hand-over -> bash "<copy>/scripts/install-local.sh"` | The installer on `main` runs next and rewrites the log. | Nothing. Its lines follow. |
+| `hand-over -> not run, HARNESS_INSTALL_FROM is set, ...` | The files still differ and the variable is set, so no further installer starts; one failure. `main` moved during the run, or the variable was already in the environment. | Unset `HARNESS_INSTALL_FROM` where it is in the environment, then run the command the line names. |
+| `HARNESS_INSTALL_FROM -> <checkout>` | The installer of `<checkout>` started this one, or the variable was already in the environment. | Nothing. |
 | `cygpath -m <copy>/git-hooks -> exit=N value=...` | Printed only where `cygpath` exists. The value the installer writes into `env.GIT_CONFIG_VALUE_0`, in the `C:/...` form git for Windows reads. | Where `N` is not 0 or the value is `empty`, the triple is not written; one failure. Re-run in Git Bash. |
 | `test -x <copy>/git-hooks/commit-msg -> yes/no` | Whether the deployed copy carries an executable `commit-msg`. | Where `no`, the copy predates the hooks, is incomplete, or lost the mode; the triple is not written. |
 | `jq GIT_CONFIG_* keys of .env in <dir>/settings.json -> exit=N count=C` | The `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>` keys the live file's `env` holds before the merge. A non-zero `N` counts the file as foreign. | Nothing, unless the next line names something. |
@@ -336,10 +351,11 @@ these steps.
 bash scripts/install-local.sh
 ```
 
-Run from any checkout, on any branch. The hook commands run the scripts in the
-deployed copy, so a merge to `main` reaches local sessions only when the
-installer runs again. A branch switch, a pull or an edit in a checkout
-changes no session.
+Run from any checkout, on any branch, whose `BOOTSTRAP_VERSION` is `0.1.89` or
+later; "Install" above states what an older one needs. The hook commands run
+the scripts in the deployed copy, so a merge to `main` reaches local sessions
+only when the installer runs again. A branch switch, a pull or an edit in a
+checkout changes no session.
 
 For each plugin already installed, the installer runs `claude plugin marketplace
 update <marketplace>`, then `claude plugin update <plugin_id>`. A version bump in
@@ -1220,6 +1236,8 @@ Hand-run `scripts/bootstrap.sh`, `scripts/verify.sh` and
 `CLAUDE_CONFIG_DIR` naming the copy, never against the live one. That run
 exercises `scripts/plugin-dependencies.sh` through a deployed copy cloned from a
 local repository whose `main` carries the change, named in `HARNESS_REPO_URL`.
+Without that variable, a changed installer hands over to the one on `main`, and
+its later steps do not run.
 Run
 `scripts/test-attribution-guard.sh` before committing a change to
 `scripts/attribution-guard.sh`, to `git-hooks/lib/hidden-chars.sh` or
@@ -1267,7 +1285,7 @@ the second. Each exits 0 only where every check passes.
 | Change | Test script |
 | --- | --- |
 | `plugins/my-harness/hooks/governance-guard.sh` or `hooks.json` beside it, or `permissions.deny` in `config/settings.json` | `scripts/test-governance-guard.sh` |
-| `scripts/plugin-refresh.sh`, or the plugin step of `scripts/bootstrap.sh` or `scripts/install-local.sh` | `scripts/test-plugin-refresh.sh` |
+| `scripts/plugin-refresh.sh`, the plugin step of `scripts/bootstrap.sh` or `scripts/install-local.sh`, or the hand-over of `scripts/install-local.sh` | `scripts/test-plugin-refresh.sh` |
 | `ecc_text_check` or `ecc_hooks_check` in `scripts/verify.sh` | `scripts/test-verify-ecc-hooks.sh` |
 | A tracked `*.md` file, the rule on private details in `config/CLAUDE.md` or `config/project-instructions.md`, or `scripts/test-decision-record-rules.sh`, which holds the patterns | `scripts/test-private-details.sh` |
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |

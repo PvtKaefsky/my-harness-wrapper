@@ -2,6 +2,7 @@
 set -uo pipefail
 
 SRC=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd); SRC_RC=$?
+SELF_SUM=$(cksum < "${BASH_SOURCE[0]}") || SELF_SUM=unread
 
 if [ -z "${CLAUDE_CONFIG_DIR+set}" ]; then CCD_SHOW=unset
 elif [ -z "$CLAUDE_CONFIG_DIR" ]; then CCD_SHOW="set but empty"
@@ -30,6 +31,8 @@ elif [ -z "$HARNESS_REPO_URL" ]; then URL_STATE="set but empty"
 else URL_STATE=set; fi
 if [ "$URL_STATE" = set ]; then REPO_URL=$HARNESS_REPO_URL; URL_SOURCE=environment
 else REPO_URL=https://github.com/PvtKaefsky/my-harness-wrapper.git; URL_SOURCE=default; fi
+
+installer_differs() { [ "$SELF_SUM" != "$(cksum < "$DEPLOY/scripts/install-local.sh")" ]; }
 
 keep_first() {
   local backup="$1.pre-harness" rc
@@ -386,6 +389,7 @@ main() {
   echo "id -> $(id -u):$(id -g) HOME=${HOME:-}"
   echo "SRC -> exit=$SRC_RC value=${SRC:-}"
   [ "$SRC_RC" -eq 0 ] || fails=$((fails + 1))
+  [ -z "${HARNESS_INSTALL_FROM+set}" ] || echo "HARNESS_INSTALL_FROM -> $HARNESS_INSTALL_FROM"
   echo "CLAUDE_CONFIG_DIR -> $CCD_SHOW"
   echo "command -v cygpath -> $CYGPATH"
   echo "\${CLAUDE_CONFIG_DIR-\$HOME/.claude} -> $CONFIG_DIR"
@@ -423,6 +427,16 @@ main() {
 
   if ! deploy; then
     echo "delivery -> stopped before $CONFIG_DIR/CLAUDE.md and $CONFIG_DIR/settings.json, the deployed copy step failed for $DEPLOY"
+    [ "$fails" -le 255 ] || fails=255
+    return "$fails"
+  fi
+
+  if installer_differs; then
+    echo "the installer of $SRC, as this run started it, equals $DEPLOY/scripts/install-local.sh -> no, its later steps are not run"
+    if [ -n "${HARNESS_INSTALL_FROM+set}" ]; then
+      echo "hand-over -> not run, HARNESS_INSTALL_FROM is set, as in an installer another one started; without it in the environment, run bash \"$DEPLOY/scripts/install-local.sh\""
+      fails=$((fails + 1))
+    fi
     [ "$fails" -le 255 ] || fails=255
     return "$fails"
   fi
@@ -792,6 +806,10 @@ main() {
   main 2>&1 | tee "$LOG"
   PIPE_RCS=("${PIPESTATUS[@]}")
   FAILS=${PIPE_RCS[0]}; TEE_RC=${PIPE_RCS[1]}
+  if [ "$FAILS" -eq 0 ] && [ -z "${HARNESS_INSTALL_FROM+set}" ] && installer_differs; then
+    echo "hand-over -> bash \"$DEPLOY/scripts/install-local.sh\"" | tee -a "$LOG"
+    HARNESS_INSTALL_FROM=$SRC exec bash "$DEPLOY/scripts/install-local.sh"
+  fi
   if [ "$TEE_RC" -ne 0 ]; then
     echo "tee $LOG -> exit=$TEE_RC"
     FAILS=$((FAILS + 1))

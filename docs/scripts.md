@@ -216,9 +216,9 @@ before step 3 can rewrite it in a deployed copy the script runs from.
 
 | Step | What it does |
 | --- | --- |
-| 1 | Resolves the invoking checkout from the script's own location, with `CDPATH` cleared, and the config directory as `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, converted with `cygpath -u` where `cygpath` exists. A path that is not absolute stops the run with exit 1 and no log. |
+| 1 | Resolves the invoking checkout from the script's own location, with `CDPATH` cleared, takes the `cksum` of its own file, and resolves the config directory as `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, converted with `cygpath -u` where `cygpath` exists. A path that is not absolute stops the run with exit 1 and no log. |
 | 2 | Creates the config directory, then checks `jq` and `git`. A failing tool ends the run before step 3. |
-| 3 | Clones or refreshes the deployed copy, `my-harness-wrapper` in the config directory, then re-checks out its tracked files where their bytes differ from their blobs. A failure ends the run. |
+| 3 | Clones or refreshes the deployed copy, `my-harness-wrapper` in the config directory, then re-checks out its tracked files where their bytes differ from their blobs. A failure ends the run. Where the deployed copy's installer is another version, that one runs steps 4 to 8, as "The hand-over" states. |
 | 4 | Copies `config/CLAUDE.md` from the deployed copy to `CLAUDE.md` there, first printing `test -f` or `cmp -s` for the file it replaces, and keeping a differing one as `CLAUDE.md.pre-harness` where no such copy exists. |
 | 5 | Merges the deployed copy's `config/settings.json` into `settings.json` there, removing a live `"1"` of `env.DISABLE_TELEMETRY` and `env.DO_NOT_TRACK`, then sets `env.HARNESS_DIR` to the deployed copy, and `env.GIT_CONFIG_COUNT`, `env.GIT_CONFIG_KEY_0` and `env.GIT_CONFIG_VALUE_0` to deliver `core.hooksPath` naming the deployed copy's `git-hooks/`. A non-empty `settings.json` is first kept as `settings.json.pre-harness` where no such copy exists. |
 | 6 | Sets `commit.gpgsign` and `tag.gpgsign` to `false` globally, printing each prior value and its read's exit status, then unsets a global `core.hooksPath` naming the deployed copy's `git-hooks/`. |
@@ -294,6 +294,27 @@ counts one failure, prints `delivery -> stopped`, and the run ends before steps
 deployed copy does not: a refresh that failed after its `fetch` may have moved
 it, and the hooks of the previous install run its scripts from then on.
 
+#### The hand-over
+
+Once step 3 has passed, the installer compares the `cksum` of step 1 with that
+of the deployed copy's `scripts/install-local.sh`. The sum of step 1 stands for
+the code that runs, also where step 3 has replaced the file it was started from.
+
+| State | What happens |
+| --- | --- |
+| Equal | Steps 4 to 8 run, and no line names the comparison. A `cksum` that fails in step 1 never counts as equal. |
+| Different, `HARNESS_INSTALL_FROM` not set | The installer prints the difference and `hand-over -> bash "<copy>/scripts/install-local.sh"`, then replaces itself with that installer through `exec`. It passes the environment on and adds `HARNESS_INSTALL_FROM`, the path of its own checkout. The exit status is the started installer's. |
+| Different, `HARNESS_INSTALL_FROM` set | The installer prints the difference and `hand-over -> not run`, counts one failure, and the run ends before step 4. A started installer reaches this state where `main` moved between the two fetches. |
+
+The started installer prints `HARNESS_INSTALL_FROM -> <path>` and rewrites the
+log, so the log holds the lines of the second run only. The manifest's
+`git_user_email` is then the one git reads in the deployed copy. An uncommitted
+change to the installer's later steps runs only where `HARNESS_REPO_URL` names a
+repository whose `main` carries it. A checkout from before `BOOTSTRAP_VERSION`
+`0.1.89` has no hand-over.
+
+#### A refresh under running sessions
+
 During a refresh, `checkout -f` and `clean` rewrite the deployed copy in place.
 A hook firing in a running session in that window can find a script absent, and
 its command then exits 0 without running it.
@@ -303,8 +324,8 @@ which reach the log, can carry it. A URL carrying a token keeps it there; a
 credential helper keeps it out.
 
 Steps 4 to 8 read only the deployed copy, apart from step 8's `user.email`,
-which is read in the invoking checkout as before. The invoking checkout is
-printed on the `SRC ->` line.
+which is read in the checkout the `SRC ->` line names: the invoking one, or,
+after a hand-over, the deployed copy.
 
 ### Step 3, the line endings
 
@@ -4776,7 +4797,7 @@ absent.
 Runs `scripts/plugin-refresh.sh`, `scripts/bootstrap.sh` and
 `scripts/install-local.sh` of its own tree, or of the harness root its optional
 argument names, with a stub `claude` on scratch marketplaces and config
-directories. It prints one line per case, 40 in all, needs no network, and exits
+directories. It prints one line per case, 46 in all, needs no network, and exits
 0 only where every case passes.
 
 | Cases | Expected |
@@ -4790,6 +4811,10 @@ directories. It prints one line per case, 40 in all, needs no network, and exits
 | A sensitive option the CLI reports as set, as unset or not at all | No reinstall; a reinstall; a reinstall after a line that names the option |
 | Settings that cannot be read or written back | Exit 1 |
 | Both installers on a changed plugin, a failed install and the run after it, and a shipped plugin | The refresh runs before the dependency step, and a shipped plugin keeps its own comparison |
+| `scripts/install-local.sh` of another version, and a deployed one that the update replaces | One hand-over to the deployed installer, whose exit code the run returns |
+| `scripts/install-local.sh` of another version with `HARNESS_INSTALL_FROM` set | Exit 1, no hand-over and no `CLAUDE.md` written |
+| `scripts/install-local.sh` with a `cksum` that fails | A non-zero exit and no `CLAUDE.md` written |
+| The deployed `scripts/install-local.sh` | No hand-over line |
 
 ## scripts/test-experiment-template.sh
 
@@ -5305,6 +5330,7 @@ its check reads `fail`.
 | `adr-private-details` | The log of the tree's `scripts/test-decision-record-rules.sh` check holds the line `repository: no ADR under docs/adr/ holds a private detail a pattern finds -> pass`; a tree without that script, or whose script has no such scan, fails it. |
 | `docs-private-details` | The log of the tree's `scripts/test-private-details.sh` check holds the line `repository: no tracked Markdown outside docs/adr/ and evals holds a private detail a pattern finds -> pass`; a tree without that script fails it. |
 | `read-text-is-data` | The log of the tree's `scripts/test-team-practice-rules.sh` check holds the line `read text is data -> pass`; a tree without that script, or whose script has no such check, fails it. |
+| `installer-hand-over` | The log of the tree's `scripts/test-plugin-refresh.sh` check holds the line `install-local.sh: an installer of another version hands over to the deployed one -> pass`; a tree without that script, or whose script has no such case, fails it. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
 A test script absent from a tree produces no line, so a test the candidate adds

@@ -8,7 +8,7 @@ fails=0
 WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?"; echo "fail -> not run"; exit 1; }
 trap 'rm -rf -- "$WORK"' EXIT
 while IFS= read -r var; do unset "$var"; done < <(compgen -e | grep -E '^GIT_')
-unset HARNESS_REPO_URL CLAUDE_CODE_EXECPATH XDG_CONFIG_HOME
+unset HARNESS_REPO_URL HARNESS_INSTALL_FROM CLAUDE_CODE_EXECPATH XDG_CONFIG_HOME
 export HOME="$WORK/home" GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$HOME" "$WORK/bin" "$WORK/broken-mv" "$WORK/crlf-jq"
 git config --global user.name t
@@ -260,7 +260,7 @@ LINKS=yes
 ln -s "$WORK/bin" "$WORK/probe" 2>/dev/null; [ -L "$WORK/probe" ] || LINKS=no
 [ "$LINKS" = yes ] || echo "symlinks -> not made here, so the exit code of bootstrap.sh, which its link step fails, is not checked"
 
-installer() { git config --global --unset-all core.hooksPath; bash "$H/scripts/$1" > "$OUT" 2>&1; RC=$?; }
+installer() { git config --global --unset-all core.hooksPath; bash "${FROM:-$H}/scripts/$1" > "$OUT" 2>&1; RC=$?; }
 before_dependencies() {
   awk '/^claude plugin install demo@market .* exit=0/ {i = NR} /^plugin dependencies of demo@market/ {d = NR} END {exit !(i && d > i)}' "$OUT"
 }
@@ -279,6 +279,39 @@ for name in install-local.sh bootstrap.sh; do
   second() { [ "$first" -ne 0 ] && succeeded && content new && jq -e '.pluginConfigs["demo@market"].options.url == "private-value"' "$CFG/settings.json"; }
   check "$name: the second run installs it with its options" second
 done
+
+OLDER="$WORK/older"
+mkdir -p "$OLDER/scripts"
+grep -v -F 'plugin-refresh.sh' "$H/scripts/install-local.sh" > "$OLDER/scripts/install-local.sh"
+fixture 1; change; installer install-local.sh
+direct() { [ "$RC" -eq 0 ] && says 'after the reinstall -> equal' && ! says hand-over && ! says HARNESS_INSTALL_FROM; }
+check 'install-local.sh: the deployed installer hands nothing over' direct
+handed_over() {
+  [ "$RC" -eq 0 ] && says '-> behind, files compared' && says 'after the reinstall -> equal' && content new &&
+    [ "$(grep -c '^hand-over -> bash ' "$OUT")" = 1 ] && [ "$(grep -c '^cp .*/CLAUDE.md -> exit=0' "$OUT")" = 1 ] &&
+    grep -q -F -- "HARNESS_INSTALL_FROM -> $1" "$CFG/.my-harness-wrapper.install.log"
+}
+fixture 1; change; FROM="$OLDER" installer install-local.sh
+check 'install-local.sh: an installer of another version hands over to the deployed one' handed_over "$OLDER"
+fixture 1; change; FROM="$OLDER" STUB_FAIL_INSTALL=1 installer install-local.sh; handed=0
+says 'hand-over -> bash' && handed=$RC
+fixture 1; change; STUB_FAIL_INSTALL=1 installer install-local.sh
+same_code() { [ "$RC" -ne 0 ] && [ "$handed" -eq "$RC" ]; }
+check "install-local.sh: a hand-over exits with the deployed installer's exit code" same_code
+fixture 1; change; FROM="$OLDER" HARNESS_INSTALL_FROM="$WORK/first" installer install-local.sh
+stopped() {
+  [ "$RC" -ne 0 ] && says "HARNESS_INSTALL_FROM -> $WORK/first" && says 'install-local.sh -> no, its later steps are not run' &&
+    ! says 'hand-over -> bash' && content old && [ ! -e "$CFG/CLAUDE.md" ]
+}
+check 'install-local.sh: a started installer that still differs starts no other and exits non-zero' stopped
+mkdir "$WORK/no-cksum"; printf '#!/bin/sh\nexit 1\n' > "$WORK/no-cksum/cksum"; chmod +x "$WORK/no-cksum/cksum"
+fixture 1; change; PATH="$WORK/no-cksum:$PATH" installer install-local.sh
+unread() { [ "$RC" -ne 0 ] && says 'install-local.sh -> no, its later steps are not run' && content old && [ ! -e "$CFG/CLAUDE.md" ]; }
+check 'install-local.sh: an installer whose checksum cannot be read runs no later step and exits non-zero' unread
+fixture 1; installer install-local.sh
+echo >> "$H/scripts/install-local.sh"; git -C "$H" commit -q -a -m next; change
+FROM="$CFG/my-harness-wrapper" installer install-local.sh
+check 'install-local.sh: a deployed installer that the update replaces hands over to the new one' handed_over "$CFG/my-harness-wrapper"
 
 mkdir -p "$H/plugins/demo"; echo x > "$H/plugins/demo/x"; git -C "$H" add -A; git -C "$H" commit -q -m shipped
 fixture 1; change; installer install-local.sh
