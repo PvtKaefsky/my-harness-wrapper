@@ -14,6 +14,7 @@ line_count() {
   [ -z "$1" ] || mapfile -t lines <<< "${1%$'\n'}"
   printf '%s' "${#lines[@]}"
 }
+live_state() { if [ -z "$1" ]; then printf absent; elif [ "$1" = "$2" ]; then printf 'as expected'; else printf differs; fi; }
 settings_probe() {
   jq -S -c --arg k "$2" 'if type != "object" then {state: ("top level is " + type)}
     elif (has($k) | not) then {state: "key absent"}
@@ -25,6 +26,17 @@ settings_carries() {
       and all("allow", "deny"; . as $a | ($w | has($a) | not)
         or (($w[$a] | type) == "array" and ($l[$a] | type) == "array" and $w[$a] - $l[$a] == []))
       and (($l | del(.allow, .deny)) as $rest | $rest * ($w | del(.allow, .deny)) == $rest);
+    def entries($l; $w): ($l | objects // {}) as $o
+      | if ($w | type) != "object" then "\($k) differs, expected \($w | tojson)"
+        else $w | keys_unsorted[] as $n | "\($k).\($n)" as $name
+          | if ($name == "permissions.allow" or $name == "permissions.deny") and ($w[$n] | type) == "array"
+            then ($w[$n] - ($o[$n] | arrays // []))[] | "\($name) entry \(tojson) is missing"
+            elif $o | has($n) | not then "\($name) is missing, expected \($w[$n] | tojson)"
+            elif {v: $o[$n]} * {v: $w[$n]} != {v: $o[$n]} then "\($name) differs, expected \($w[$n] | tojson)"
+            else empty end
+        end;
+    def lacks($l; $w): [entries($l; $w)] | if . == [] then ["\($k) differs, expected \($w | tojson)"] else . end
+      | "does not carry: " + join("; ");
     [inputs] as $docs | ($docs | rindex("next file")) as $next
     | $docs[:$next] as $live | $docs[$next + 1:] as $want
     | if ($live | length) != 1 then "live file holds " + ($live | length | tostring) + " JSON documents"
@@ -32,11 +44,11 @@ settings_carries() {
     else $live[0] as $L | $want[0] as $W
       | if ($L | type) != "object" then "live top level is " + ($L | type)
         elif ($W | type) != "object" then "delivered top level is " + ($W | type)
-        elif ($L | has($k) | not) then "absent from the live file"
+        elif ($L | has($k) | not) then "absent from the live file" + (if $W | has($k) then ", expected \($W[$k] | tojson)" else "" end)
         elif ($W | has($k) | not) then "absent from the delivered file"
-        elif $k == "permissions" then (if holds($L[$k]; $W[$k]) then "carries" else "does not carry" end)
+        elif $k == "permissions" then (if holds($L[$k]; $W[$k]) then "carries" else lacks($L[$k]; $W[$k]) end)
         elif ((({($k): $L[$k]}) * ({($k): $W[$k]}))[$k]) == $L[$k] then "carries"
-        else "does not carry" end
+        else lacks($L[$k]; $W[$k]) end
     end' "$1" - "$2" 2>/dev/null <<< $'\n"next file"' || return 2
 }
 resolve_cli() {
@@ -188,7 +200,7 @@ guard_clean_check() {
     if [ "$rc" -eq 0 ]; then
       show="exit=0"; ok=yes
     else
-      show="exit=$rc [$(sanitize "$(cap "$err")")]"
+      show="exit=$rc, $(line_count "$err") lines on stderr, not shown"
     fi
   fi
   echo "run the live $event command on $what -> $show"
@@ -691,12 +703,6 @@ echo "keys delivered by $DELIVERED_SETTINGS -> $(sanitize "${SKEYS:-none}")"
 while IFS= read -r SKEY || [ -n "${SKEY:-}" ]; do
   [ -n "${SKEY:-}" ] || continue
   WANT_SET=$(settings_probe "$DELIVERED_SETTINGS" "$SKEY"); SWANT_RC=$?
-  HAVE_SET=$(settings_probe "$LIVE_SETTINGS" "$SKEY"); SHAVE_RC=$?
-  if [ "$SHAVE_RC" -ne 0 ] || [ -z "$HAVE_SET" ]; then
-    HAVE_SHOW="unreadable (jq exit=$SHAVE_RC)"
-  else
-    HAVE_SHOW="$(sanitize "$HAVE_SET")"
-  fi
   if [ "$SWANT_RC" -ne 0 ] || [ -z "$WANT_SET" ]; then
     echo "FAIL settings.$SKEY: expected a value from $DELIVERED_SETTINGS, actual no expectation could be read (jq exit=$SWANT_RC)"
     fail=1
@@ -716,7 +722,7 @@ while IFS= read -r SKEY || [ -n "${SKEY:-}" ]; do
     CARRY_SHOW="$(sanitize "$CARRY")"
   fi
   if [ "$CARRY" != "carries" ]; then
-    echo "FAIL settings.$SKEY: expected $LIVE_SETTINGS to carry $(sanitize "$WANT_SET") from $DELIVERED_SETTINGS, actual $HAVE_SHOW, $CARRY_SHOW"
+    echo "FAIL settings.$SKEY: expected $LIVE_SETTINGS to carry the $SKEY value of $DELIVERED_SETTINGS, actual $CARRY_SHOW"
     fail=1
   else
     echo "compare settings.$SKEY against $DELIVERED_SETTINGS -> yes, the live value carries it"
@@ -727,12 +733,19 @@ SKEYS_EOF
 
 HOOK_HARNESS_DIR=$(jq -r 'if type == "object" and (.env | type) == "object" then (.env.HARNESS_DIR // empty | strings) else empty end' "$LIVE_SETTINGS" 2>/dev/null); HOOK_HD_RC=$?
 HOOK_HARNESS_DIR=${HOOK_HARNESS_DIR%$'\r'}
-echo "jq -r .env.HARNESS_DIR $LIVE_SETTINGS -> exit=$HOOK_HD_RC value=$(sanitize "${HOOK_HARNESS_DIR:-absent}")"
+HOOK_OK=no
+HOOK_NOTE=""
+HOOK_SHOW=$(live_state "$HOOK_HARNESS_DIR" "")
 if [ -n "$HOOK_HARNESS_DIR" ]; then
   HOOK_REAL=$(canon_path "$HOOK_HARNESS_DIR")
   REPO_REAL=$(canon_path "$REPO")
-  if [ "${HOOK_REAL:-unresolved-hook}" != "${REPO_REAL:-unresolved-repo}" ]; then
-    echo "FAIL hook harness dir: expected env.HARNESS_DIR in $LIVE_SETTINGS to name $REPO (resolves to $(sanitize "${REPO_REAL:-unresolved}")), actual $(sanitize "$HOOK_HARNESS_DIR") (resolves to $(sanitize "${HOOK_REAL:-unresolved}"))"
+  if [ "${HOOK_REAL:-unresolved-hook}" = "${REPO_REAL:-unresolved-repo}" ]; then HOOK_OK=yes; HOOK_SHOW=$(sanitize "$HOOK_HARNESS_DIR")
+  else HOOK_NOTE=", expected a path naming $REPO"; fi
+fi
+echo "jq -r .env.HARNESS_DIR $LIVE_SETTINGS -> exit=$HOOK_HD_RC value=$HOOK_SHOW$HOOK_NOTE"
+if [ -n "$HOOK_HARNESS_DIR" ]; then
+  if [ "$HOOK_OK" != yes ]; then
+    echo "FAIL hook harness dir: expected env.HARNESS_DIR in $LIVE_SETTINGS to name $REPO (resolves to $(sanitize "${REPO_REAL:-unresolved}")), actual $HOOK_SHOW"
     fail=1
   else
     echo "compare env.HARNESS_DIR against $REPO -> yes, both resolve to $(sanitize "$REPO_REAL")"
@@ -753,12 +766,12 @@ elif [ "$GUARD_CMD_RC" -ne 0 ] || [ -z "$GUARD_CMD" ]; then
 else
   GUARD_ERR=$(printf '%s' "$GUARD_INPUT" | hook_run "$GUARD_CMD" 2>&1 >/dev/null); GUARD_RC=$?
   if [ "$GUARD_RC" -ne 2 ]; then
-    GUARD_SHOW="exit=$GUARD_RC"
+    GUARD_SHOW="exit=$GUARD_RC, $(line_count "$GUARD_ERR") lines on stderr, not shown"
   elif [[ $GUARD_ERR == *"$GUARD_MARK"* ]]; then
     GUARD_SHOW="exit=2 carrying $GUARD_MARK"
     GUARD_OK=yes
   else
-    GUARD_SHOW="exit=2 without $GUARD_MARK [$(sanitize "$GUARD_ERR")]"
+    GUARD_SHOW="exit=2 without $GUARD_MARK, $(line_count "$GUARD_ERR") lines on stderr, not shown"
   fi
 fi
 echo "run the live PreToolUse command on a gh pr create body carrying the footer -> $GUARD_SHOW"
@@ -781,12 +794,12 @@ elif [ "$POST_CMD_RC" -ne 0 ] || [ -z "$POST_CMD" ]; then
 else
   POST_ERR=$(printf '%s' "$POST_INPUT" | hook_run "$POST_CMD" 2>&1 >/dev/null); POST_RC=$?
   if [ "$POST_RC" -ne 2 ]; then
-    POST_SHOW="exit=$POST_RC"
+    POST_SHOW="exit=$POST_RC, $(line_count "$POST_ERR") lines on stderr, not shown"
   elif [[ $POST_ERR == *"$POST_MARK"* ]]; then
     POST_SHOW="exit=2 carrying $POST_MARK"
     POST_OK=yes
   else
-    POST_SHOW="exit=2 without $POST_MARK [$(sanitize "$POST_ERR")]"
+    POST_SHOW="exit=2 without $POST_MARK, $(line_count "$POST_ERR") lines on stderr, not shown"
   fi
 fi
 echo "run the live PostToolUse command on a create response whose body carries the footer -> $POST_SHOW"
@@ -1150,6 +1163,7 @@ WANT_HOOKS="$REPO/git-hooks"
 WANT_HOOKS_REAL=$(canon_path "$WANT_HOOKS")
 HGIT=("${RGIT[@]}")
 HP_UNDER=""
+T_HIDE=""
 if [ "$DELIVERY" = local ]; then
   GHP_OUT=$("${RGIT[@]}" config --global --get-all core.hooksPath 2>/dev/null); GHP_RC=$?
   GHP_OUT=${GHP_OUT//$'\r'/}
@@ -1174,10 +1188,19 @@ if [ "$DELIVERY" = local ]; then
   TRIPLE_RAW=${TRIPLE_RAW%$'\r'}
   IFS=$'\x1f' read -r T_COUNT T_KEY T_VALUE <<< "$TRIPLE_RAW"
   T_REAL=$([ -n "$T_VALUE" ] && canon_path "$T_VALUE")
-  echo "jq .env.GIT_CONFIG_COUNT, .env.GIT_CONFIG_KEY_0, .env.GIT_CONFIG_VALUE_0 $LIVE_SETTINGS -> exit=$TRIPLE_RC value=[$(sanitize "${T_COUNT:-absent}")] [$(sanitize "${T_KEY:-absent}")] [$(sanitize "${T_VALUE:-absent}")] (resolves to $(sanitize "${T_REAL:-unresolved}"))"
+  T_WANT="env.GIT_CONFIG_COUNT [1], env.GIT_CONFIG_KEY_0 [core.hooksPath] and env.GIT_CONFIG_VALUE_0 naming $WANT_HOOKS"
   if [ "$TRIPLE_RC" -ne 0 ] || [ "$T_COUNT" != 1 ] || [ "$T_KEY" != core.hooksPath ] || [ "${T_REAL:-unresolved-value}" != "${WANT_HOOKS_REAL:-unresolved-want}" ]; then
-    echo "FAIL settings git hooks triple: expected env.GIT_CONFIG_COUNT [1], env.GIT_CONFIG_KEY_0 [core.hooksPath] and env.GIT_CONFIG_VALUE_0 naming $WANT_HOOKS in $LIVE_SETTINGS, actual [$(sanitize "${T_COUNT:-absent}")] [$(sanitize "${T_KEY:-absent}")] [$(sanitize "${T_VALUE:-absent}")] (jq exit=$TRIPLE_RC)"
+    T_HIDE=yes
+    T_MATCH=""
+    [ "${T_REAL:-unresolved-value}" != "${WANT_HOOKS_REAL:-unresolved-want}" ] || T_MATCH=$T_VALUE
+    if [ "$HAS_EP" = unknown ]; then T_SHOW=$LIVE_SETTINGS_STATE
+    elif [ "$TRIPLE_RC" -ne 0 ]; then T_SHOW="not one readable JSON object"
+    else T_SHOW="GIT_CONFIG_COUNT $(live_state "$T_COUNT" 1), GIT_CONFIG_KEY_0 $(live_state "$T_KEY" core.hooksPath), GIT_CONFIG_VALUE_0 $(live_state "$T_VALUE" "$T_MATCH")"; fi
+    echo "jq .env.GIT_CONFIG_COUNT, .env.GIT_CONFIG_KEY_0, .env.GIT_CONFIG_VALUE_0 $LIVE_SETTINGS -> exit=$TRIPLE_RC, expected $T_WANT, actual $T_SHOW"
+    echo "FAIL settings git hooks triple: expected $T_WANT in $LIVE_SETTINGS, actual $T_SHOW (jq exit=$TRIPLE_RC)"
     fail=1
+  else
+    echo "jq .env.GIT_CONFIG_COUNT, .env.GIT_CONFIG_KEY_0, .env.GIT_CONFIG_VALUE_0 $LIVE_SETTINGS -> exit=$TRIPLE_RC value=[$T_COUNT] [$T_KEY] [$(sanitize "$T_VALUE")] (resolves to $(sanitize "$T_REAL"))"
   fi
   if [ -n "$T_COUNT" ] && [ -n "$T_KEY" ] && [ -n "$T_VALUE" ]; then
     HGIT=(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_COMMON_DIR -u GIT_ALTERNATE_OBJECT_DIRECTORIES "GIT_CONFIG_COUNT=$T_COUNT" "GIT_CONFIG_KEY_0=$T_KEY" "GIT_CONFIG_VALUE_0=$T_VALUE" git)
@@ -1201,6 +1224,7 @@ else
   HP_REAL=$(canon_path "$HP_OUT")
   HP_SHOW="[$(sanitize "$HP_OUT")] (resolves to $(sanitize "${HP_REAL:-unresolved}"))"
   [ "${HP_REAL:-unresolved-hooks}" != "${WANT_HOOKS_REAL:-unresolved-want}" ] || HP_OK=yes
+  [ -z "$T_HIDE" ] || HP_SHOW="$(live_state "$HP_OK" yes), not shown (git exit=0)"
 fi
 echo "git -C $REPO config --get core.hooksPath$HP_UNDER -> $HP_SHOW"
 if [ "$HP_OK" = yes ]; then
@@ -1211,6 +1235,7 @@ else
 fi
 HT_MARK='harness commit-msg: matched line ->'
 HT_ROOT=$(mktemp -d 2>/dev/null)
+ht_show() { if [ -n "$T_HIDE" ]; then printf 'output not shown while the GIT_CONFIG_* triple fails'; else sanitize "$(cap "$1")"; fi; }
 ht_git() { (cd "$HT_ROOT/repo" && ${TO[@]+"${TO[@]}"} "${HGIT[@]}" -c user.name=verify.sh -c user.email=verify@example.com -c commit.gpgsign=false "$@"); }
 ht_case() {
   local label=$1 want=$2 msg=$3 mark=${4:-$HT_MARK} check=${5:-commit-msg hook} err rc shown show ok=no
@@ -1221,7 +1246,7 @@ ht_case() {
     err=$(ht_git commit -q --allow-empty -F "$HT_ROOT/message" 2>&1 >/dev/null); rc=$?
     shown=$(grep -a -m1 -F -- "$mark" <<<"$err") \
       || shown=$(grep -a -m1 -F -- 'harness ' <<<"$err") || shown=$err
-    show="exit=$rc [$(sanitize "$(cap "$shown")")]"
+    show="exit=$rc [$(ht_show "$shown")]"
     if [ "$want" = refused ]; then
       [ "$rc" -eq 0 ] || [[ $err != *"$mark"* ]] || ok=yes
     else
@@ -1244,7 +1269,7 @@ if [ -n "$HT_ROOT" ]; then
   if [ "$HT_RC" -eq 0 ]; then
     printf 'x\n' > "$HT_ROOT/repo/file" && HT_OUT=$(ht_git add file 2>&1); HT_RC=$?
   fi
-  [ "$HT_RC" -eq 0 ] || { HT_SETUP="setup exit=$HT_RC [$(sanitize "$(cap "$HT_OUT")")]"; rm -rf "$HT_ROOT/repo"; }
+  [ "$HT_RC" -eq 0 ] || { HT_SETUP="setup exit=$HT_RC [$(ht_show "$HT_OUT")]"; rm -rf "$HT_ROOT/repo"; }
 fi
 ht_case "a message carrying a Co-Authored-By: Claude trailer" refused "verify.sh rejected case
 
