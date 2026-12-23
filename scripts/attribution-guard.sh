@@ -123,10 +123,11 @@ if [ "$TOOL" = Bash ]; then
   GH='(^|[^[:alnum:]_-])gh(\.exe)?["'"'"']?[[:space:]]+'
   REPO=$'((-R|--repo)[=[:space:]]*("[^"]*"|\'[^\']*\'|[^[:space:]"\'])+[[:space:]]+)*'
   UNPIPED=$'([^|;&"\'\\\001]|\\\\.|"([^"\\]|\\\\.)*"|\'[^\']*\'|\\$\\(([^()"\'\\]|\\\\.|"([^"\\]|\\\\.)*"|\'[^\']*\'|\\([^()]*\\))*\\)|\\$\\([^()]*\\)|`[^`]*`|[<>]&|&>)*[[:space:]]'
-  if printf '%s\n' "$JOINED" | grep -a -c -E -- "$GH$REPO(pr[[:space:]]+$REPO(create|new|edit|comment|review|close|reopen|merge|revert)|issue[[:space:]]+$REPO(create|new|edit|comment|close|reopen))([^[:alnum:]_-]|\$)" >/dev/null; then WRITE_OP=yes; SHORT_F=yes; fi
+  if printf '%s\n' "$JOINED" | LC_ALL=C grep -a -c -E -- "$GH$REPO(pr[[:space:]]+$REPO(create|new|edit|comment|review|close|reopen|merge|revert)|issue[[:space:]]+$REPO(create|new|edit|comment|close|reopen)|release[[:space:]]+$REPO(create|new|edit)|discussion[[:space:]]+$REPO(create|new|edit|comment))([^[:alnum:]_-]|\$)" >/dev/null; then WRITE_OP=yes; SHORT_F=yes; fi
+  if printf '%s\n' "$JOINED" | LC_ALL=C grep -a -c -E -- "${GH}gist[[:space:]]+(create|new|edit)([^[:alnum:]_-]|\$)" >/dev/null; then WRITE_OP=yes; fi
   if printf '%s\n' "$JOINED" | grep -a -c -E -- "${GH}api([[:space:]]|\$)" >/dev/null; then
     if printf '%s\n' "$JOINED" | grep -a -c -E -- '/(pulls|issues)([^[:alnum:]_-]|$)' >/dev/null; then WRITE_OP=yes; fi
-    if printf '%s\n' "$JOINED" | grep -a -c -E -- '/(contents/|(git/commits|merges)([^[:alnum:]_-]|$))' >/dev/null \
+    if printf '%s\n' "$JOINED" | LC_ALL=C grep -a -c -E -- '/(contents/|(git/commits|merges|commits/.+/comments)([^[:alnum:]_-]|$))|repos/.+/comments/|(^|[^[:alnum:]_-])graphql([^[:alnum:]_-]|$)' >/dev/null \
        && printf '%s' "$JOINED" | LC_ALL=C tr '\n' '\001' \
          | LC_ALL=C grep -a -c -E -- "${GH}api$UNPIPED((-X|--method)[=[:space:]]*[\"']?(POST|PUT|PATCH|DELETE)|-i?[fF]|--(field|raw-field|input)[=[:space:]])" >/dev/null; then WRITE_OP=yes; fi
   fi
@@ -152,15 +153,15 @@ if [ "$TOOL" = Bash ]; then
     fi
   done < <({
       printf '%s\n' "$JOINED" \
-        | grep -a -o -E -- '--body-file[=[:space:]]+[^[:space:]]+|(-F|--field)[=[:space:]]*[^[:space:]]+=@[^[:space:]]+|body=@[^[:space:]]+' \
-        | sed -E 's/^--body-file[=[:space:]]+//; s/^.*=@//; s/^/R:/'
+        | grep -a -o -E -- '--(body|notes)-file[=[:space:]]+[^[:space:]]+|(-i?F|--field)[=[:space:]]*[^[:space:]]+=@[^[:space:]]+|body=@[^[:space:]]+' \
+        | sed -E 's/^--(body|notes)-file[=[:space:]]+//; s/^.*=@//; s/^/R:/'
       printf '%s\n' "$JOINED" \
         | grep -a -o -E -- '--input[=[:space:]]+[^[:space:]]+' \
         | sed -E 's/^--input[=[:space:]]+//; s/^/J:/'
       if [ "$SHORT_F" = yes ]; then
         printf '%s\n' "$JOINED" \
-          | grep -a -o -E -- '(^|[[:space:]])-F[=[:space:]]*[^[:space:]]+' \
-          | sed -E 's/^[[:space:]]*-F[=[:space:]]*//; s/^/R:/'
+          | grep -a -o -E -- '(^|[[:space:]])-[[:lower:]]*F[=[:space:]]*[^[:space:]]+' \
+          | sed -E 's/^[[:space:]]*-[[:lower:]]*F[=[:space:]]*//; s/^/R:/'
       fi
     } | sed -E 's/^([RJ]:)["'"'"']+/\1/; s/["'"'"']+$//')
 else

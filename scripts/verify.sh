@@ -232,6 +232,7 @@ plugin_deps_check() {
        fail=1
        return ;;
   esac
+  [ "$id" != ecc@ecc ] || ECC_PATH=$p
   tested -d "$p" "$p_show"
   if [ ! -d "$p" ]; then
     echo "FAIL plugin installPath: expected a directory at the installPath of $id, actual [$p_show] absent"
@@ -329,6 +330,26 @@ plugin_version_check() {
     echo "compare the installed version of $id_show against $man_show -> yes, both $(sanitize "$want")"
   fi
 }
+ecc_text_check() {
+  local out="" rc=1 script=bootstrap.sh what="ECC hook commands in hooks/hooks.json of the installed ecc@ecc"
+  [ "$DELIVERY" != local ] || script=install-local.sh
+  if [ -n "$ECC_PATH" ]; then
+    out=$(exec jq -r '[.hooks[]?[]?.hooks[]?.command? | strings] | "\(any(contains([92, 92, 92, 92] | implode))) \(any(contains("resolve-ecc-root")))"' 2>/dev/null < "$ECC_PATH/hooks/hooks.json"); rc=$?
+    out=${out//$'\r'/}
+  fi
+  if [ "$rc" -ne 0 ] || ! [[ $out =~ ^(true|false)\ (true|false)$ ]]; then
+    echo "NOTE $what -> not read (exit=$rc); not counted into the exit status"
+    return
+  fi
+  if [ "${BASH_REMATCH[1]}" = true ]; then
+    echo "FAIL ECC hook commands: expected none with four backslashes in a row, which fail with a SyntaxError, actual the old hook text; run scripts/$script"
+    fail=1
+  fi
+  if [ "${BASH_REMATCH[2]}" = false ]; then
+    echo "NOTE $what -> none holds resolve-ecc-root, so the transcript step cannot recognise ECC's hooks; not counted into the exit status"
+  fi
+  [ "$out" != "false true" ] || echo "$what -> as expected"
+}
 ecc_hooks_check() {
   local dir="$LIVE_DIR/projects" out rc read what
   what=$(sanitize "ECC hooks that failed with a SyntaxError in the transcripts of the last 24 hours under $dir")
@@ -357,7 +378,7 @@ ecc_hooks_check() {
   out=${out//$'\r'/}
   read=${out%%$'\n'*}
   if [ "$out" != "$read" ]; then
-    echo "FAIL ECC hooks: expected no $what, actual ${out#*$'\n'}; $read"
+    echo "FAIL ECC hooks: expected no $what, actual ${out#*$'\n'}; $read; a newest time before the last ECC reinstall needs no action"
     fail=1
   elif [ "$rc" -ne 0 ] || [ -z "$out" ] || [[ $read == *unreadable ]]; then
     echo "NOTE $what -> not determined (exit=$rc)${out:+, $out}; not counted into the exit status"
@@ -502,6 +523,7 @@ fi
 echo "claude plugin list --json -> exit=$PLUGIN_RC"
 PLUGIN_IDS=$(jq -r 'if type == "array" then (.[] | .id // empty) else empty end' <<< "$PLUGIN_JSON" 2>/dev/null); IDS_RC=$?
 PLUGIN_IDS=${PLUGIN_IDS//$'\r'/}
+ECC_PATH=""
 PLUGIN_ARRAY=$(jq -r 'type' <<< "$PLUGIN_JSON" 2>/dev/null)
 echo "jq type of that output -> ${PLUGIN_ARRAY:-unreadable}"
 if [ "$PLUGIN_RC" -ne 0 ]; then CLI_PLUGINS=unknown
@@ -852,6 +874,7 @@ else
   fail=1
 fi
 
+ecc_text_check
 ecc_hooks_check
 
 git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; REPO_RC=$?
@@ -1190,7 +1213,7 @@ if [ "$DELIVERY" = local ]; then
   T_REAL=$([ -n "$T_VALUE" ] && canon_path "$T_VALUE")
   T_WANT="env.GIT_CONFIG_COUNT [1], env.GIT_CONFIG_KEY_0 [core.hooksPath] and env.GIT_CONFIG_VALUE_0 naming $WANT_HOOKS"
   if [ "$TRIPLE_RC" -ne 0 ] || [ "$T_COUNT" != 1 ] || [ "$T_KEY" != core.hooksPath ] || [ "${T_REAL:-unresolved-value}" != "${WANT_HOOKS_REAL:-unresolved-want}" ]; then
-    T_HIDE=yes
+    T_HIDE='the GIT_CONFIG_* triple fails'
     T_MATCH=""
     [ "${T_REAL:-unresolved-value}" != "${WANT_HOOKS_REAL:-unresolved-want}" ] || T_MATCH=$T_VALUE
     if [ "$HAS_EP" = unknown ]; then T_SHOW=$LIVE_SETTINGS_STATE
@@ -1224,7 +1247,7 @@ else
   HP_REAL=$(canon_path "$HP_OUT")
   HP_SHOW="[$(sanitize "$HP_OUT")] (resolves to $(sanitize "${HP_REAL:-unresolved}"))"
   [ "${HP_REAL:-unresolved-hooks}" != "${WANT_HOOKS_REAL:-unresolved-want}" ] || HP_OK=yes
-  [ -z "$T_HIDE" ] || HP_SHOW="$(live_state "$HP_OK" yes), not shown (git exit=0)"
+  { [ "$HP_OK" = yes ] && [ -z "$T_HIDE" ]; } || HP_SHOW="$(live_state "$HP_OK" yes), not shown (git exit=0)"
 fi
 echo "git -C $REPO config --get core.hooksPath$HP_UNDER -> $HP_SHOW"
 if [ "$HP_OK" = yes ]; then
@@ -1233,9 +1256,10 @@ else
   echo "FAIL core.hooksPath: expected the effective value in $REPO to name $WANT_HOOKS (resolves to $(sanitize "${WANT_HOOKS_REAL:-unresolved}")), actual $HP_SHOW"
   fail=1
 fi
+[ "$HP_OK" = yes ] || T_HIDE=${T_HIDE:-core.hooksPath is not confirmed}
 HT_MARK='harness commit-msg: matched line ->'
 HT_ROOT=$(mktemp -d 2>/dev/null)
-ht_show() { if [ -n "$T_HIDE" ]; then printf 'output not shown while the GIT_CONFIG_* triple fails'; else sanitize "$(cap "$1")"; fi; }
+ht_show() { if [ -n "$T_HIDE" ]; then printf 'output not shown while %s' "$T_HIDE"; else sanitize "$(cap "$1")"; fi; }
 ht_git() { (cd "$HT_ROOT/repo" && ${TO[@]+"${TO[@]}"} "${HGIT[@]}" -c user.name=verify.sh -c user.email=verify@example.com -c commit.gpgsign=false "$@"); }
 ht_case() {
   local label=$1 want=$2 msg=$3 mark=${4:-$HT_MARK} check=${5:-commit-msg hook} err rc shown show ok=no
@@ -1266,6 +1290,8 @@ ht_case() {
 HT_SETUP=""
 if [ -n "$HT_ROOT" ]; then
   HT_OUT=$("${HGIT[@]}" init -q "$HT_ROOT/repo" 2>&1); HT_RC=$?
+  [ -n "$T_HIDE" ] || { [ "$HT_RC" -eq 0 ] && [ "$(ht_git config --get core.hooksPath 2>/dev/null)" = "$HP_OUT" ]; } \
+    || T_HIDE='core.hooksPath is not confirmed'
   if [ "$HT_RC" -eq 0 ]; then
     printf 'x\n' > "$HT_ROOT/repo/file" && HT_OUT=$(ht_git add file 2>&1); HT_RC=$?
   fi
