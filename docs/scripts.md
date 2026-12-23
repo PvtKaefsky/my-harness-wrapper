@@ -3228,9 +3228,10 @@ The guard turns `allexport` off and unsets every variable it assigns before its
 first assignment, for the reason "plugins/my-harness/hooks/web-guidance-gate.sh"
 gives.
 
-A call the guard judges for longer than the hook's 10 seconds runs unchecked.
-`docs/environment.md`, "Native governance controls", lists forms that take that
-long (issue #423).
+The guard gives no verdict on a call it judges for longer than the hook's 10
+seconds. `docs/environment.md`, "Native governance controls", lists forms that
+take that long (issue #423) and states what Claude Code documents for such a
+call.
 
 | Event | Matcher in `hooks.json` |
 | --- | --- |

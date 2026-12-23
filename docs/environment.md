@@ -1778,8 +1778,14 @@ Guard times, the median of 30 calls each, one hook input per call, measured on 2
 
 Accepted bypasses for B1 to B4 are a shell variable (`f=.env; cat $f`), an interpreter (`python -c`, `node -e`) and an encoded command (`base64 -d`). The `PowerShell` tool and MCP filesystem servers are outside the guard's matchers. Where `jq` is missing or the hook input cannot be read, a call the cheap check does not clear goes unchecked.
 
-A `Bash` call the governance guard judges for longer than its 10-second hook
-timeout runs unchecked (issue #423). The table gives the guard's time on
+The governance guard gives no verdict on a `Bash` call it judges for longer than
+its 10-second hook timeout (issue #423). The hooks reference, read on 2026-12-23,
+states: "On `PreToolUse`, a timed-out `command`, `http`, or `mcp_tool` hook
+doesn't block the tool call, except for hooks whose failure blocks the action",
+and "The call continues through the normal permission flow"
+(https://code.claude.com/docs/en/hooks, "Timeouts"). One exception is a hook with
+`"onFailure": "block"`, which `plugins/my-harness/hooks/hooks.json` does not set.
+The outcome of such a call is not tested here. The table gives the guard's time on
 `git push; echo ` followed by 300,000 of one character: the whole hook, one run
 each in Git Bash on Windows on 2026-12-23, stopped at 40 seconds.
 
