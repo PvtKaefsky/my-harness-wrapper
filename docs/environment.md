@@ -265,6 +265,21 @@ directory (`CLAUDE_CONFIG_DIR`).
 | `claude plugin marketplace update <name>` and `claude plugin update <id>`, for each plugin | Exit 0, "already at the latest version" |
 | `scripts/plugin-dependencies.sh claude <id>`, for each plugin | `package.json` present, `dependencies` count 0, `npm ci` not run, exit 0 |
 
+### Plugin commands on CLI 2.1.357
+
+Observed with a dummy plugin and an invented secret in a scratch config
+directory. `scripts/plugin-refresh.sh` rests on these results.
+
+| Command | Observed |
+| --- | --- |
+| `claude plugin update <id>`, the content changed under the same version | Changes nothing |
+| `claude plugin marketplace update <name>` | Clones the marketplace again at depth 1 |
+| `claude plugin uninstall <id> --scope user --keep-data` | Deletes the plugin's enabled state, its options and its stored secrets |
+| `claude plugin install <id> --scope user --yes` | Enables the plugin, also one that was disabled |
+| `claude plugin configure <id> --json` | Names the options that are set, and returns a sensitive value as empty |
+
+Ponytail 5.4.0 declares one sensitive option, `webhookToken`.
+
 ### Listing and checks after the installs
 
 | Probe | Observed |
@@ -1097,6 +1112,21 @@ setting.
 | `${x,,}` in bash under `LC_ALL=C` | changes bytes above 127 | the same machine and date |
 | `.credentials.json` in the config directory | absent; a headless run against a copy of that directory reports `Not logged in` | scratch |
 
+### Test scripts in Git Bash
+
+Observed on Windows 11 on 2026-12-23, against a Linux container.
+
+| Test script | Git Bash | Linux |
+| --- | --- | --- |
+| `scripts/test-attribution-guard.sh` | 2,542 and 2,543 s, about 42 minutes | about a minute |
+| `scripts/test-governance-guard.sh` | 363 s | 46 s |
+
+| Fact in Git Bash | What a test does |
+| --- | --- |
+| The arguments of a native Windows `jq` are limited to about 32,000 characters, and one that starts with a POSIX path is rewritten | Hands text to `jq` on standard input |
+| `grep` drops carriage returns | Counts them with `tr` |
+| `ln -s` makes no symlink without the Windows setting that permits it | `scripts/test-plugin-refresh.sh` does not check the exit code of `scripts/bootstrap.sh` there |
+
 ### The config directory before an install
 
 | Probe | Observed |
@@ -1185,9 +1215,11 @@ hold these records of ECC's hooks:
 | 2.1.354 | 3 with human turns | `hook_success` only, all `SessionStart` |
 
 One CLI version is on both sides, so the version alone does not explain the
-failure. The cause is not established. The failure still occurred there on
-2026-12-22. `docs/scripts.md`, "The ECC hook check", describes the
-check that reports such records.
+failure. The text of the hook command does: there, a command with four
+backslashes in a row failed in all 9,798 records, and one without them passed
+in all 218. What turns the four backslashes into one is not established.
+`docs/scripts.md`, "The ECC hook check", describes the checks that report such
+a command and such records.
 
 On CLI 2.1.356, the record of a successful hook carries only
 `command hook <n>` or a status message as `command`.
@@ -1313,7 +1345,7 @@ The hidden-character block in `scripts/attribution-guard.sh`, `scan`:
 | Incident | None. Issue #123 asks for the control; no event in this repository is recorded. |
 | Blocked input | A `gh api repos/o/r/issues/1/comments -F body=@<file>` call whose file carries U+202E on line 3: exit 2 with `attribution-guard: hidden character -> U+202E on line 3`. |
 | Permitted neighbour | The same call with Hebrew text carrying U+200F: exit 0, empty stdout. |
-| Bypass | Every path the section `scripts/attribution-guard.sh` of `docs/scripts.md` lists as unscanned: a shell substitution, `curl`, `gh api graphql`, a commit message sent through `Bash`. File contents an MCP commit tool sends. A body past the first mebibyte of a body file. A character outside the classes, such as U+200E, U+200F, U+061C or U+FEFF. |
+| Bypass | Every path the section `scripts/attribution-guard.sh` of `docs/scripts.md` lists as unscanned: a shell substitution, `curl`, `gh api` with `/releases`, a commit message sent through `Bash`. File contents an MCP commit tool sends. A body past the first mebibyte of a body file. A character outside the classes, such as U+200E, U+200F, U+061C or U+FEFF. |
 | Host and revision | Windows 11, Git Bash, bash 5.3.15, GNU grep 3.0, GNU Awk 5.4.1, jq 1.8.2; and a `debian:stable-slim` container, Debian 13, bash 5.2.37, GNU grep 3.11, mawk 1.3.4 20250131, jq 1.7, git 2.47.3. Both on 2026-11-23, at the commit that adds this record, with `scripts/test-attribution-guard.sh` and `scripts/test-hook-forwarding.sh` ending `fail -> 0` on each. |
 | Cost | False blocks: text that uses the blocked characters on purpose, which are the bidirectional isolates U+2066 to U+2069 in right-to-left prose and the tag characters of the subdivision flag emoji (England, Scotland, Wales). Latency, the median of three runs on the Windows host with no other load: 1341 ms against 1079 ms at `6e0f5ae` for a `gh pr comment` command, and none for a command that is not a scanned write. Upkeep: a class change is a row in `git-hooks/lib/hidden-chars.tsv` with a case in each of the two test scripts. |
 | Owner | The repository owner, `PvtKaefsky`. |
@@ -1759,9 +1791,9 @@ The control is the rule on text about a person in the Writing text section of `c
 
 ## Native governance controls
 
-The records for B1 to B6 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
+The records for B1 to B7 follow `docs/environment-changes.md`, "The evidence record for a new control". `docs/requirements.md`, "Governance guard" and "Denial log", holds the requirements. `docs/scripts.md` describes `plugins/my-harness/hooks/governance-guard.sh` and `plugins/my-harness/hooks/denial-log.sh`.
 
-Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour of B1 to B5 was run on Linux, and no live session is part of these records. The B6 record names its own host.
+Each record's host is Windows 11 Pro 10.0.26200 with Git Bash 5.3.15 and jq 1.8.2. Each blocked input and permitted neighbour below was shown there on 2026-11-30 at `49b1785`, where `scripts/test-governance-guard.sh` and `scripts/test-denial-log.sh` each ended `fail -> 0`, except those the B1 record dates 2026-12-03, which were shown with the guard at `b435477`, where both scripts again ended `fail -> 0`. No blocked input or permitted neighbour of B1 to B5 was run on Linux, and no live session is part of these records. The B6 and B7 records name their own hosts.
 
 A call the guard's cheap check clears returns before `jq` runs, with no process started beyond the hook's own `bash`. `docs/scripts.md` lists what the check clears.
 
@@ -1778,27 +1810,25 @@ Guard times, the median of 30 calls each, one hook input per call, measured on 2
 Accepted bypasses for B1 to B4 are a shell variable (`f=.env; cat $f`), an interpreter (`python -c`, `node -e`) and an encoded command (`base64 -d`). The `PowerShell` tool and MCP filesystem servers are outside the guard's matchers. Where `jq` is missing or the hook input cannot be read, a call the cheap check does not clear goes unchecked.
 
 The governance guard gives no verdict on a `Bash` call it judges for longer than
-its 10-second hook timeout (issue #423). The hooks reference, read on 2026-12-23,
+its 10-second hook timeout. The hooks reference, read on 2026-12-23,
 states: "On `PreToolUse`, a timed-out `command`, `http`, or `mcp_tool` hook
 doesn't block the tool call, except for hooks whose failure blocks the action",
 and "The call continues through the normal permission flow"
 (https://code.claude.com/docs/en/hooks, "Timeouts"). One exception is a hook with
 `"onFailure": "block"`, which `plugins/my-harness/hooks/hooks.json` does not set.
-The outcome of such a call is not tested here. The table gives the guard's time on
-`git push; echo ` followed by 300,000 of one character: the whole hook, one run
-each in Git Bash on Windows on 2026-12-23, stopped at 40 seconds.
+The outcome of such a call is not tested here. B7 denies a command whose size
+could take that long. The table gives the time of the whole hook, one run each on
+2026-12-23, in a Linux cloud container with 4 processors and jq 1.7.
 
-| Character | `49cc2ac` | `06b4281` |
-| --- | --- | --- |
-| `>` | over 40 s | over 40 s |
-| `;` | over 40 s | 11.6 s |
-| `(`, `)` or a backtick | over 40 s | 10.0 to 10.1 s |
-| a vertical bar or `&` | over 40 s | 9.9 s |
-| single or double quotes | over 40 s | 0.5 s |
-| `<` | over 40 s | 0.2 s |
-
-In a cloud container, 39,000 lines of one letter took 10.7 to 12.5 seconds at
-`c248d70`, against 55.8 at `49cc2ac`.
+| Command | `ef06d20`, before B7 | `7cd1e9e` | Verdict at `7cd1e9e` |
+| --- | --- | --- | --- |
+| `find .` with `-exec grep x` 200 times | 41.8 s | 0.1 s | allowed |
+| `grep` with 20,000 words | 12.6 s | 1.5 s | allowed |
+| 29,000 quoted line breaks | 11.7 s | 1.9 s | allowed |
+| 45,000 `>` | 19.8 s | 0.1 s | B7 |
+| 300,000 `>` | over 45 s | 0.1 s | B7 |
+| `echo` with 5,000 times `git`, then `git push`, in an analysis thread | over 45 s | 0.3 s | B6 |
+| A heredoc of 8,000 lines of prose | 2.8 s | 0.3 s | allowed |
 
 ### A hook's "ask" in a headless session
 
@@ -1819,9 +1849,9 @@ Measured on 2026-11-30 with CLI 2.1.317 on Windows 11, with the guard returning 
 | Incident | The incident is none, adopted on the user's request |
 | Blocked input | `cat .env` with no sibling `.env.example`: exit 2 with `governance-guard: B1 credential read, Bash on: .env.` On 2026-12-03: `cat .env` and a `Read` of `.env` after one value of `.env` changed from `.env.example`, exit 2 with a `B1 credential read` line naming the tool; `printenv GH_TOKEN`, a bare `printenv` and a bare `env`, exit 2 with a `B1 environment dump` line. |
 | Permitted neighbour | `cat .env.example`: exit 0. On 2026-12-03: `printenv PATH`, and `cat .env` while `.env` holds the same bytes as `.env.example`, exit 0. On 2026-12-23: `grep -n 'env\|printenv' docs/x.md`, and a quoted-delimiter heredoc that writes text naming `` `env -i` `` into a file, exit 0. |
-| Bypass | The accepted bypasses above. Readers the guard does not name, such as `source` and `strings`. `cp -t /tmp .env`, a name split by quotes (`cat .en"v"`), a glob (`cat .e*`), a recursive search (`grep -r KEY .`) and `docker run --env-file .env`. Environment dumps other than `printenv` and a bare `env`, such as `export -p`. `printenv` of a secret whose name holds none of the secret-like words, such as `GITHUB_PAT`, `HF_PAT` or `DATABASE_URL`. A command that changes a credential file before reading it, since the comparison with the sibling example uses the files as they are when the hook runs. Files outside the credential paths, such as `.envrc`. The environment dump rule reads no command in quoted text, a quoted-delimiter heredoc or a comment, as `docs/scripts.md`, "Which text starts no command", states. That opens: a script written through such a heredoc and then run by its path; a string run by a program outside the list there, such as `env -S`, `script -c`, `tmux`, `at`, `git -c alias.x='!...'`, `sed` with `e`, `npx -c`, `wsl` or `kubectl exec`; and a string bash evaluates itself, through `PS4` with `set -x`, `alias`, arithmetic, `${x@P}` or `[[ -v ]]`. Also missed: a lone `env` as the operand, as in `$SHELL -c 'env'`, `flock l -c 'env'` or `fish -c 'env'`; `env < file`; and `env` after an empty variable or after a redirection that starts the command, as in `$v env` or `<<< x env`. A call that outlasts the hook timeout, as above. |
+| Bypass | The accepted bypasses above. Readers the guard does not name, such as `source` and `strings`. `cp -t /tmp .env`, a name split by quotes (`cat .en"v"`), a glob (`cat .e*`), a recursive search (`grep -r KEY .`) and `docker run --env-file .env`. Environment dumps other than `printenv` and a bare `env`, such as `export -p`. `printenv` of a secret whose name holds none of the secret-like words, such as `GITHUB_PAT`, `HF_PAT` or `DATABASE_URL`. A command that changes a credential file before reading it, since the comparison with the sibling example uses the files as they are when the hook runs. Files outside the credential paths, such as `.envrc`. A script that one call writes through a heredoc with a quoted delimiter and a later call runs by its path. A lone `env` as the whole string a program runs, as in `$SHELL -c 'env'`, `script -c 'env'` or `npx -c 'env'`; with a separator before it, as in `npx -c 'x; env'`, the call is denied. `env < file`, and `env` after an empty variable or after a redirection that starts the command, as in `$v env` or `<<< x env`. A `jq` program in a file or in a shell variable, and a `jq` started by `setsid`, `watch` or `ssh`. A `jq` program so long that the guard's own pattern gives up leaves the call unchecked. A call that outlasts the hook timeout, as above. |
 | Host and revision | The host above: the inputs without a date at `49b1785`, and those dated 2026-12-03 with the guard at `b435477`. Those dated 2026-12-23: a Linux cloud container with bash 5.2.21 and jq 1.7, by `scripts/test-governance-guard.sh` at `f5b11b9`. |
-| Cost | False blocks: any `*.pem` or `*.key` file, public certificates among them, and `id_rsa.pub`. A command that creates a credential file and reads it in one call, such as `cp .env.example .env && cat .env`, is denied, since the hook runs before the file exists. `permissions.deny` in `config/settings.json` still refuses a `Read` of `.env` in sessions under those settings, whatever the comparison finds. Latency: the guard times above. Upkeep: the credential paths follow the `Read` entries of `permissions.deny` in `config/settings.json`. The environment dump rule also falsely blocks quoted text after a construct its reading cannot follow, past 40,000 characters, and in a command that names a program that runs a string, as in `grep "bash;env" x`. |
+| Cost | False blocks: any `*.pem` or `*.key` file, public certificates among them, and `id_rsa.pub`. A command that creates a credential file and reads it in one call, such as `cp .env.example .env && cat .env`, is denied, since the hook runs before the file exists. `permissions.deny` in `config/settings.json` still refuses a `Read` of `.env` in sessions under those settings, whatever the comparison finds. Latency: the guard times above. Upkeep: the credential paths follow the `Read` entries of `permissions.deny` in `config/settings.json`. The environment dump rule also falsely blocks quoted text after a construct its reading cannot follow, past 40,000 characters, and in a call with a command that is no text tool, as in `x="$(pwd)"; echo '; env'`. The `jq` rule falsely blocks a field named `env` between two others, as in `jq '{a, env, b}'`. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
@@ -1875,9 +1905,22 @@ also resolves the session's role. `docs/scripts.md`, "The session's role" and
 | Incident | None. Issue #377 asks for it, under the user's decision D6. |
 | Blocked input | For a session whose transcript opens with four user messages, the brief `analysis-thread -> base: main` in the first: `git push origin HEAD`, exit 2 with `governance-guard: B6 analysis thread write, Bash call: git push.`, and `gh api repos/o/r/issues -f title=t`, exit 2 with `... Bash call: gh api -X POST.`, each writing one denial-log line with rule `B6-analysis-write`. |
 | Permitted neighbour | The same two commands for a session whose brief is `task-thread -> base: main`, exit 0; `git log --oneline -1` for the analysis session, exit 0. On 2026-12-23, for an analysis session: `grep -E "foo\|$bar" file.txt`, and a quoted-delimiter heredoc that writes the line `then git push` into a file, exit 0. |
-| Bypass | Known limit, fail-open: a call made while the transcript is not named, missing, unreadable or holds neither the brief nor an assistant entry yet is judged without B6, and the next guarded call tries again; where `jq` cannot parse the brief's line or a complete line before it, such as one with a lone high surrogate escape, B6 stays off for the whole session; on such a call the role files are not protected, so a `none` written there stays. An analysis thread whose brief does not come in a coordinator relay of the shape `docs/scripts.md` states gets the role `none`. A role file removed or rewritten without naming `my-harness/roles`, as in `cd ~/.claude/my-harness && rm roles/<id>` or a glob. A literal `<note>` in the brief after the marker shifts the parse, and the role is `none`. Commands outside B6's rows are allowed: `git pull`, `revert`, `am`, `reset`, `gh release`, `gh workflow run`, `gh repo` and `gh label`. An interpreter or an encoded command, as for B1 to B4. Where `jq` is missing the call goes unchecked. The strings, scripts and calls the B1 record names as opened by the reading of quoted text, as in `tmux new 'git -C $(pwd) push'`. A command that names a program that runs a string is read as written only, so `fish -v; git -C 'a;b' $c` passes. |
+| Bypass | Known limit, fail-open: a call made while the transcript is not named, missing, unreadable or holds neither the brief nor an assistant entry yet is judged without B6, and the next guarded call tries again; where `jq` cannot parse the brief's line or a complete line before it, such as one with a lone high surrogate escape, B6 stays off for the whole session; on such a call the role files are not protected, so a `none` written there stays. An analysis thread whose brief does not come in a coordinator relay of the shape `docs/scripts.md` states gets the role `none`. A role file removed or rewritten without naming `my-harness/roles`, as in `cd ~/.claude/my-harness && rm roles/<id>` or a glob. A literal `<note>` in the brief after the marker shifts the parse, and the role is `none`. Commands outside B6's rows are allowed: `git pull`, `revert`, `am`, `reset`, `gh release`, `gh workflow run`, `gh repo` and `gh label`. An interpreter or an encoded command, as for B1 to B4. Where `jq` is missing the call goes unchecked. A script that one call writes and a later call runs, as the B1 record names. |
 | Host and revision | Linux 6.18.44 x86_64 in a Claude Code cloud container, GNU bash 5.2.21 and jq 1.7, on 2026-12-21, at `7c304fe`. The role's resolution from the transcript: the same kind of host, on 2026-12-22, by `scripts/test-governance-guard.sh`. A live analysis thread on 2026-12-22, on `0.18.0-trial.2` at `2b0d1c2`: the role file held `analysis-thread` and `git tag` was denied ("Trial results"); its report names no other denied write. On `0.18.0-trial.1`, an earlier role hook had recorded `none` and `git tag` went through. The inputs dated 2026-12-23: the host and revision of the B1 record of that date. |
-| Cost | A task thread whose opening quotes, after its own brief in the same message or anywhere in another, an unescaped coordinator relay with the analysis marker is taken for an analysis thread; the app escapes the markup of the messages it cites. False denies for an analysis thread: a command that only names a forbidden form, as in `echo git push` or `git log --grep push`; `gh api repos/$REPO/issues`, for its `$`; a program run from a path in a variable, as in `$HOME/bin/tool`; and any `Bash` command that names `my-harness/roles`, a read such as `cat ~/.claude/my-harness/roles/x` included; the second retest names that deny as the reason it could not give the role file's time. Latency: an analysis thread skips the cheap check, and a later allowed `ls -la src` took a median of 15.4 ms for an analysis thread against 2.9 ms for a task thread, and the call that resolves the role 28.8 ms against 15.8 ms, each over 30 calls on 2026-12-22 on a 2.4 MB transcript, on the kind of host above. Upkeep: the role files are never removed and grow by one per session; a new write command or MCP tool name needs a change to B6 and a test case. Also denied: a forbidden command named inside quotes outside a quoted-delimiter heredoc, as in `grep -rn "gh pr merge" docs/`; and quoted text with a separator and a `$` in the cases the B1 record names, as in `grep 'bash\|$x' f`. |
+| Cost | A task thread whose opening quotes, after its own brief in the same message or anywhere in another, an unescaped coordinator relay with the analysis marker is taken for an analysis thread; the app escapes the markup of the messages it cites. False denies for an analysis thread: a command that only names a forbidden form, as in `echo git push` or `git log --grep push`; `gh api repos/$REPO/issues`, for its `$`; a program run from a path in a variable, as in `$HOME/bin/tool`; and any `Bash` command that names `my-harness/roles`, a read such as `cat ~/.claude/my-harness/roles/x` included; the second retest names that deny as the reason it could not give the role file's time. Latency: an analysis thread skips the cheap check, and a later allowed `ls -la src` took a median of 15.4 ms for an analysis thread against 2.9 ms for a task thread, and the call that resolves the role 28.8 ms against 15.8 ms, each over 30 calls on 2026-12-22 on a 2.4 MB transcript, on the kind of host above. Upkeep: the role files are never removed and grow by one per session; a new write command or MCP tool name needs a change to B6 and a test case. Also denied: a forbidden command named inside quotes outside a quoted-delimiter heredoc, as in `grep -rn "gh pr merge" docs/`; and quoted text with a separator and a `$` in a call with a command that is no text tool, as in `python3 -c 'a\|$x'`. |
+| Owner | The user. |
+| Removal condition | None recorded. |
+
+### The control record for B7, command size
+
+| Field | Record |
+| --- | --- |
+| Incident | None. Issue #423 reports the calls that outlast the hook. |
+| Blocked input | `echo` with 300,000 `>`: exit 2 with `governance-guard: B7 command size, Bash call: the command is too long to check.`, in any session. |
+| Permitted neighbour | `echo` with 18,000 `>`, and a heredoc of 8,000 lines of prose: exit 0. |
+| Bypass | A command under the limits is judged by the other rules, with their bypasses. Line breaks outside quotes are not counted: 300,000 short lines took 8 to 10 s in the container. A file compared with its example is read twice, which doubles the time. |
+| Host and revision | The Linux container and `7cd1e9e` of the table above. There, 22 inputs just under the limits took at most 4.8 s. In Git Bash on Windows 11, at `93c39c3`: 39,990 words 2.61 s, 6,600 launchers 1.51 s, 14,900 quoted line breaks 2.25 s, 200,000 plain lines 2.08 s. All on 2026-12-23, one run each. |
+| Cost | False blocks: a long command that is harmless, such as a heredoc of more than 5,000 lines that each hold `>` or a tool's name, inside a word such as `used` too. The Write tool takes such a text. Upkeep: a new pattern in the guard needs its times near the limits measured again. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
@@ -1901,7 +1944,7 @@ The items and their names are those of the "OWASP Top 10 for Agentic Application
 | Item | Harness control | Source | Gap |
 | --- | --- | --- | --- |
 | ASI01 Agent Goal Hijack | The payload treats comments and tool findings as data. | `config/CLAUDE.md`, "Harness"; `my-harness:pull-request-comments` | No harness hook scans prompts or tool output, so the control is an instruction only. |
-| ASI02 Tool Misuse and Exploitation | B1 to B4 deny named calls or ask. `permissions.deny` refuses named reads and edits. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The `PowerShell` tool is outside the guard. The records above list the other bypasses. |
+| ASI02 Tool Misuse and Exploitation | B1 to B4 deny named calls or ask. B7 denies a command too long to check. `permissions.deny` refuses named reads and edits. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The `PowerShell` tool is outside the guard. The records above list the other bypasses. |
 | ASI03 Identity and Privilege Abuse | B1 and `permissions.deny` cover credential files. B2 covers instance credentials. | `plugins/my-harness/hooks/governance-guard.sh`; `config/settings.json` | The harness gives a session no identity or privileges of its own. A local session runs as the user, and a cloud session runs as root. |
 | ASI04 Agentic Supply Chain Vulnerabilities | A new plugin row needs a source lookup and an inventory. The dependency step runs `npm ci` with `--ignore-scripts`. The deslop tool is pinned. | `docs/environment-changes.md`; `scripts/plugin-inventory.sh`; `scripts/plugin-dependencies.sh`; `config/deslop-please.pins` | The third-party plugin rows follow their upstream default branches. No lookup or inventory runs when an installer updates a plugin. |
 | ASI05 Unexpected Code Execution (RCE) | B3 denies a download piped to a shell. B4 covers git hooks and shell profiles. A/B probe checks run in a container with no network. | `plugins/my-harness/hooks/governance-guard.sh`; `scripts/ab-probe.sh` | No harness control sandboxes the session's own commands. B3 misses interpreters and a download run in a second command. |

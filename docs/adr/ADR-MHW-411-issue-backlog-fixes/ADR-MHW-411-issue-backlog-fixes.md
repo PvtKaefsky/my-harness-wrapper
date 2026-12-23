@@ -237,6 +237,7 @@ ADR без конфиденциальных и личных сведений:
 | [ADR-MHW-440](nested/ADR-MHW-440-refresh-changed-plugins.md) | [#440](https://github.com/PvtKaefsky/my-harness-wrapper/pull/440) | Переустановка плагина с изменённым содержимым |
 | [ADR-MHW-441](nested/ADR-MHW-441-repository-privacy-rule.md) | [#441](https://github.com/PvtKaefsky/my-harness-wrapper/pull/441) | Правило о личных сведениях для всех репозиториев и очистка документов |
 | [ADR-MHW-442](nested/ADR-MHW-442-guard-long-commands.md) | [#442](https://github.com/PvtKaefsky/my-harness-wrapper/pull/442) | Длинные команды и текст в кавычках в `governance-guard.sh` |
+| [ADR-MHW-444](nested/ADR-MHW-444-later-fixes-docs.md) | [#444](https://github.com/PvtKaefsky/my-harness-wrapper/pull/444) | Документация обновления плагинов, правила B7 и проверок личных сведений |
 
 ## Связанные решения
 
