@@ -334,6 +334,11 @@ done
 check 'long line, deny analysis thread Bash: git push and a heredoc of 60,000 line continuations, within 10 s' \
   eval 'SECONDS=0; denied "$(long "git push; cat <<X"$'"'"'\n'"'"' $'"'"'\\\n'"'"' 60000 X)" B6 && [ "$SECONDS" -lt 10 ]'
 check 'long line, deny analysis thread Bash: a double-quoted git push substitution before 41,000 characters' denied "$(long $'echo "$(git push)\n' x 41000 '"')" B6
+check 'long line, allow analysis thread Bash: a quoted heredoc of 41,000 characters, then grep with a quoted |$y' allowed "$(long $'cat > a <<\'X\'\n' x 41000 $'\nX\ngrep -E \'a|$y\' f')"
+check 'long line, allow analysis thread Bash: grep with 37,800 quoted characters, 4,200 line breaks and |$y' allowed "$(long "grep -E '" $'xxxxxxxxx\n' 4200 "|\$y' f")"
+check 'long line, deny analysis thread Bash: grep with a quoted |$y on the line after 41,000 characters' denied "$(long 'echo ' x 41000 $'\ngrep -E \'a|$y\' f')" B6
+check 'long line, deny analysis thread Bash: git push on the line after 41,000 characters' denied "$(long 'echo ' x 41000 $'\ngit push')" B6
+check 'long line, deny analysis thread Bash: a double-quoted |$y on the line before 41,000 characters' denied "$(long $'echo "a|$y\n' x 41000 '"')" B6
 check 'long line, allow analysis thread Bash: grep with 39,000 quoted characters and |$y' allowed "$(long "grep -E '" x 39000 "|\$y' f")"
 check 'long line, deny analysis thread Bash: grep with 41,000 quoted characters and |$y' denied "$(long "grep -E '" x 41000 "|\$y' f")" B6
 
