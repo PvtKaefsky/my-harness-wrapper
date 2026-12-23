@@ -231,6 +231,7 @@ ADR без конфиденциальных и личных сведений:
 | [ADR-MHW-431](nested/ADR-MHW-431-older-adr-details.md) | [#431](https://github.com/PvtKaefsky/my-harness-wrapper/pull/431) | Прежние ADR без сведений из переписки |
 | [ADR-MHW-432](nested/ADR-MHW-432-adr-privacy-rule.md) | [#432](https://github.com/PvtKaefsky/my-harness-wrapper/pull/432) | Правило навыка и проверка ADR на личные сведения |
 | [ADR-MHW-435](nested/ADR-MHW-435-adr-risk-spec.md) | [#435](https://github.com/PvtKaefsky/my-harness-wrapper/pull/435) | Требования, которые закрывают открытые риски |
+| [ADR-MHW-437](nested/ADR-MHW-437-gendered-adr-wording.md) | [#437](https://github.com/PvtKaefsky/my-harness-wrapper/pull/437) | Слитые ADR без форм, указывающих на род человека |
 
 ## Связанные решения
 
