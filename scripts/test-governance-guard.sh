@@ -72,6 +72,29 @@ deny_bash 1 'printenv PATH gh_token' 'printenv 2>/dev/null' 'printenv < PATH' 'p
 allow_bash 'printenv PATH' 'printenv -0 PATH HOME 2>/dev/null' 'printenv PATH 2>&1 | wc -l' 'printenv PATH &>f' 'x=$(printenv PATH)' 'x=`printenv PATH`' \
   'bash -c "printenv PATH" | wc -l' 'printenv "PATH" > out GOPATH'
 
+deny_text() { local l=$1 c; shift; for c in "$@"; do check "B1 $l, deny Bash: ${c//$'\n'/\~}" denied "$(pre Bash command "$c")" B1; done; }
+allow_text() { local l=$1 c; shift; for c in "$@"; do check "B1 $l, allow Bash: ${c//$'\n'/\~}" allowed "$(pre Bash command "$c")"; done; }
+Q="'"
+HD="<<'X'"
+deny_text 'false string' $': # it\'s one\nenv\n: # it\'s two' $'cat <<X\nit\'s\nX\nenv\necho \'x\'' $'echo $\'it\\\'s\'; env; echo \'x\'' $'echo don\\\'t; env; echo \'x\'' \
+  "cat > a $HD"$'\nit\'s\nX\nenv; echo \'y\'' $'echo \\\n# it\'s\nenv\n# it\'s' $'cat <<X\nfoo\\\nX\nit\'s\nX\nenv\necho \'x\'' $'echo "${x:-"\'"}"; env; echo "\'"' \
+  'echo `echo \\'"$Q; env; echo "'\\'"$Q"'`' 'echo "$(case x in x) echo " ) "; env;; esac)"' $'echo "$(true # )\necho " ) "; env)"'
+deny_text 'dollar and continuation' $'x=$$\'\\\'; echo \'done\'\nenv' $'echo $\\\n\'\\\'\'; env' $'[[ a =\\\n~ ( #) ]]; env' $'echo "$\\\n(env)"'
+deny_text 'false comment' 'echo a#; env' 'echo a\ #; env' 'echo ${x/ #/}; env' 'echo `true # `; env' 'a[1 #]=2; env' '[[ a =~ ( #) ]]; env' '(true)#; env'
+deny_text 'false heredoc' "(( 1 $HD ))"$'\nenv' "cat <<$Q$HD"$'\nenv' "x=\$(cat $HD"$'\na\nX); env' "cat $HD \$("$'\nenv\n)' "cat <<'a\"b'"$'\nx\na"b\nenv' \
+  "git commit -m \"\$(cat $HD"$'\nit\'s\nX\n)"; env; echo \'x\'' "echo \"\$(cat $HD"$'\na\nX\nenv)"' "cat $HD \"a"$'\nX\nb"\nX\nenv' "cat <<-$HD"$'\nenv' "$HD env"$'\nX'
+deny_text 'substitution' 'echo `env`' 'echo "a;$(env)"' 'echo "a;`env`"' $'cat <<X\n$(env)\nX' 'echo "$(echo "a;b"; env)"' 'echo "$(env)" '"'a;b'"
+deny_text 'string operand' "ssh h 'x; env'" "cat $HD | bash"$'\nenv\nX' $'bash <<X\nenv\nX' "ba\"sh\" -c 'x; env'" "b\\ash -c 'x; env'" $'ba\\\nsh -c \'x; env\'' \
+  "/usr/bin/python3.11 -c 'x; env'" "C:/Git/bin/bash.exe -c 'x; env'" "'C:\\Git\\bin\\bash.exe' -c 'x; env'" "cat > f $HD"$'\nenv\nX\n. ./f' "cat > f $HD"$'\nenv\nX\nif true; then . ./f; fi' "cat > f $HD"$'\nenv\nX\nA=1 command . ./f'
+for w in sh bash zsh dash ash ksh csh tcsh fish '$SHELL -c' '${SHELL} -c' '"$SHELL" -c' '${SHELL-bash} -c' '${SHELL/x/y} -c' '${!SHELL} -c' pwsh powershell cmd eval source ssh su xargs watch parallel trap python perl ruby php node awk gawk mawk nawk 'flock l -c' docker podman; do deny_text 'string operand' "$w 'x; env'"; done
+deny_text 'quoted assignment' "IFS=';' env" 'A="x ;" env' "A='a && ' B+=';' env" "A='x > y;' env" $'A=\'x\ny;\' env' 'A="x \" ;" env' $'echo \'a\\\'\nenv' "A=a\\ \\;' ;' env" 'A+=1 env; echo fish'
+deny_text 'string operand' ">f . /dev/stdin $HD"$'\nenv\nX' "A+='x y' . /dev/stdin $HD"$'\nenv\nX' "A=\"\$(true) x\" . /dev/stdin $HD"$'\nenv\nX' \
+  "A=1 0$HD . /dev/stdin"$'\nenv\nX' "{fd}$HD . /dev/fd/10"$'\nenv\nX' "A=\$'x y' . /dev/stdin $HD"$'\nenv\nX' "A=\${v:-x y} . /dev/stdin $HD"$'\nenv\nX' "command -p . /dev/stdin $HD"$'\nenv\nX'
+allow_text 'quoted text' "cat > a $HD"$'\nRun it with `env -i`, then read the log.\nX' "cat > a $HD"$'\nit\'s `printenv`\nX' "cat >> a <<-'X'"$'\n\tRun `env -i`.\n\tX' \
+  "grep -n 'env|printenv' docs/x.md" 'grep -n "env|printenv" docs/x.md' "echo 'a;env'" $'echo \'a\nenv\n\'' $'echo "a\nenv\n"' 'ls # ; env' $'# it\'s; env\nls' \
+  $'cat > a <<\\X\nenv\nX' $'cat > a <<"X"\nenv\nX' "cat $HD <<'Y'"$'\nenv\nX\nenv\nY\nls' "git commit -m \"\$(cat $HD"$'\nit\'s "x"; run `env -i`\nX\n)"' \
+  "grep 'SHELL|env' Makefile" "grep -r 'SHELL|env'" "echo \"\$shell\"; grep -r 'a|env'" "\$SHELL -c 'ls | wc -l'" "cat > a.sh $HD"$'\nbash x\nenv\nX' "x=\"\$(pwd)\"; echo '; env'" 'echo "$(basename "$PWD")"; echo "; env"'
+
 EQ="$WORK/eq"
 mkdir -p "$EQ/sub" "$EQ/a b/sub"
 at() { pre "$@" | jq -c --arg d "$EQ" '.cwd = $d'; }
@@ -261,6 +284,19 @@ while IFS= read -r t; do check "B6 deny analysis thread $t, named by a config/se
 done < <(jq -r '[.hooks[][].matcher // "" | split("|")[] | select(startswith("mcp__github__"))] | unique[]' "$SETTINGS" | tr -d '\r')
 for t in "${B6_MCP_ALLOW[@]}"; do check "B6 allow analysis thread $t" allowed "$(who a-1 "$t" owner o)"; done
 for t in "${B6_MCP_DENY[@]}"; do check "B6 allow task thread $t" allowed "$(who t-1 "$t" owner o)"; done
+for c in 'grep -E "foo|$bar" file.txt' 'grep -E "^(FAIL|NOTE)$" out.txt' "grep -rn 'case|\$x' scripts/" "jq -r '.a[] | \$x.b' f.json" "sed -n 's/a|\$/b/p' f" \
+  "git log --grep='#60(\$|[^0-9])' -E --oneline" "gh api repos/o/r/issues --jq '.[] | \"\\(.number) \$\"'" 'ls # git push' \
+  "git log --grep='fix|merge' --oneline" "git diff -G'a(rebase)'" "gh api u --jq '.a | \"-X POST\"'"; do
+  check "B6 quoted text, allow analysis thread Bash: $c" allowed "$(who a-1 Bash command "$c")"
+done
+check 'B6 quoted heredoc, allow analysis thread Bash: a document naming git push' allowed "$(who a-1 Bash command "cat > notes.md $HD"$'\n`x` first\nthen git push\nX')"
+check 'B6 quoted heredoc, deny analysis thread Bash: git push piped to bash' denied "$(who a-1 Bash command "cat $HD | bash"$'\ngit push\nX')" B6
+for c in 'git push origin x' '"git" push' "g='git'; \$g push" 'g=git; $g push' 'bash -c "git push"' "bash -c 'x|\$g push'" 'eval "git push"' 'gh pr merge 5' 'gh api repos/o/r/issues -f title=x' \
+  '"$HOME/bin/tool" x' 'echo "$(git push)"' 'grep x f | xargs git push' 'grep -rn "gh pr merge" docs/' "grep -E 'x|gh pr merge' docs/" "git -C 'a;b' \$c" 'A="x ;" $g push' "flock l -c 'true; git push'" "flock l -c 'true; g\"\"it push'" \
+  "flock l -c 'git -C \$(pwd) push'" "\$SHELL -c 'x|\$g push'" \
+  "gh api repos/o/r/issues/1/comments -X POST -f body='1) read with -X GET'"; do
+  check "B6 quoted write, deny analysis thread Bash: $c" denied "$(who a-1 Bash command "$c")" B6
+done
 for t in Write Edit; do check "B6 deny analysis thread $t into my-harness/roles" denied "$(who a-1 $t file_path "$ROLES/a-1")" B6; done
 check 'B6 allow task thread Write into my-harness/roles' allowed "$(who t-1 Write file_path "$ROLES/t-1")"
 check 'B6 deny line names the command: git push' eval 'denied "$(who a-1 Bash command "git status; git push")" B6 && [[ $ERR == *"Bash call: git push. "* ]]'
@@ -277,6 +313,34 @@ check 'hooks.json PostToolUse does not register the guard' \
   jq -e '[.hooks.PostToolUse[].hooks[].command] | any(contains("governance-guard.sh")) | not' "$HOOKS"
 check 'hooks.json keeps the web-gate entries' \
   jq -e '([.hooks.PreToolUse[], .hooks.PostToolUse[] | select(any(.hooks[]; .command | contains("web-guidance-gate.sh"))) | .matcher] == ["Skill|Bash","Skill"]) and ([.hooks[][] | .hooks[] | select(.command | contains("governance-guard.sh")) | .timeout == 10] == [true])' "$HOOKS"
+
+mapfile -t WORDS < <(grep -ohE '\b[A-Za-z][A-Za-z0-9_]*' "$GUARD" "${GUARD%/*}/denial-log.sh" | grep -vxE 'PATH|HOME|IFS|LC_ALL|BASH.*|CLAUDE_CONFIG_DIR|MSYS2_.*' | sort -u)
+big() { pre Bash command "$1" | jq -c '.tool_input.command += " # " + 300000 * "x"'; }
+BIG_DENY=$(big 'cat ~/.netrc')
+for v in IN=x t=x SHELLOPTS=allexport; do
+  RUNNER=(env "$v" bash "$GUARD")
+  check "inherited variable ${v%=x} exported, 300 KB command, deny Bash: cat ~/.netrc" denied "$BIG_DENY" B1
+done
+RUNNER=(env "${WORDS[@]/%/=x}" bash "$GUARD")
+rm -f "$LOG"
+check 'inherited variables, every word of the guard exported, 300 KB command, deny Bash: cat ~/.netrc, one denial line' eval 'denied "$BIG_DENY" B1 && [ "$(lines)" -eq 1 ]'
+check 'inherited variables, every word of the guard exported, 300 KB command, allow Bash: cat README.md' allowed "$(big 'cat README.md')"
+RUNNER=(bash "$GUARD")
+check 'quoted text, deny analysis thread Bash: bash -c after an escaped backslash, CRLF and an empty line' denied "$(who a-1 Bash command $'echo a\\\\\r\n\nbash -c \'x|$g push\'')" B6
+long() { who a-1 Bash command "$1" | jq -c --arg c "$2" --argjson n "$3" --arg e "$4" '.tool_input.command += $n * $c + $e'; }
+for c in = '*'; do
+  check "long line, deny analysis thread Bash: git push; echo and 200,000 $c, within 10 s" eval 'SECONDS=0; denied "$(long "git push; echo " "$c" 200000 "")" B6 && [ "$SECONDS" -lt 10 ]'
+done
+check 'long line, deny analysis thread Bash: git push and a heredoc of 60,000 line continuations, within 10 s' \
+  eval 'SECONDS=0; denied "$(long "git push; cat <<X"$'"'"'\n'"'"' $'"'"'\\\n'"'"' 60000 X)" B6 && [ "$SECONDS" -lt 10 ]'
+check 'long line, deny analysis thread Bash: a double-quoted git push substitution before 41,000 characters' denied "$(long $'echo "$(git push)\n' x 41000 '"')" B6
+check 'long line, allow analysis thread Bash: a quoted heredoc of 41,000 characters, then grep with a quoted |$y' allowed "$(long $'cat > a <<\'X\'\n' x 41000 $'\nX\ngrep -E \'a|$y\' f')"
+check 'long line, allow analysis thread Bash: grep with 37,800 quoted characters, 4,200 line breaks and |$y' allowed "$(long "grep -E '" $'xxxxxxxxx\n' 4200 "|\$y' f")"
+check 'long line, deny analysis thread Bash: grep with a quoted |$y on the line after 41,000 characters' denied "$(long 'echo ' x 41000 $'\ngrep -E \'a|$y\' f')" B6
+check 'long line, deny analysis thread Bash: git push on the line after 41,000 characters' denied "$(long 'echo ' x 41000 $'\ngit push')" B6
+check 'long line, deny analysis thread Bash: a double-quoted |$y on the line before 41,000 characters' denied "$(long $'echo "a|$y\n' x 41000 '"')" B6
+check 'long line, allow analysis thread Bash: grep with 39,000 quoted characters and |$y' allowed "$(long "grep -E '" x 39000 "|\$y' f")"
+check 'long line, deny analysis thread Bash: grep with 41,000 quoted characters and |$y' denied "$(long "grep -E '" x 41000 "|\$y' f")" B6
 
 mkdir -p only
 ln -s "$(command -v bash)" only/bash && ln -s "$(realpath "$(command -v jq)")" only/jq

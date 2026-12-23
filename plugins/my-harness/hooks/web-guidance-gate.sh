@@ -1,5 +1,6 @@
 #!/bin/bash
-set -uo pipefail
+set +a -uo pipefail
+unset -v ASSIGN BARE CLEAR CMD CWD EXPORT_RE GATED GATE_DIR INPUT MARKER OFF OFF_RE PREFIX_RE PREV REPLY_CONTEXT RUNNER RUN_RE SEP_RE SID SKILL START TOOL UNSET_RE WEB_DENY WEB_RE WRAP a dir f files line seg sep top words
 
 WEB_RE='\.(html|htm|css|scss|sass|less|jsx|tsx|vue|svelte|astro)(\.[A-Za-z0-9]+)?$'
 START='(^|\$\(|`)[[:space:]({]*((then|do|else|elif|!)[[:space:]]+)?'
