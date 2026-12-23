@@ -119,6 +119,7 @@ answer enters `Решение` as a decision.
 - An ADR reads on its own, without the conversation or the task prompt.
 - Each observed fact carries its source, as a link, a command or a run, and stays apart from the conclusions drawn from it.
 - An ADR holds no confidential or personal information from the environment or from a chat session: no computer's name, no chat message quoted word for word, no exact live value from an environment variable or a settings file, no key or secret, no absolute path into a home folder, no mail address, no personal name, no session, thread or message id, and no clock time of a chat message or a session.
+- The general rule on private details is in "Writing text" of the session's instructions, `config/CLAUDE.md` in the harness repository, and the stricter list above wins for ADRs.
 - The public GitHub login in `Ответственный` stays, there and where the ADR names that person by it.
 - Measurements, test counts and version numbers stay. The computer a run used is described without its name, for example by its system.
 - A person's decision is cited by its date and subject, in paraphrase.
@@ -141,12 +142,11 @@ answer enters `Решение` as a decision.
 | `Отменено ADR-<ACR>-<n>` | Cancelled by the ADR numbered `<n>` |
 
 After its merge into the default branch, an ADR changes only in its `Статус`
-line, with one exception: at the user's request, a pull request removes from
-it, or rewords in general terms, details of the kinds "Writing" keeps out of an
-ADR, and leaves its decision unchanged. A later ADR's pull request sets that
-line and, for a standalone or combined ADR, the `Статус` cell of its index row.
-A fix that changes a decision in such an ADR carries its own ADR, even where it
-would be mechanical.
+line, with one exception: at the user's request, a pull request rewords it and
+leaves its decision unchanged. A later ADR's pull request sets that line and,
+for a standalone or combined ADR, the `Статус` cell of its index row. A fix that
+changes a decision in such an ADR carries its own ADR, even where it would be
+mechanical.
 
 ## Approval
 
