@@ -6,7 +6,7 @@
 
 | Решение | Pull request | Дата | Статус | О чём |
 | --- | --- | --- | --- | --- |
-| [ADR-MHW-411](ADR-MHW-411-issue-backlog-fixes/ADR-MHW-411-issue-backlog-fixes.md) | [#411](https://github.com/PvtKaefsky/my-harness-wrapper/pull/411) | 2026-12-23 | На рассмотрении | Исправления защитных хуков, `labels.sh` и `verify.sh` по накопленным задачам |
+| [ADR-MHW-411](ADR-MHW-411-issue-backlog-fixes/ADR-MHW-411-issue-backlog-fixes.md) | [#411](https://github.com/PvtKaefsky/my-harness-wrapper/pull/411) | 2026-12-23 | Принято | Исправления защитных хуков, `labels.sh` и `verify.sh` по накопленным задачам |
 | [ADR-MHW-402](ADR-MHW-402-gender-neutral-wording/ADR-MHW-402-gender-neutral-wording.md) | [#402](https://github.com/PvtKaefsky/my-harness-wrapper/pull/402) | 2026-12-22 | Принято | Гендерно-нейтральные формулировки в тексте о человеке |
 | [ADR-MHW-379](ADR-MHW-379-analysis-threads-knowledge-store/ADR-MHW-379-analysis-threads-knowledge-store.md) | [#379](https://github.com/PvtKaefsky/my-harness-wrapper/pull/379) | 2026-12-21 | Принято | Поток анализа и хранилище знаний в памяти и файлах проекта Claude Code |
 | [ADR-MHW-365](ADR-MHW-365-leftovers-branch-cleanup/ADR-MHW-365-leftovers-branch-cleanup.md) | [#365](https://github.com/PvtKaefsky/my-harness-wrapper/pull/365) | 2026-12-20 | Принято | `leftovers.sh --task` удаляет ветки частей, слитых в объединённую ветку |
