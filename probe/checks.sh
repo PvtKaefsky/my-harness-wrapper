@@ -104,6 +104,8 @@ record_lines inherited-variables \
   test-web-guidance-gate.sh 'inherited variable INPUT exported, npx with a 300 KB comment in the .py repository -> expected exit=2, actual exit=2 carrying the marker, 1 log lines, pass'
 record_lines governance-quoted-text \
   test-governance-guard.sh "B1 quoted text, allow Bash: grep -n 'env|printenv' docs/x.md -> pass"
+record_lines governance-long-command \
+  test-governance-guard.sh 'long command, deny Bash: echo with 300,000 redirection signs -> pass'
 record_lines labels-on-block \
   test-labels.sh 'on block: labeled in comments, a step name and issues in permissions do not count -> pass'
 record_lines verify-ecc-hooks \

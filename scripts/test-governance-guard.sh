@@ -93,7 +93,26 @@ deny_text 'string operand' ">f . /dev/stdin $HD"$'\nenv\nX' "A+='x y' . /dev/std
 allow_text 'quoted text' "cat > a $HD"$'\nRun it with `env -i`, then read the log.\nX' "cat > a $HD"$'\nit\'s `printenv`\nX' "cat >> a <<-'X'"$'\n\tRun `env -i`.\n\tX' \
   "grep -n 'env|printenv' docs/x.md" 'grep -n "env|printenv" docs/x.md' "echo 'a;env'" $'echo \'a\nenv\n\'' $'echo "a\nenv\n"' 'ls # ; env' $'# it\'s; env\nls' \
   $'cat > a <<\\X\nenv\nX' $'cat > a <<"X"\nenv\nX' "cat $HD <<'Y'"$'\nenv\nX\nenv\nY\nls' "git commit -m \"\$(cat $HD"$'\nit\'s "x"; run `env -i`\nX\n)"' \
-  "grep 'SHELL|env' Makefile" "grep -r 'SHELL|env'" "echo \"\$shell\"; grep -r 'a|env'" "\$SHELL -c 'ls | wc -l'" "cat > a.sh $HD"$'\nbash x\nenv\nX' "x=\"\$(pwd)\"; echo '; env'" 'echo "$(basename "$PWD")"; echo "; env"'
+  "grep 'SHELL|env' Makefile" "grep -r 'SHELL|env'" "echo \"\$shell\"; grep -r 'a|env'" "\$SHELL -c 'ls | wc -l'" "cat > a.sh $HD"$'\nbash x\nenv\nX' 'echo "$(basename "$PWD")"; echo "; env"'
+for w in "tmux new" "script -c" "\$SHELL -c 'ls'; ssh h"; do deny_text 'string operand' "$w 'x; env'"; done
+deny_text 'string operand' "cat > a.sh $HD"$'\nenv\nX\n./a.sh'
+allow_text 'later call' "cat > a.sh $HD"$'\nenv\nX' 'bash a.sh' './a.sh'
+allow_text 'text tool' "grep 'bash;env' x"
+for c in 'if cat f; then ls; fi' '! cat f' 'while true; do ls; done' 'cat <(ls) f' '(cat f)' 'cut -c1 f | uniq -c | wc -l' 'mkdir -p d && cd d' 'jq -r .a f' "sed 's/a/b/gi' f" "sed -n '1,2p' f" \
+  'sed -n "/a/p" f' "sed -i 's/a/b/' f" 'sort -u f' 'printf -- x' 'git -C d log' 'git grep -n x' 'git status 2>/dev/null' 'git -C "$PWD" log' 'sort "a b" f' 'gh api u' 'gh api u -X GET -f a=b'; do allow_text 'text tool' "$c; echo '; env'"; done
+for c in "sed 's/a/b/e' f" "sed 's/a/b/w out' f" "sed '1e ls' f" 'sed -f s f' 'sed --file=s f' "sed -e 's/a/b/' -e '1e ls' f" "sed 's/a/b/' f -e '1e ls'" 'sort --compress-program=x f' 'sort --co x f' 'printf -v a x' 'printf ${u}-v a x' 'printf ""${u}-v a x' 'printf >f -v a x' 'printf 2>f -v a x' \
+  'git grep -O x' 'git grep -nOx y' 'git grep --open-files-in-pager=x y' 'git grep --op=x y' 'git log --output=x' 'git diff --ou x' 'git -c a=b log' 'git --git-dir=x log' 'git lg' 'git status > f' 'git log | tee f' "git log; sed -i 's/a/b/' f" \
+  'rg --pre x y' '/bin/cat f' '\cat f' '"cat" f' '$C f' 'A=1' 'x="$(pwd)"' 'A=1 cat f' 'for a in b; do cat f; done' 'case a in b) cat f;; esac' 'select a in b; do cat f; done' 'cat() { ls; }' 'function cat { ls; }' '${ ls; }' 'cat <(ssh h)' \
+  'echo "$(ssh h)"' 'gh api u -X POST' 'gh api u -f a=b' 'gh pr view 1' 'find . -name x' 'awk 1 f' "sort \$'--compress-program=x' f" 'sort $"--compress-program=x" f' 'sort \--compress-program=x f' 'sort ${u}--compress-program=x f' "sed 's/a/b/' \$'-e' '1e ls' f" \
+  "git grep \$'-O'x y" 'git -C .$x log' 'git grep ${u}-Ox y' 'git grep \-Ox y' 'git grep ${u:-}-Ox y' 'git grep $@-Ox y' '! tee a; git diff' 'if ls; then tee a; fi; git diff'; do deny_text 'text tool' "$c; echo '; env'"; done
+deny_text 'continued heredoc' $'cat <<X \\\n-n\necho \'$(env)\'\nX' "cat $HD"$' \\\n> a\ncat <<\'Y\'\nX\nenv'
+deny_text 'jq environment' 'jq -n env' "jq -n '\$ENV'" 'jq -n "\$ENV"' "gh api user --jq 'env'" 'gh api user --jq=env' 'gh api user -q env' 'gh api user -iq env' "gh pr view 5 --json title --jq '.title, \$ENV'" "jq -n --arg a b 'env | keys'" "jq -n '{a: env}'" \
+  "jq -n 'env.GH_TOKEN'" "jq -n '\$ENV[\"gh_token\"]'" "jq -n '\$ENV[\"PATH\",\"GH_TOKEN\"]'" "jq -n '\$ENV | .GH_TOKEN'" "jq -n 'env.HOME, env'" "jq -n '\"\\(env)\"'" "jq -n '\"\\(\"x\")\" , env, \"a\"'" "jq -n '.a'\", env, \"'.b'" "jq -n '{\$ENV,env}'" \
+  "cat f | jq '., env'" 'x=$(jq -n env)' '/usr/bin/jq -n env' 'jq 2>/dev/null -n --indent 2 env' 'bash -c "jq -n \"env\""' 'find . -exec jq -n env \;' $'jq -n \'1 # "\n, env # "\''
+allow_text 'jq environment' "jq -n 'env.HOME'" "jq -n '\$ENV[\"HOME\"]'" 'jq -n "\$ENV.HOME"' 'jq -r .a f.json' 'jq .env f.json' "jq '.a.env | keys' f.json" "jq '{env: .x, a}' f.json" "jq '{a, env}' f.json" "jq '.x == \"a, env, b\"' f.json" "jq -r '.x' env" \
+  "gh api repos/o/r --jq '.env'" 'gh api repos/o/r/environments' 'grep -q env f; gh pr list'
+deny_text 'later head' 'find . -exec grep x {} + -exec cat .env {} +' 'grep x cat .env' 'sudo nice env' 'nice -exec env env' 'env A=1 env' 'sort -o cat -exec cat .env'
+allow_text 'later head' 'env A=1 nice ls'
 
 EQ="$WORK/eq"
 mkdir -p "$EQ/sub" "$EQ/a b/sub"
@@ -267,7 +286,9 @@ B6_DENY=('git commit -m x' 'git push' 'git push origin HEAD' 'git -C repo push' 
   'git com"mit" -m x' 'git c\\ommit -m x' '\\git push' '>/tmp/x git push' 'eval "git push"' 'bash -e -c "git push"' 'echo git push | sh' \
   'setsid git push' 'watch git push' 'c=commit; git $c' 'git --attr-source HEAD commit' 'rm ~/.claude/my-harness/roles/a-1' 'echo none > $CLAUDE_CONFIG_DIR/my-harness/roles/a-1' \
   'g=git; $g commit' 'G=git; ${G} tag x' '$(echo git) push' '`echo git` push' 'x=pr; gh $x merge 1' 'g""it push' 'gh "pr" merge 1' 'git "$@"' \
-  'git -C "$(pwd)" push' 'git -C "$(git rev-parse --show-toplevel)" commit -m x' 'git $(echo commit)' 'git "$(echo push)"' 'git `echo push`' 'gh $(echo pr) merge 1')
+  'git -C "$(pwd)" push' 'git -C "$(git rev-parse --show-toplevel)" commit -m x' 'git $(echo commit)' 'git "$(echo push)"' 'git `echo push`' 'gh $(echo pr) merge 1' \
+  'nice git push' 'xargs git push' 'X=1 nice git push' 'env X=1 git push' 'git log git push' 'git -C gh push' 'gh pr -R gh merge 1' 'gh pr view gh pr merge 1' 'git log git $c' 'find . -exec git log {} + -exec git push {} +' \
+  'usr/bin/nice $g push' 'bin/sh -c $g push' 'find . -e\xec $g push +')
 B6_ALLOW=('git status' 'git log --oneline -3' 'git fetch origin main' 'git diff main...HEAD' 'git merge-base main HEAD' 'git show HEAD:README.md' \
   'gh pr view 1' 'gh pr list' 'gh pr diff 1' 'gh pr checks 1' 'gh issue view 1' 'gh issue list' 'gh api repos/o/r/pulls/1' \
   'gh api -X GET search/code -f q=x' 'gh api --method get repos/o/r' 'gh pr ls' 'gh issue ls' 'h=$(git rev-parse HEAD); git show $h' 'git log --grep=commit' 'git -C "$REPO" log -1' 'git -C "$(git rev-parse --show-toplevel)" log -1')
@@ -291,6 +312,7 @@ for c in 'grep -E "foo|$bar" file.txt' 'grep -E "^(FAIL|NOTE)$" out.txt' "grep -
 done
 check 'B6 quoted heredoc, allow analysis thread Bash: a document naming git push' allowed "$(who a-1 Bash command "cat > notes.md $HD"$'\n`x` first\nthen git push\nX')"
 check 'B6 quoted heredoc, deny analysis thread Bash: git push piped to bash' denied "$(who a-1 Bash command "cat $HD | bash"$'\ngit push\nX')" B6
+check 'B6 quoted heredoc, deny analysis thread Bash: a document naming git push, then git status' denied "$(who a-1 Bash command "cat > notes.md $HD"$'\nthen git push\nX\ngit status')" B6
 for c in 'git push origin x' '"git" push' "g='git'; \$g push" 'g=git; $g push' 'bash -c "git push"' "bash -c 'x|\$g push'" 'eval "git push"' 'gh pr merge 5' 'gh api repos/o/r/issues -f title=x' \
   '"$HOME/bin/tool" x' 'echo "$(git push)"' 'grep x f | xargs git push' 'grep -rn "gh pr merge" docs/' "grep -E 'x|gh pr merge' docs/" "git -C 'a;b' \$c" 'A="x ;" $g push' "flock l -c 'true; git push'" "flock l -c 'true; g\"\"it push'" \
   "flock l -c 'git -C \$(pwd) push'" "\$SHELL -c 'x|\$g push'" \
@@ -341,6 +363,46 @@ check 'long line, deny analysis thread Bash: git push on the line after 41,000 c
 check 'long line, deny analysis thread Bash: a double-quoted |$y on the line before 41,000 characters' denied "$(long $'echo "a|$y\n' x 41000 '"')" B6
 check 'long line, allow analysis thread Bash: grep with 39,000 quoted characters and |$y' allowed "$(long "grep -E '" x 39000 "|\$y' f")"
 check 'long line, deny analysis thread Bash: grep with 41,000 quoted characters and |$y' denied "$(long "grep -E '" x 41000 "|\$y' f")" B6
+
+within() { SECONDS=0; "$@" && [ "$SECONDS" -lt 10 ]; }
+long_deny() { check "long command, deny Bash: $1" within denied "$(long "$2" "$3" "$4" "${5-}")" B7; }
+long_allow() { check "long command, allow Bash: $1" within allowed "$(long "$2" "$3" "$4" "${5-}")"; }
+long_deny 'echo with 300,000 redirection signs' 'echo ' '>' 300000
+for c in ';' '(' ')' '`' '|' '&'; do long_deny "echo with 300,000 $c" 'echo ' "$c" 300000; done
+long_deny '150,001 separators' 'echo ' ';' 150001
+long_deny '20,001 redirection signs' 'echo ' '<' 20001
+long_deny '30,001 line breaks in single quotes' "echo '" $'x\n' 30001 "'"
+long_deny '30,001 line breaks in double quotes' 'echo "' $'x\n' 30001 '"'
+long_deny '15,001 lines that hold a quoted string' '' $'\'\'\n' 15001
+long_deny '5,001 pieces that name a tool' '' $'cat a\n' 5001
+long_deny '40,001 words after a tool name' 'cat' ' a' 40001
+long_deny '10,001 words that take a command' '' 'nice ' 10001 cat
+SEPARATORS=$(printf ';%.0s' {1..67500})
+QUOTED="'$(printf 'x\n%.0s' {1..12000})
+'"
+long_allow '67,500 separators' "$SEPARATORS" '' 1
+long_allow '12,000 line breaks in quotes' "echo $QUOTED" '' 1
+long_allow '1,200 pieces that name a tool' '' $'cat a\n' 1200
+long_deny 'these separators, line breaks and pieces together' "echo $QUOTED$SEPARATORS"$'\n' $'cat a\n' 1200
+long_allow '18,000 redirection signs' 'echo ' '<' 18000
+long_allow '36,000 words after a tool name' 'cat' ' a' 36000
+long_allow '7,000 words that take a command' '' 'nice ' 7000 cat
+long_allow 'a quoted heredoc of 8,000 lines of prose' "cat > a.md $HD"$'\n' $'It\'s plain prose about the weather, line by line.\n' 8000 X
+long_allow 'a quoted heredoc of 2,000 lines that name git and grep' "cat > a.md $HD"$'\n' $'Run git log and then grep the text.\n' 2000 X
+long_allow 'find with 200 -exec grep' 'find .' ' -exec grep x' 200 ' {} +'
+long_allow 'grep over 20,000 files' 'grep x' ' src/a.c' 20000
+check 'long command, deny analysis thread Bash: echo, 5,000 times git, push, within 10 s' within denied "$(long echo ' git' 5000 ' push')" B6
+check 'long command, deny Bash: cat ~/.netrc after 30,000 times curl, within 10 s' within denied "$(long echo ' curl' 30000 '; cat ~/.netrc')" B1
+check 'long command, deny analysis thread Bash: git push after 60,000 blank lines and a $, within 10 s' within denied "$(long 'echo $a' $'\n' 60000 'git push')" B6
+check 'long command, deny Bash: cat with 30,000 tabs and ~/.netrc, within 10 s' within denied "$(long cat $'\ta' 30000 ' ~/.netrc')" B1
+check 'long command, deny analysis thread Bash: git log, my-harness/roles and 3,000 blanks' denied "$(long 'git log; echo my-harness/roles;' ' ' 3000 '')" B6
+check 'long command, deny analysis thread Bash: sed, 60 blanks, a brace and my-harness/roles' denied "$(long "git log; sed 's/a/b/' f" ' ' 60 '{; echo my-harness/roles')" B6
+long_deny '39,000 line continuations' 'echo ' $'\\\n' 39000
+check 'long command, deny analysis thread Bash: git push after 149,000 closing brackets, within 10 s' within denied "$(long 'git log; echo ' ')' 149000 '; git push')" B6
+check 'long command, deny analysis thread Bash: git push after 60,000 lines that name a variable, within 10 s' within denied "$(long '' $'echo $a\n' 60000 'git push')" B6
+check 'long command, deny analysis thread Bash: git push after 140,000 different calls of echo, within 10 s' within denied "$(long "echo 'a'" x 1 ';git push' | jq -c '.tool_input.command |= sub("x"; [range(140000) | ";echo \(.)"] | add)')" B6
+P=$(long 'echo a' ';echo' 140000 '' | jq -c '.session_id = "s-1"')
+check 'long command, allow Bash: 140,000 times echo in a UTF-8 locale and a session with no role, within 10 s' eval 'LC_ALL=C.UTF-8 within allowed "$P"'
 
 mkdir -p only
 ln -s "$(command -v bash)" only/bash && ln -s "$(realpath "$(command -v jq)")" only/jq
