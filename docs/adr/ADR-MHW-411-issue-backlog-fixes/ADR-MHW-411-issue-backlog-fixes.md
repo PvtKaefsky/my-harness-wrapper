@@ -234,6 +234,7 @@ ADR без конфиденциальных и личных сведений:
 | [ADR-MHW-437](nested/ADR-MHW-437-gendered-adr-wording.md) | [#437](https://github.com/PvtKaefsky/my-harness-wrapper/pull/437) | Слитые ADR без форм, указывающих на род человека |
 | [ADR-MHW-438](nested/ADR-MHW-438-guard-posting-paths.md) | [#438](https://github.com/PvtKaefsky/my-harness-wrapper/pull/438) | Выпуски, gist, обсуждения, комментарии к коммитам и GraphQL в `attribution-guard.sh` |
 | [ADR-MHW-439](nested/ADR-MHW-439-verify-ecc-hook-text.md) | [#439](https://github.com/PvtKaefsky/my-harness-wrapper/pull/439) | Старые команды хуков ECC и чужой каталог хуков в выводе `verify.sh` |
+| [ADR-MHW-440](nested/ADR-MHW-440-refresh-changed-plugins.md) | [#440](https://github.com/PvtKaefsky/my-harness-wrapper/pull/440) | Переустановка плагина с изменённым содержимым |
 | [ADR-MHW-441](nested/ADR-MHW-441-repository-privacy-rule.md) | [#441](https://github.com/PvtKaefsky/my-harness-wrapper/pull/441) | Правило о личных сведениях для всех репозиториев и очистка документов |
 
 ## Связанные решения
