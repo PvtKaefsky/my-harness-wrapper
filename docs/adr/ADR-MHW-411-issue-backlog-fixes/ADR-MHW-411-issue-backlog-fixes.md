@@ -232,6 +232,7 @@ ADR без конфиденциальных и личных сведений:
 | [ADR-MHW-432](nested/ADR-MHW-432-adr-privacy-rule.md) | [#432](https://github.com/PvtKaefsky/my-harness-wrapper/pull/432) | Правило навыка и проверка ADR на личные сведения |
 | [ADR-MHW-435](nested/ADR-MHW-435-adr-risk-spec.md) | [#435](https://github.com/PvtKaefsky/my-harness-wrapper/pull/435) | Требования, которые закрывают открытые риски |
 | [ADR-MHW-437](nested/ADR-MHW-437-gendered-adr-wording.md) | [#437](https://github.com/PvtKaefsky/my-harness-wrapper/pull/437) | Слитые ADR без форм, указывающих на род человека |
+| [ADR-MHW-438](nested/ADR-MHW-438-guard-posting-paths.md) | [#438](https://github.com/PvtKaefsky/my-harness-wrapper/pull/438) | Выпуски, gist, обсуждения, комментарии к коммитам и GraphQL в `attribution-guard.sh` |
 | [ADR-MHW-439](nested/ADR-MHW-439-verify-ecc-hook-text.md) | [#439](https://github.com/PvtKaefsky/my-harness-wrapper/pull/439) | Старые команды хуков ECC и чужой каталог хуков в выводе `verify.sh` |
 
 ## Связанные решения

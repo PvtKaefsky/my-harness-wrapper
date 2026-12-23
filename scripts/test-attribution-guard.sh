@@ -595,6 +595,29 @@ gh api repos/o/r/git/commits 2>&1 -f message="@" -f tree=t
 gh api repos/o/r/git/commits &>log -f message="@" -f tree=t
 gh api repos/o/r/git/commits -if message="@" -f tree=t
 gh api repos/o/r/merges -f base=main -f head=x -f commit_message='@'
+gh release create v1 --notes '@'
+gh release new v1 -n '@'
+gh release edit v1 --notes "@"
+gh -R o/r release create v1 --notes '@'
+gh release --repo o/r edit v1 --notes '@'
+gh.exe release create v1 --notes '@'
+gh gist create a.md --desc '@'
+gh gist new a.md -d '@'
+gh gist edit abc --desc '@'
+gh gist create - <<< '@'
+gh discussion create --title t --body '@'
+gh discussion new --title t --body '@'
+gh discussion edit 5 --body '@'
+gh discussion comment 5 -b '@'
+gh discussion -R o/r comment 5 --body '@'
+gh api repos/o/r/commits/abc/comments -f body='@'
+gh api repos/o/r/commits/$(git rev-parse HEAD)/comments -f body="@"
+gh api repos/o/r/comments/5 -X PATCH -f body='@'
+gh api "repos/{owner}/{repo}/comments/5" --method PATCH --raw-field body='@'
+gh api graphql -f query='@'
+gh api -f query='mutation' -F body='@' graphql
+gh api /graphql --raw-field query='@'
+gh api "graphql" --field query='@'
 "C:/Program Files/GitHub CLI/gh.exe" api repos/o/r/merges -f base=main -f commit_message='@'
 EOF
 run_case 'added gh write, gh api .../contents/a.md with the fields on a continued line' 2 "$(bash_in "$CONTENTS \\
@@ -624,6 +647,34 @@ done
 for args in '-F message=@message.txt' '-Fmessage=@message.txt' '--field message=@message.txt' '--field=message=@message.txt' '--input message.json' '-X PUT --input=message.json'; do
   run_case "added gh write, gh api .../contents/a.md $args" 2 "$(bash_in "$CONTENTS $args")"
 done
+cp by.md DRAFT.md
+while IFS= read -r cmd; do
+  run_case "added gh write, $cmd" 2 "$(bash_in "$cmd")"
+done <<'EOF'
+gh release create v1 -F by.md
+gh release create v1 -Fby.md
+gh release create v1 -dF by.md
+gh release create v1 -pdFby.md
+gh pr create -fF by.md
+gh pr create -dfFby.md
+gh pr create -FDRAFT.md
+gh pr create -dFDRAFT.md
+gh pr review 5 -cF by.md
+gh pr merge 5 -sdF by.md
+gh release edit v1 --notes-file by.md
+gh release edit v1 --notes-file=by.md
+gh discussion create --title t -F by.md
+gh discussion edit 5 --body-file by.md
+gh discussion comment 5 --body-file=by.md
+gh api repos/o/r/commits/abc/comments -F body=@message.txt
+gh api repos/o/r/commits/abc/comments --input message.json
+gh api repos/o/r/comments/5 -X PATCH --field body=@message.txt
+gh api repos/o/r/comments/5 -X PATCH --input=message.json
+gh api graphql -F query=@message.txt
+gh api graphql -iF query=@message.txt
+gh api graphql -f query=q --field body=@message.txt
+gh api graphql --input message.json
+EOF
 run_case 'added gh write, gh api .../contents/a.md --input message.json through the delivered hook' 2 "$(bash_in "$CONTENTS --input message.json")" "$MARK" run_hook
 while IFS= read -r cmd; do
   run_case "permitted neighbour, $cmd" 0 "$(bash_in "${cmd//@/$CLEAN
@@ -644,7 +695,44 @@ gh api repos/o/r/contents/a.md --jq .content | base64 -d | grep -F '@'
 gh api repos/o/r/contents/a.md --jq '.a -f b'; echo '@'
 gh api repos/o/r/git/commits/abc --jq .message | grep -f p.txt '@'
 gh api repos/o/r/contents/a.md -f message=plain -f content=eA==
+gh release view v1; echo '@'
+gh release list; echo '@'
+gh release delete v1 --yes; echo '@'
+gh release created v1 --notes '@'
+gh gist view abc; echo '@'
+gh gist list | grep -F '@'
+gh discussion view 5; echo '@'
+gh discussion list; echo '@'
+gh api repos/o/r/commits/abc/comments --jq '.[].body' | grep -F '@'
+gh api repos/o/r/comments/5 --jq .body | grep -F '@'
+gh api graphql; echo '@'
+gh api graphql --help | grep -F '@'
 EOF
+printf 'plain\n' > plain.md
+jq -n '{query:"{viewer{login}}"}' > plain.json
+while IFS= read -r cmd; do
+  run_case "clean write, $cmd" 0 "$(bash_in "$cmd")"
+done <<'EOF'
+gh release create v1 --notes 'plain'
+gh release edit v1 --notes-file plain.md
+gh gist create a.md --desc 'plain'
+gh gist edit abc --desc 'plain'
+gh discussion create --title t --body 'plain'
+gh discussion edit 5 --body-file plain.md
+gh discussion comment 5 -F plain.md
+gh api repos/o/r/commits/abc/comments -f body='plain'
+gh api repos/o/r/commits/abc/comments -F body=@plain.md
+gh api repos/o/r/comments/5 -X PATCH -f body='plain'
+gh api repos/o/r/comments/5 -X PATCH --input plain.json
+gh api graphql -f query='{viewer{login}}'
+gh api graphql -F query=@plain.md
+gh api graphql --input plain.json
+EOF
+run_case 'added gh write, gh gist create - with a heredoc' 2 "$(bash_in "gh gist create - <<'X'
+$CLEAN
+
+$TRAILER_CLAUDE
+X")"
 run_case 'permitted neighbour, gh api .../contents/a.md, then grep -F on the next line' 0 "$(bash_in "$CONTENTS > a.json
 grep -F '$FOOT_BY' a.json")"
 while IFS= read -r cmd; do
@@ -653,14 +741,24 @@ while IFS= read -r cmd; do
 $TRAILER_CLAUDE
 }")"
 done <<'EOF'
-gh release create v1 --notes '@'
-gh api repos/o/r/commits/abc/comments -f body='@'
-gh api graphql -f query='@'
+gh api repos/o/r/releases -f body='@'
+gh api repos/o/r/releases/1 -X PATCH -f body='@'
+gh api gists -f description='@'
+gh api gists/abc/comments -f body='@'
 EOF
+for cmd in 'gh gist create by.md' 'gh gist edit abc --add by.md' 'gh api repos/o/r/releases --input message.json' 'gh api gists --input message.json'; do
+  run_case "path not scanned, $cmd" 0 "$(bash_in "$cmd")"
+done
 printf '%s "%s" -f message="\n%s\n"' "$CONTENTS" "$(printf '%900000s' '' | sed 's/   /\\"|/g')" "$TRAILER_CLAUDE" > quoted.cmd
 run_case 'added gh write, 900,000 bytes of quoted text before the fields, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' quoted.cmd)" "$MARK" run_timed
 { printf 'gh pr '; printf '%900000s' '' | sed 's/  /\\\n/g'; printf "create --body '\n%s'" "$TRAILER_CLAUDE"; } > continued.cmd
 run_case 'added gh write, 450,000 line continuations inside the command, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' continued.cmd)" "$MARK" run_timed
+
+{ printf 'gh api '; printf '%112500s' '' | sed 's| |commits/|g'; printf "/commentsx graphql -f query='\n%s'" "$TRAILER_CLAUDE"; } > commits.cmd
+run_utf8() { LC_ALL=C.UTF-8 timeout 10 bash "$GUARD"; }
+{ printf '%20000s' '' | sed 's/ /gh -R /g'; printf "release createx\ngh release create v1 --notes '\n%s'" "$TRAILER_CLAUDE"; } > repos.cmd
+run_case 'added gh write, 20,000 gh -R on one line in C.UTF-8, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' repos.cmd)" "$MARK" run_utf8
+run_case 'added gh write, 112,500 commits/ on one line in C.UTF-8, within 10 s' 2 "$(jq -Rs '{tool_name:"Bash",tool_input:{command:.}}' commits.cmd)" "$MARK" run_utf8
 
 printf '%300000s\n' '' | tr ' ' a > clean-300k.txt
 jq -n --rawfile b clean-300k.txt '{body:$b}' > clean-300k.json
