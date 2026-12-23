@@ -197,6 +197,7 @@
 | [ADR-MHW-426](nested/ADR-MHW-426-backlog-fixes-docs.md) | [#426](https://github.com/PvtKaefsky/my-harness-wrapper/pull/426) | Описание исправлений в `docs/scripts.md` и `docs/environment.md` |
 | [ADR-MHW-429](nested/ADR-MHW-429-adr-private-details.md) | [#429](https://github.com/PvtKaefsky/my-harness-wrapper/pull/429) | Требования к ADR без конфиденциальных и личных сведений |
 | [ADR-MHW-430](nested/ADR-MHW-430-projects-adr-details.md) | [#430](https://github.com/PvtKaefsky/my-harness-wrapper/pull/430) | Записи ADR-MHW-320 без конфиденциальных и личных сведений |
+| [ADR-MHW-431](nested/ADR-MHW-431-older-adr-details.md) | [#431](https://github.com/PvtKaefsky/my-harness-wrapper/pull/431) | Прежние ADR без сведений из переписки |
 
 ## Связанные решения
 
