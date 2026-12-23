@@ -4313,12 +4313,23 @@ exits 1 with `fail -> not run` where a section it reads is absent.
 | Source | What the checks cover |
 | --- | --- |
 | `config/CLAUDE.md`, Language, Documentation, Writing text, Harness and Git workflow | the ADR's language; the reasoning exception; the trigger sentence that invokes `my-harness:decision-records` by name, and its stop where that skill or the check cannot run; the definitions of a mechanical pull request, of one with no parent, and of the combined, child and standalone ADRs; no other ADR rule in Documentation; the skill's trigger in Harness; the body's first line, its branch before and after approval, and who switches it; the orchestrator's switch; the order of work; the check's runs; when the combined pull request opens; text about a person carries no gender, and the stop where no wording removes a gendered form |
-| `plugins/my-harness/skills/decision-records/SKILL.md` | which pull requests carry an ADR, the rules' start, the combined and child ADRs, its folder, name, acronym, index, header fields, section catalogue, writing rules, what a person did in passive or noun forms, statuses and approval, a child's ADR not sent, questions, the link line, the check's runs and exit codes, and research records and sources |
+| `plugins/my-harness/skills/decision-records/SKILL.md` | which pull requests carry an ADR, the rules' start, the combined and child ADRs, its folder, name, acronym, index, header fields, section catalogue, writing rules, what a person did in passive or noun forms, the confidential and personal details an ADR must not hold and what stays, how a person's decision is cited, no linked chat session, statuses, the removal of such details from a merged ADR, and approval, a child's ADR not sent, questions, the link line, the check's runs and exit codes, and research records and sources |
 | The skill's `templates/` | the catalogue's sections and no other, the six header fields, the first status, the parent link, the child row, no mark of who made a decision, the login in the `Развёртывание` step and no noun for that person, one `Акроним:` line, and the index's columns and row |
 | `plugins/my-harness/skills/task-delegation/SKILL.md` | the check's runs and exit codes, questions, ADR ownership, the combined-ADR part, the empty commit and the early draft, the brief, verification, index conflicts, the combined pull request, the orchestrator's switch of the body's first line after a child's merge and after approval, the approval, the report column and the subagent path |
 | `plugins/my-harness/skills/edit-russian-technical-text/SKILL.md`, Rules | a gendered form that agrees with a login or a name becomes a passive or a noun form, and the exception in the active-voice rule |
-| `docs/requirements.md` | the rows that state the branch the body's first line names, and who switches it and when, and the row on what a person did in passive or noun forms |
+| `docs/requirements.md` | the rows that state the branch the body's first line names, and who switches it and when, and the rows on what a person did in passive or noun forms and on the details an ADR must not hold |
 | Every `*.md` under its own tree's `docs/adr/` | no `пользовател` and no word `user`, each also with a capital first letter, outside backticks; each such line is printed as `<path>:<line>: <text>`, and a tree without `docs/adr/` fails the check |
+| The same files, the scan for private details | no mail address, no absolute path into a home folder, no session, thread or message id, and no key with a known prefix, in backticks or not; each such line is printed as `<path>:<line>` without its text, and a tree without `docs/adr/` fails the check |
+| Invented samples in the script | the scan finds each sample of the four kinds, and passes samples of allowed text, such as a `~/` path or a placeholder in place of an account name |
+
+The scan reads the `git@` form of an SSH remote as a mail address, so an ADR
+cites the `https` form. It finds an id only as a hyphenated UUID, of any origin,
+or as `session_`, `cse_`, `thread_`, `cmsg_` or `msg_` followed by at least 16
+letters and digits, with `bdrk_` or `vrtx_` allowed after `msg_`. A passing scan
+does not show that an ADR holds no private detail: an id of another form, a home
+path of another layout, a computer's name, a quoted message, a live value, a
+personal name, a clock time and a key or secret without a known prefix are not
+found.
 
 The last line is `fail -> N`, and the exit status is 0 only where N is 0.
 
@@ -5085,6 +5096,7 @@ its check reads `fail`.
 | `labels-on-block` | The log of the tree's `scripts/test-labels.sh` check holds the pass line of a case where text outside the `on:` block refuses no label; a tree without that script fails it. |
 | `verify-ecc-hooks` | The log of the tree's `scripts/test-verify-ecc-hooks.sh` check holds the pass line of a case on a failed ECC hook record; a tree without that script fails it. |
 | `verify-live-values` | The log of the tree's `scripts/test-install-settings.sh` check holds the line `a verify run on wrong live settings prints none of their values -> pass`; a tree without that script fails it. |
+| `adr-private-details` | The log of the tree's `scripts/test-decision-record-rules.sh` check holds the line `repository: no ADR under docs/adr/ holds a private detail a pattern finds -> pass`; a tree without that script, or whose script has no such scan, fails it. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
 A test script absent from a tree produces no line, so a test the candidate adds

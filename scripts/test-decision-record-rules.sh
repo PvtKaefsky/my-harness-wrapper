@@ -90,6 +90,17 @@ no_operator_noun() {
   hits=$(cd "$ROOT" && operator_nouns docs/adr)
   [ -z "$hits" ] || { echo "$hits"; return 1; }
 }
+private_details() {
+  [ -d "$1" ] || { echo "test -d $1 -> no"; return; }
+  grep -rnaE --include='*.md' -e "$MAIL" -e "$HOME_PATH" -e "$CHAT_ID" -e "$KEY" "$1" | cut -d: -f1,2
+}
+no_private_detail() {
+  local hits
+  hits=$(cd "$ROOT" && private_details docs/adr)
+  [ -z "$hits" ] || { echo "$hits"; return 1; }
+}
+finds() { grep -qaE -e "$MAIL" -e "$HOME_PATH" -e "$CHAT_ID" -e "$KEY" <<<"$1"; }
+finds_not() { ! finds "$1"; }
 one_acronym_line() { [ "$(grep -c '^Акроним:' "$RECORDS/templates/README.md" 2>/dev/null)" = 1 ]; }
 docs_lacks() { local marker; for marker; do ! grep -q -F -- "$marker" <<<"$DOCS" || return 1; done; }
 lacks() { [ -s "$1" ] && ! grep -qE -- "$2" "$1"; }
@@ -134,6 +145,14 @@ PERSON_FORMS='n ADR states what a person did in passive or noun forms'
 NO_NAME='`Изменения в ходе работы`, and `Решение` where it states who made a decision, are worded without a name'
 OTHER_ROLE='mention of that person in another role, such as who approves or who deploys, takes the login'
 QUOTED='quoted word stays as quoted: `пользователь` in backticks, as the name of a rejected decision mark or as a word a check or a grader searches for, is not a mention of the person'
+NO_DETAILS='n ADR holds no confidential or personal information from the environment or from a chat session: no computer'"'"'s name, no chat message quoted word for word, no exact live value from an environment variable or a settings file, no key or secret, no absolute path into a home folder, no mail address, no personal name, no session, thread or message id, and no clock time of a chat message or a session'
+EDGE='(^|[^A-Za-z0-9_])'
+MAIL='[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}'
+SEGMENT='[/\]+[^][ %<>*${}|"`.,)/\]'
+DRIVE='([A-Za-z]:|/((mnt|cygdrive)/)?[A-Za-z])'
+HOME_PATH='(^|[^A-Za-z0-9._~/\-])(('"$DRIVE"'|/var|[/\]+wsl[^ /\]*[/\]+[^ /\]+)?[/\]+((home|Users)'"$SEGMENT"'|root[/\]+[A-Za-z0-9_.])|'"$DRIVE"'[/\]+[Uu][Ss][Ee][Rr][Ss]'"$SEGMENT"')'
+CHAT_ID="$EDGE((session|cse|thread|cmsg)_|msg_((bdrk|vrtx)_)?)[A-Za-z0-9]{16,}|(^|[^A-Za-z0-9])[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
+KEY="$EDGE(sk-[A-Za-z0-9_-]{20,}|[rs]k_(live|test)_[A-Za-z0-9]{16,}|(gh[pousr]|github_pat)_[A-Za-z0-9_]{20,}|(npm|hf|whsec)_[A-Za-z0-9]{20,}|(glpat-|pypi-AgE)[A-Za-z0-9_-]{20,}|(xox[a-z]|xapp)-[A-Za-z0-9-]{10,}|(AKIA|ASIA)[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{20,})|-----BEGIN [A-Z ]*PRIVATE KEY"
 ADR_TEMPLATE=$(cat "$RECORDS/templates/adr.md" 2>/dev/null)
 
 check 'payload: an ADR is Russian, and a repository keeps its own convention' states LANG_SEC 'headings and prose are Russian in every repository' 'its own ADR convention'
@@ -380,6 +399,25 @@ check 'skill: an ADR states what a person did in passive or noun forms' states S
 check 'spec: an ADR states what a person did in passive or noun forms' states SPEC "$PERSON_FORMS"
 
 check 'repository: no ADR under docs/adr/ names the operator by a noun outside backticks' no_operator_noun
+
+check 'skill: no confidential or personal information in an ADR' states SKILL "$NO_DETAILS"
+check 'spec: no confidential or personal information in an ADR' states SPEC "$NO_DETAILS"
+check 'skill: the public login stays' states SKILL 'he public GitHub login in `Ответственный` stays, there and where the ADR names that person by it'
+check 'skill: measurements, test counts and versions stay' states SKILL 'easurements, test counts and version numbers stay'
+check 'skill: a run'"'"'s computer is not named' states SKILL 'he computer a run used is described without its name, for example by its system'
+check 'skill: a decision is cited by date and subject' states SKILL "person's decision is cited by its date and subject, in paraphrase"
+check 'skill: Основание cites a decision the same way' states SKILL "person's decision is cited there as \"Writing\" states"
+check 'skill: a chat session with the task is not linked' states CATALOGUE '| `Постановка задачи` |' 'a chat session is not linked, as "Header" states'
+check 'skill: a chat session is not a linked source' states SKILL 'n ADR links its sources' 'no chat session, as "Header" states'
+check 'skill: private details leave a merged ADR at the user'"'"'s request' states STATUSES "$AFTER_MERGE" 'at the user'"'"'s request, a pull request removes from it, or rewords in general terms, details of the kinds "Writing" keeps out of an ADR, and leaves its decision unchanged'
+x16=xxxxxxxxxxxxxxxx
+for text in 'name@example.com' '`name@mail.example.com`' '`/home/name/x`' '/Users/name' '`C:\Users\name`' 'C:/Users/name' 'c:\\users\\name' '/c/Users/name' '/mnt/c/Users/name' 'file:///home/name' '`/root/.x`' '/home/имя/x' '\\wsl.localhost\Ubuntu\home\name' '/cygdrive/c/Users/name' '/c/users/name' 'C:\USERS\name' '/var/home/name' "cmsg_$x16" "?thread=cmsg_$x16" "\`session_$x16\`" "cse_$x16" "msg_$x16" "msg_bdrk_$x16" 00000000-0000-0000-0000-000000000000 local_00000000-0000-0000-0000-000000000000 "sk-$x16$x16" "\`ghp_$x16$x16\`" "github_pat_$x16$x16" "glpat-$x16$x16" "npm_$x16$x16" "sk_live_$x16" "hf_$x16$x16" "whsec_$x16$x16" "pypi-AgE$x16$x16" "ghs_000000_$x16$x16" "xoxb-$x16" "xapp-0-$x16" "AKIA${x16^^}" "AIza$x16$x16" "-----BEGIN PRIVATE"' KEY-----'; do
+  check "the scan finds a private detail: $text" finds "$text"
+done
+for text in '`~/.claude/settings.json`' '`PvtKaefsky`' 'plugin@marketplace' 'tool@0.6.8' '`session_id`' 'session_configuration' 'task-delegation-and-decision-records' npm_config_update_notifier 'chore/pypi-trusted-publishing-setup' '/home/<name>/x' 'C:\Users\%USERNAME%' 'в `/home/` и `/root`' '`$HOME/x`' '`src/home/page.md`' '`GET /users/name`' 49cc2ac '/opt/x' '`D:\x`'; do
+  check "the scan passes: $text" finds_not "$text"
+done
+check 'repository: no ADR under docs/adr/ holds a private detail a pattern finds' no_private_detail
 
 echo "fail -> $fails"
 [ "$fails" -eq 0 ]

@@ -198,6 +198,7 @@
 | [ADR-MHW-429](nested/ADR-MHW-429-adr-private-details.md) | [#429](https://github.com/PvtKaefsky/my-harness-wrapper/pull/429) | Требования к ADR без конфиденциальных и личных сведений |
 | [ADR-MHW-430](nested/ADR-MHW-430-projects-adr-details.md) | [#430](https://github.com/PvtKaefsky/my-harness-wrapper/pull/430) | Записи ADR-MHW-320 без конфиденциальных и личных сведений |
 | [ADR-MHW-431](nested/ADR-MHW-431-older-adr-details.md) | [#431](https://github.com/PvtKaefsky/my-harness-wrapper/pull/431) | Прежние ADR без сведений из переписки |
+| [ADR-MHW-432](nested/ADR-MHW-432-adr-privacy-rule.md) | [#432](https://github.com/PvtKaefsky/my-harness-wrapper/pull/432) | Правило навыка и проверка ADR на личные сведения |
 
 ## Связанные решения
 
