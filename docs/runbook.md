@@ -1235,9 +1235,10 @@ the `pull-request-comments` skill or to the test script itself; it exits 0 only 
 section, to the `task-delegation` or `pull-request-comments` skill or to the
 test script itself; it exits 0 only where every check passes.
 Run `scripts/test-team-practice-rules.sh` before committing a change to
-`config/CLAUDE.md`'s Language, Claims, Documentation, Writing code, Harness,
-Git workflow, Pull request comments or Issues section, to the
-`pull-request-comments` skill or to the test script itself; it exits 0 only where every check passes. Run
+`config/CLAUDE.md`'s Language, Attached documents, Claims, Documentation,
+Writing code, Harness, Git workflow, Pull request comments or Issues section,
+to the `pull-request-comments` skill or to the test script itself; it exits 0
+only where every check passes. Run
 `scripts/test-adr-check.sh` before committing a change to
 `scripts/adr-check.sh` or to the test script itself, and
 `scripts/test-decision-record-rules.sh` before committing a change to
