@@ -112,6 +112,8 @@ record_lines verify-live-values \
   test-install-settings.sh 'a verify run on wrong live settings prints none of their values -> pass'
 record_lines adr-private-details \
   test-decision-record-rules.sh 'repository: no ADR under docs/adr/ holds a private detail a pattern finds -> pass'
+record_lines docs-private-details \
+  test-private-details.sh 'repository: no tracked Markdown outside docs/adr/ and evals holds a private detail a pattern finds -> pass'
 
 start=$EPOCHREALTIME
 status=fail
