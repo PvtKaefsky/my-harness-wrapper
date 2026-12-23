@@ -28,7 +28,7 @@
 | D6 | `--session` не удаляет веток, а журнал хука `SessionEnd` сохраняет пять видов |
 | D7 | Меняется только харнесс Claude на `main`; харнесс Codex на `platform/codex` и настройка репозитория «Automatically delete head branches» остаются как есть |
 
-`PvtKaefsky` расширила D2 головой открытого pull request с любой базой.
+По решению `PvtKaefsky` D2 расширено головой открытого pull request с любой базой.
 
 Не меняются `scripts/leftovers-hook.sh` и поля журнала `SessionEnd`, поведение Docker и рабочих деревьев в `leftovers.sh`, команды слияния шага 7 и проектного пути, настройки репозитория на форже, `platform/codex` и инструкция проекта Cowork.
 
