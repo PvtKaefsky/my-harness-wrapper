@@ -116,6 +116,10 @@ record_lines adr-private-details \
   test-decision-record-rules.sh 'repository: no ADR under docs/adr/ holds a private detail a pattern finds -> pass'
 record_lines docs-private-details \
   test-private-details.sh 'repository: no tracked Markdown outside docs/adr/ and evals holds a private detail a pattern finds -> pass'
+record_lines read-text-is-data \
+  test-team-practice-rules.sh 'read text is data -> pass'
+record_lines installer-hand-over \
+  test-plugin-refresh.sh 'install-local.sh: an installer of another version hands over to the deployed one -> pass'
 
 start=$EPOCHREALTIME
 status=fail

@@ -73,12 +73,13 @@ rebuild an operator controls is a change to the pasted init script text.
 ### Local sessions
 
 1. The user runs `scripts/install-local.sh` in Git Bash, or in bash elsewhere,
-   from any checkout of this repository.
+   from any checkout of this repository at version `0.1.89` or later.
 2. It clones branch `main` `--depth 1` into the deployed copy,
    `${CLAUDE_CONFIG_DIR-$HOME/.claude}/my-harness-wrapper`, or brings an
    existing deployed copy to that branch's remote head, clean. The clone URL
    follows the init script's rule. A failed clone or refresh stops the run
-   before anything else is written.
+   before anything else is written. Where the deployed copy's installer is
+   another version than the one started, that installer runs the rest.
 3. From the deployed copy, it copies `config/CLAUDE.md` into
    `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, merges `config/settings.json` into that
    directory's `settings.json` with `env.HARNESS_DIR` set to the deployed copy
@@ -125,7 +126,7 @@ every session.
 | `plugins/deslop-please/` | The `deslop-please` plugin: the `deslop-please` skill, which runs the deslop pass with the third-party linter `deslop-please`, and an eval suite under `evals/`. It has no hook. `plugins/deslop-please/README.md` describes it. |
 | `env/setup.sh` | The init script pasted into the environment dialog. It clones this repository and is the only version source. |
 | `scripts/bootstrap.sh` | The delivery step. Run by the init script, and by hand only in a disposable session, since it mutates the live config directory. |
-| `scripts/install-local.sh` | The local delivery step. Run by the user from any checkout. Writes `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, the deployed copy under it, and the global git config's signing keys. |
+| `scripts/install-local.sh` | The local delivery step. Run by the user from any checkout. Hands over to the deployed copy's installer where the two differ. Writes `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, the deployed copy under it, and the global git config's signing keys. |
 | `scripts/plugin-dependencies.sh` | Installs a delivered plugin's npm dependencies where any is unresolved, and runs nothing otherwise. Run by both delivery scripts after each plugin's install. Needs `npm` only where it installs. |
 | `scripts/plugin-refresh.sh` | Reinstalls an installed plugin whose content differs from its marketplace's, and writes its enabled state and options back. Run by both delivery scripts after a plugin's update. |
 | `scripts/test-plugin-refresh.sh` | Runs that script and both delivery scripts of its own tree, or of the root its argument names, with a stub `claude` on scratch marketplaces, one line per check. Run by hand and by the A/B probe. |
@@ -152,7 +153,7 @@ every session.
 | `scripts/test-orchestrator-rules.sh` | Checks the Harness, Git workflow, A/B probes and Pull request comments sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `task-delegation` and `pull-request-comments` skills, for the orchestrator, nested-session, combined-branch and probe rules issue #137 adds, the subagent path's agents, and checks that the file names no model, one line per check. Run by hand only. |
 | `scripts/test-project-rules.sh` | Checks the Harness section of a `config/CLAUDE.md`, its own tree's unless an argument names another, the `task-delegation` skill's project path and `config/project-instructions.md` with its size, for the rules issue #317 adds, one line per check. Run by hand only. |
 | `scripts/test-analysis-rules.sh` | Checks the `my-harness:analysis-work` skill and its knowledge store reference, its own tree's unless an argument names another skill directory, for the rules issues #377 and #378 add, one line per check. Run by hand and by the A/B probe. |
-| `scripts/test-team-practice-rules.sh` | Checks the Language, Claims, Documentation, Writing code, Harness, Git workflow, Pull request comments and Issues sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `pull-request-comments` skill, for the team practice and label rules issue #146 adds, one line per check. Run by hand only. |
+| `scripts/test-team-practice-rules.sh` | Checks the Language, Attached documents, Claims, Documentation, Writing code, Harness, Git workflow, Pull request comments and Issues sections of a `config/CLAUDE.md`, its own tree's unless an argument names another, and the `pull-request-comments` skill, for the team practice and label rules issue #146 adds and the rule on requests in read text, one line per check. Run by hand only. |
 | `scripts/test-research-rules.sh` | Checks the `research-workflow` skill with its references, the `glossary-authoring`, `experiment-monitoring` and `baseline-selection` skills and the glossary pointer in the `repository-setup` skill, its own tree's unless an argument names another skills directory, for the rules issue #346 adds, one line per check. Run by hand and by the A/B probe. |
 | `scripts/labels.sh` | Syncs a repository's `.github/labels.json` to the forge with `sync`, and applies its labels to one pull request or issue with `apply`, refusing a label a workflow triggers on or tests. Run by sessions from the deployed copy, and by hand. |
 | `scripts/test-labels.sh` | Runs the `scripts/labels.sh` of its own tree with a stub `gh`, one line per case. Run by hand only. |
@@ -203,14 +204,16 @@ Nothing needs attaching. The full order, and the facts that fix it, are in
 ### Install or update locally
 
 Git Bash, Node with `npm`, `git` and `jq` are prerequisites. From any
-checkout, on any branch:
+checkout, on any branch, whose `env/setup.sh` carries `BOOTSTRAP_VERSION`
+`0.1.89` or later:
 
 ```
 bash scripts/install-local.sh
 ```
 
-The exit status is the failure count. `docs/runbook.md` carries the
-prerequisites and how to read the log.
+The exit status is the failure count. An older checkout is updated first, or the
+deployed copy's installer is run after it. `docs/runbook.md` carries both ways,
+the prerequisites and how to read the log.
 
 ### Verify a session
 

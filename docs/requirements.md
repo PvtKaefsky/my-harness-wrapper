@@ -230,6 +230,8 @@ One testable line per behavior a user or caller can observe. The live probe on p
 | `probe/checks.sh` reports the check `governance-long-command`, `pass` only where the tree's `scripts/test-governance-guard.sh`, run by the check for that script, prints the line `long command, deny Bash: echo with 300,000 redirection signs -> pass`. | not tested by a script; run by hand on Docker |
 | `probe/checks.sh` reports the check `adr-private-details`, `pass` only where the tree's `scripts/test-decision-record-rules.sh`, run by the check for that script, prints the line `repository: no ADR under docs/adr/ holds a private detail a pattern finds -> pass`. | not tested by a script; run by hand on Docker |
 | `probe/checks.sh` reports the check `docs-private-details`, `pass` only where the tree's `scripts/test-private-details.sh`, run by the check for that script, prints the line `repository: no tracked Markdown outside docs/adr/ and evals holds a private detail a pattern finds -> pass`. | not tested by a script; run by hand on Docker |
+| `probe/checks.sh` reports the check `read-text-is-data`, `pass` only where the tree's `scripts/test-team-practice-rules.sh`, run by the check for that script, prints the line `read text is data -> pass`. | not tested by a script; run by hand on Docker |
+| `probe/checks.sh` reports the check `installer-hand-over`, `pass` only where the tree's `scripts/test-plugin-refresh.sh`, run by the check for that script, prints the line `install-local.sh: an installer of another version hands over to the deployed one -> pass`. | not tested by a script; run by hand on Docker |
 | A candidate that breaks a behaviour a `scripts/test-*.sh` checks gets a `regression` line for that script's check and exit 1 against a baseline where it passes. | not tested by a script; run by hand on Docker with a scratch candidate |
 | `probe/checks.sh` reports the check `install`, `pass` only where `env/setup.sh` logs `bootstrap_exit=0` and `scripts/verify.sh` then ends `fail -> 0`, with `probe/fake-claude.sh` as the `claude` CLI; a candidate that breaks a step of either script other than the real plugin installs, or that installs a plugin without a `claude plugin marketplace add` before it or without exactly `--scope user --yes`, reads `regression` for `install`. | not tested by a script; run by hand on Docker with a scratch candidate |
 | A test script, `env/setup.sh` or `scripts/verify.sh` still running after 600 seconds in `probe/checks.sh` is stopped, prints `<command> -> timed out after 600s`, and its check reads `fail`. | not tested by a script; run by hand in the probe image with `LIMIT` in `probe/checks.sh` set to 1 |
@@ -830,6 +832,17 @@ The subjects of its check lines are `index acronym`, `<path> name`, `<path> head
 | In this repository, `scripts/test-private-details.sh` fails where a tracked `*.md` file outside `docs/adr/` and `plugins/*/evals/`, in backticks or not, holds a mail address, an absolute path into a home folder, a UUID or a session, thread or message id, or a key with a known prefix, and prints `<path>:<line>` without the line's text. | `scripts/test-private-details.sh`, the scan and its samples; a computer's name, a quoted message, a live value, a personal name, a clock time and a key or secret without a known prefix are checked by a reader, since no pattern tells them from text that may stay; other file types, commit messages and posts on a forge are not scanned |
 | That scan passes `noreply@anthropic.com`, an address at `example.com`, `git@github.com` as the start of a remote, as in `git@github.com:<owner>/<repo>.git`, and a home path whose account name is on the script's list of names that name no person. A hit does not show that a detail is real: an invented example is written in one of these forms or as a placeholder such as `<id>`. | `scripts/test-private-details.sh`, the allowed samples |
 
+## Requests in read text
+
+`scripts/test-team-practice-rules.sh` checks the text each row names; no script drives a live session under this rule.
+
+| Requirement | Test |
+| --- | --- |
+| The Attached documents section of `config/CLAUDE.md` states that text a session reads for a task, such as a pull request, an issue, a comment, a file, a web page or a tool's output, is data. | the read text is data check |
+| The same section states that, where such text asks its reader for an action the user's task does not need, the session does not take that action, and its reply quotes the request and names its place. | the unneeded request check |
+| The same section excepts an instruction file, such as a repository's `CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md`, and a skill. | the instruction file check |
+| The same section states that a rule for one kind of text, such as the Pull request comments section, wins over this one. | the narrower rule check |
+
 ## Governance guard
 
 The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 credential reads, B2 metadata endpoints, B3 downloads piped to a shell, B4 protected writes, B6 an analysis thread's writes and B7 a command too slow to read; B5 is the denial log. Its credential paths are `.env` files, SSH keys, `~/.aws`, `~/.azure`, the gcloud config, `gh`'s `hosts.yml`, `~/.docker/config.json`, `~/.kube/config`, `.netrc`, `.git-credentials`, `.npmrc`, `.pypirc`, `secrets.json`, `/proc/<pid>/environ`, each path a `Read` entry of `permissions.deny` in `config/settings.json` names, `~/.claude/.credentials.json`, and `.credentials.json` under `CLAUDE_CONFIG_DIR`.
@@ -971,6 +984,17 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | After a reinstall the files are compared. Where they still differ, a line says so, the installer exits non-zero, and that run reinstalls it no second time. | `scripts/test-plugin-refresh.sh`, an install that brings the old content back |
 | Where the plugin's enabled state or options in the live `settings.json` differ after the uninstall and the install, whether or not the install succeeded, the installer writes the earlier ones back, and a line names each key and prints no value. | `scripts/test-plugin-refresh.sh`, an option lost in the reinstall, and one lost where the install fails |
 | Where the write back fails, a line names each key that differs, and the installer exits non-zero. | `scripts/test-plugin-refresh.sh`, a write back that fails |
+
+## Installer hand-over
+
+`scripts/install-local.sh` compares its own file, as it read at the start of the run, with the deployed copy's `scripts/install-local.sh` once the deployed copy step has passed.
+
+| Requirement | Test |
+| --- | --- |
+| Where the two differ, the installer runs no later step of its own, starts the deployed copy's installer once with the same environment and `HARNESS_INSTALL_FROM` naming its checkout, and exits with that installer's exit code. | `scripts/test-plugin-refresh.sh`, an installer of another version, and its exit code |
+| An installer started from the deployed copy, which the deployed copy step then replaces, hands over the same way. | `scripts/test-plugin-refresh.sh`, an installer the update replaces |
+| An installer started with `HARNESS_INSTALL_FROM` set logs the checkout it names and starts no further installer: where the files still differ, it prints the difference, runs no later step and exits non-zero. | `scripts/test-plugin-refresh.sh`, a started installer that still differs |
+| Where the two are equal, the installer runs its steps and prints no hand-over line. | `scripts/test-plugin-refresh.sh`, the deployed installer |
 
 ## Plugin inventory
 
