@@ -1,6 +1,6 @@
 # ADR-MHW-431: Прежние ADR без сведений из переписки
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-23
 - Pull request: [#431](https://github.com/PvtKaefsky/my-harness-wrapper/pull/431)
 - Задачи: нет
