@@ -948,6 +948,25 @@ The guard is one hook script in `plugins/my-harness/hooks/`. Its rules are B1 cr
 | Where the live `env.HARNESS_DIR` resolves to the harness copy under test, the line that starts with `jq -r .env.HARNESS_DIR` prints it; where it resolves elsewhere, that line and the `FAIL hook harness dir` line say that it differs and give the expected path. | `scripts/test-install-settings.sh`, `a verify run prints a matching HARNESS_DIR`, `a verify run says that HARNESS_DIR differs`, `a verify run prints no live HARNESS_DIR`, `a verify run says that HARNESS_DIR differs on its FAIL line` |
 | Where an attribution guard check of `scripts/verify.sh` fails after running the live hook command, its lines give the command's exit code and its number of stderr lines, and print no stderr text. | `scripts/test-install-settings.sh`, `a verify run counts the stderr lines of a broken live hook command`, `a verify run prints no text of a broken live hook command`, `a verify run gives the exit code and stderr count of a hook command that repeats itself`, `a verify run prints no stderr text of that hook command`, `a verify run gives the exit code and stderr count on each FAIL line of the attribution guard`, `a verify run counts the stderr lines of the PostToolUse footer check` |
 
+## Plugin content at installation
+
+`scripts/install-local.sh` and `scripts/bootstrap.sh` run these steps for each row of `config/plugins.tsv` whose plugin is installed, after `claude plugin marketplace update` and `claude plugin update`. They read the install record of the user scope, or the plugin's only record where it has none at user scope. The plugins this repository ships keep the comparison with the deployed copy and the reinstall `scripts/install-local.sh` already has, and no row below covers them there.
+
+| Requirement | Test |
+| --- | --- |
+| A plugin is behind where its source path in the marketplace's clone has other content at the clone's `HEAD` than at the commit recorded for the install, also where the plugin's version is unchanged. | `scripts/test-plugin-refresh.sh`, the same version with changed content, once per installer |
+| A plugin is not behind where the marketplace's new commits change only files outside the plugin's source path. | `scripts/test-plugin-refresh.sh`, a marketplace of two plugins |
+| Where the install records no commit or the clone does not hold the recorded one, as in a clone of depth 1, the files are compared: a plugin is behind where a tracked file under its source path is absent from the install path or differs there from the file in the clone's working tree, or where the install path holds a file that is not tracked there. `yarn.lock`, which the npm step rewrites, `node_modules/`, `.in_use/` and `__pycache__/` are left out. | `scripts/test-plugin-refresh.sh`, a clone of depth 1 with changed content, with a deleted file, with equal content, with a rewritten `yarn.lock`, and with CRLF in the clone's working tree |
+| Where neither comparison can be made, as for a plugin whose source is outside the clone, a line says that its state is not determined, and the plugin is not reinstalled. | `scripts/test-plugin-refresh.sh`, a plugin with an outside source |
+| A plugin that is behind is uninstalled with `--scope user --keep-data` and installed with `--scope user`, before `scripts/plugin-dependencies.sh` runs for its row. | `scripts/test-plugin-refresh.sh`, the order of the logged commands |
+| A plugin that is not behind is not uninstalled. | `scripts/test-plugin-refresh.sh`, the equal content case |
+| A plugin that is behind and not installed at user scope is not reinstalled, and a line says so. | `scripts/test-plugin-refresh.sh`, a project-scope install |
+| Where the uninstall fails, the install does not run, and the installer exits non-zero. | `scripts/test-plugin-refresh.sh`, a failed uninstall |
+| Where the install after the uninstall fails, a line says that the plugin is absent and that a second run installs it, and the installer exits non-zero. | `scripts/test-plugin-refresh.sh`, a failed install, and the second run after it |
+| After a reinstall the files are compared. Where they still differ, a line says so, the installer exits non-zero, and that run reinstalls it no second time. | `scripts/test-plugin-refresh.sh`, an install that brings the old content back |
+| Where the plugin's enabled state or options in the live `settings.json` differ after the uninstall and the install, whether or not the install succeeded, the installer writes the earlier ones back, and a line names each key and prints no value. | `scripts/test-plugin-refresh.sh`, an option lost in the reinstall, and one lost where the install fails |
+| Where the write back fails, a line names each key that differs, and the installer exits non-zero. | `scripts/test-plugin-refresh.sh`, a write back that fails |
+
 ## Plugin inventory
 
 | Requirement | Test |
