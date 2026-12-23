@@ -1,7 +1,7 @@
 # my-harness-wrapper
 
 A configuration source for Claude Code sessions, cloud and local. It is not
-an application. It has no build, no package manifest and no CI. Its twenty-eight
+an application. It has no build, no package manifest and no CI. Its thirty-one
 test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-web-guidance-gate.sh`, `scripts/test-pr-comment-rules.sh`,
 `scripts/test-orchestrator-rules.sh`, `scripts/test-project-rules.sh`,
@@ -17,6 +17,7 @@ test scripts, `scripts/test-attribution-guard.sh`,
 `scripts/test-cleanup-rules.sh`, `scripts/test-leftovers.sh`,
 `scripts/test-leftovers-hook.sh`, `scripts/test-governance-guard.sh`,
 `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh`,
+`scripts/test-plugin-refresh.sh`, `scripts/test-private-details.sh`,
 `scripts/test-adr-check.sh` and `scripts/test-decision-record-rules.sh`, are
 run by hand and by the A/B probe.
 
@@ -55,7 +56,8 @@ is built by hand under the runbook.
    to it where that path is absent, copies `config/CLAUDE.md` there, merges
    `config/settings.json` there, sets both `*.gpgsign` keys to `false`
    globally, sets the global `core.hooksPath` to `git-hooks/` in the clone,
-   installs the plugins named in `config/plugins.tsv`, runs
+   installs or updates the plugins named in `config/plugins.tsv`, reinstalls an
+   installed one whose content differs from its marketplace's, runs
    `scripts/plugin-dependencies.sh` after each plugin's install, and writes
    `/root/.claude/.my-harness-wrapper.manifest.json`.
 5. Claude Code launches and reads `/root/.claude`, which `/home/user/.claude`
@@ -84,8 +86,9 @@ rebuild an operator controls is a change to the pasted init script text.
    setting `core.hooksPath` to the deployed copy's `git-hooks/` for the git
    commands Claude Code sessions start, sets both `*.gpgsign` keys to `false`
    globally, unsets a global `core.hooksPath` naming the deployed copy's
-   `git-hooks/`, installs the plugins named in
-   `config/plugins.tsv`, runs the deployed copy's
+   `git-hooks/`, installs or updates the plugins named in
+   `config/plugins.tsv`, reinstalls an installed one whose content differs from
+   the deployed copy's or its marketplace's, runs the deployed copy's
    `scripts/plugin-dependencies.sh` after each plugin's install, and writes the
    manifest with a `local_checkout` field naming the deployed copy.
 
@@ -124,6 +127,8 @@ every session.
 | `scripts/bootstrap.sh` | The delivery step. Run by the init script, and by hand only in a disposable session, since it mutates the live config directory. |
 | `scripts/install-local.sh` | The local delivery step. Run by the user from any checkout. Writes `${CLAUDE_CONFIG_DIR-$HOME/.claude}`, the deployed copy under it, and the global git config's signing keys. |
 | `scripts/plugin-dependencies.sh` | Installs a delivered plugin's npm dependencies where any is unresolved, and runs nothing otherwise. Run by both delivery scripts after each plugin's install. Needs `npm` only where it installs. |
+| `scripts/plugin-refresh.sh` | Reinstalls an installed plugin whose content differs from its marketplace's, and writes its enabled state and options back. Run by both delivery scripts after a plugin's update. |
+| `scripts/test-plugin-refresh.sh` | Runs that script and both delivery scripts of its own tree, or of the root its argument names, with a stub `claude` on scratch marketplaces, one line per check. Run by hand and by the A/B probe. |
 | `scripts/deslop-install.sh` | Builds the `deslop-please` tool with `cargo` and installs its indexers with `npm` at the versions `config/deslop-please.pins` fixes, skipping each without its toolchain and both on native Windows, and skipping an indexer already at its pinned version or without the tool on `PATH`. Run by both delivery scripts after the plugin rows. |
 | `scripts/deslop-run.sh` | Runs the pinned `deslop-please` in a Linux container on the tracked files of a git work tree, which it streams in with the `.env` files it builds from `--env-from <commit>`: the deslop pass's container path. Run by sessions from the deployed copy, and by hand. |
 | `scripts/docker-lib.sh` | The Docker helpers `scripts/ab-probe.sh`, `scripts/deslop-run.sh` and `scripts/leftovers.sh` source, and the `harness.task` and `harness.session` labels the first two put on the containers they run and the probe image. |
@@ -139,8 +144,8 @@ every session.
 | `scripts/test-session-check.sh` | Runs the `scripts/session-check.sh` of its own tree in scratch repositories against the hidden-character scan's cases, one line per case. Run by hand only. |
 | `scripts/verify.sh` | Reports what bootstrap left behind. Run by hand. Reads the delivered copy at `$HARNESS_DIR`, `/opt/my-harness-wrapper` by default. |
 | `scripts/test-verify-diagrams.sh` | Runs the `diagrams kit` lines of its own tree's `scripts/verify.sh`, or of the one its argument names, with only stub commands and basic tools on `PATH`, and checks them, one line per check, within 60 s. It also compares `sanitize`, `cap` and two other text functions of that script with `tr`, `head`, `cut` and `grep`. Run by hand only. |
-| `scripts/test-verify-ecc-hooks.sh` | Runs the failed ECC hook step of its own tree's `scripts/verify.sh`, or of the one its argument names, on scratch session transcripts, and counts the processes it starts, one line per check. Run by hand only. |
-| `scripts/attribution-guard.sh` | Blocks a pull request, issue, comment, review or review reply body, or the message of a commit made on GitHub through a GitHub tool or `gh`, carrying a Claude Code attribution line or a block-class hidden character, and tells the session to resend a description the create call returns with an attribution line. Run by the `PreToolUse` and `PostToolUse` hooks `config/settings.json` registers. |
+| `scripts/test-verify-ecc-hooks.sh` | Runs the ECC hook command step and the failed ECC hook step of its own tree's `scripts/verify.sh`, or of the one its argument names, on scratch hook files and session transcripts, and counts the processes it starts, one line per check. Run by hand only. |
+| `scripts/attribution-guard.sh` | Blocks a pull request, issue, comment, review or review reply body, the message of a commit made on GitHub through a GitHub tool or `gh`, or the text of a release, gist or discussion written through `gh`, carrying a Claude Code attribution line or a block-class hidden character, and tells the session to resend a description the create call returns with an attribution line. Run by the `PreToolUse` and `PostToolUse` hooks `config/settings.json` registers. |
 | `scripts/test-attribution-guard.sh` | Runs the attribution guard in its own tree against a fixed set of cases, the hidden-character cases among them, directly and through the `PreToolUse` hook the tree's `config/settings.json` registers, one line per case. Run by hand only. |
 | `scripts/test-web-guidance-gate.sh` | Runs the Modern Web Guidance gate of its own tree in scratch repositories against a fixed set of cases, directly and through the `PreToolUse` hook `plugins/my-harness/hooks/hooks.json` registers, one line per case. Run by hand only. |
 | `scripts/test-pr-comment-rules.sh` | Checks the `my-harness:pull-request-comments` skill and the Pull request comments section of a `config/CLAUDE.md`, its own tree's unless arguments name others, for the subscription, the 30-minute check, the rules issue #113 adds and the cloud and local paths issue #111 adds, one line per check. Run by hand only. |
@@ -153,11 +158,12 @@ every session.
 | `scripts/test-labels.sh` | Runs the `scripts/labels.sh` of its own tree with a stub `gh`, one line per case. Run by hand only. |
 | `scripts/adr-check.sh` | Checks the decision records a pull request adds or changes, the layout of `docs/adr/`, the index and, where given, the first line of the pull request's body, and with `--approved` that the records are approved, one line per check. Run by sessions from the deployed copy, and by hand. |
 | `scripts/test-adr-check.sh` | Runs the `scripts/adr-check.sh` of its own tree on scratch repositories, one line per case. Run by hand only. |
+| `scripts/test-private-details.sh` | Checks the rule on confidential and personal information in a `config/CLAUDE.md`, its own tree's unless an argument names another, and that no tracked Markdown file of its tree outside `docs/adr/` and the evals holds a mail address, an absolute home path, an id or a key with a known prefix, one line per check. Run by hand and by the A/B probe. |
 | `scripts/test-decision-record-rules.sh` | Checks a `config/CLAUDE.md`, its own tree's unless an argument names another, the `decision-records` skill with its templates and the `task-delegation` skill for the decision record rules issue #199 adds, the same `config/CLAUDE.md` and the `edit-russian-technical-text` skill for the gender-neutral wording rule, that no ADR under its tree's `docs/adr/` names the person who runs the harness by a noun, and that none holds a mail address, an absolute home path, a session, thread or message id, or a key with a known prefix, one line per check. Run by hand only. |
 | `scripts/test-experiment-template.sh` | Runs the `repository-setup` skill's Python experiment template on a fixture project, one line per case. Needs Python with `hydra-core` and `python-dotenv`, and skips every case without them. Run by hand only. |
 | `scripts/test-repository-templates.sh` | Checks that every template the `repository-setup` skill or `docs/repository-layouts.md` names exists, and runs the template probe checks and architecture test on fixtures, one line per case. Run by hand only. |
 | `.github/labels.json` | This repository's label families, in the schema `scripts/labels.sh` reads. |
-| `scripts/test-install-settings.sh` | Runs the settings merge programs of its own tree's `scripts/install-local.sh` and `scripts/bootstrap.sh`, and the `settings_carries` function of its `scripts/verify.sh`, on sample live files. It checks that existing allow and deny entries survive, that each delivered entry is added once, that a second run changes nothing, that a shape that is not an array fails, that `verify.sh` passes a live list with extra entries and fails one missing a delivered entry, and that it passes the `env` both merges write and fails one with another value, one line per check. Three optional arguments name other copies of the three scripts. Run by hand only. |
+| `scripts/test-install-settings.sh` | Runs the settings merge programs of its own tree's `scripts/install-local.sh` and `scripts/bootstrap.sh`, and the `settings_carries` function of its `scripts/verify.sh`, on sample live files. It checks that existing allow and deny entries survive, that each delivered entry is added once, that a second run changes nothing, that a shape that is not an array fails, that `verify.sh` passes a live list with extra entries and fails one missing a delivered entry, that it passes the `env` both merges write and fails one with another value, and that `verify.sh` prints no live value a check fails, one line per check. Three optional arguments name other copies of the three scripts. Run by hand only. |
 | `scripts/test-hook-forwarding.sh` | Runs the `git-hooks/` of its own tree in scratch repositories through six `core.hooksPath` cases, six commit-message cases and the hidden-character cases C1 to C11 and F1 to F22, one line per case. Run by hand only. |
 | `scripts/plugin-inventory.sh` | Prints each hook, MCP server, command, agent and skill a plugin directory registers. Run by hand before a row is added to `config/plugins.tsv`. |
 | `scripts/test-governance-guard.sh`, `scripts/test-denial-log.sh`, `scripts/test-plugin-inventory.sh` | Check the governance guard, the denial log and the plugin inventory, one line per check. No model call. |
