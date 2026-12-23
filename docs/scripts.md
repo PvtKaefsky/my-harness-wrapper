@@ -1436,9 +1436,17 @@ script's own `FAIL` lines included.
 
 `sanitize` turns newlines into spaces, and other C0 controls and DEL into `?`.
 Characters are replaced rather than deleted, so the observation is not silently
-altered. The range is C0 plus DEL only, because `tr -c '[:print:]'` would mangle
-multi-byte UTF-8. Both `tr` calls run under `LC_ALL=C`, so those byte ranges
-mean what they say.
+altered. The range is C0 plus DEL only, so multi-byte UTF-8 stays whole.
+
+`sanitize` and three functions beside it do their work in bash and start no
+program. The first three set `LC_ALL=C`, so they work on bytes.
+
+| Function | Result |
+| --- | --- |
+| `sanitize` | The text with its control bytes replaced, as above. |
+| `cap` | The first 120 bytes of the first line. |
+| `lower` | The text with the 26 ASCII letters lowercased. |
+| `line_count` | The number of lines. |
 
 These values pass through it:
 
@@ -1446,9 +1454,8 @@ These values pass through it:
 | --- | --- |
 | git | the contrast `user.email`, each `git var` ident and the pair it is compared against, each `*.gpgsign` read, the global `core.hooksPath` values, the `core.hooksPath` read and its canonical form, each hook-check commit's stderr line, the `status --porcelain` entries, git's first stderr line from that status, the top-level path, and the branch |
 | `env/setup.sh` | the matched `export` lines, and an export value outside `[0-9A-Za-z._-]` |
-| the settings files | the delivered key list, both settings probes, the carrying state, the live `env.HARNESS_DIR`, and the live `env.GIT_CONFIG_*` triple and its canonical form |
+| the settings files | the delivered key list, the comparison state with its delivered values, and the live `env.HARNESS_DIR` and the path of the live `env.GIT_CONFIG_*` triple where they match |
 | the manifest | `local_checkout` |
-| the hook commands | each guard check's stderr |
 | the CLI | the plugin id list, each `installPath` and the path converted from it, and each plugin's `enabled` values and installed version |
 | a delivered plugin's `plugin.json` | its `version` |
 | `config/plugins.tsv` | each plugin id on the lines `plugin_enabled_check` and `plugin_version_check` print, and the plugin directory and manifest paths built from it |
@@ -1459,6 +1466,19 @@ A version value inside `[0-9A-Za-z._-]` needs no pass, holding no control byte
 by construction. Every other printed value goes out without passing through it,
 some git output among them. That is a known gap, not a finding that the others
 are safe.
+
+### Live values of the settings file
+
+`verify.sh` prints a value the live `settings.json` holds in two cases only: an
+`env.HARNESS_DIR` that resolves to the repository under test, and the
+`env.GIT_CONFIG_*` triple where it passes its check. Every other line about a
+live value names its state, such as `absent`, `as expected` or `differs`, and
+the delivered or expected value. Text a live hook command writes to stderr is
+counted in lines and not printed. While the triple fails, git's output is not
+printed either, since git repeats the triple's values in its messages.
+
+In a cloud session that exports `GIT_CONFIG_*`, the `core.hooksPath` line still
+prints that path, which git reads from the environment.
 
 ### Resolving the config directory
 
@@ -1491,8 +1511,8 @@ printed predicate names those steps. Where `cygpath` is absent, it is
 
 `readlink -f` does not expand 8.3 short names, and `cygpath -u` maps a
 `%TEMP%` path to `/tmp`, so without the last step those forms of one directory
-compare unequal. Non-ASCII letters are compared case-sensitively: `tr` runs
-under `LC_ALL=C`. A side that does not resolve yields nothing, and each
+compare unequal. Non-ASCII letters are compared case-sensitively, since `lower`
+changes ASCII letters only. A side that does not resolve yields nothing, and each
 comparison keeps its own differing defaults. The `cygpath` steps take `--`
 before the path. The printed canonical values pass through `sanitize`.
 
@@ -1749,42 +1769,71 @@ any entries of its own. The rest of `permissions` is tested as every other key
 is. `scripts/test-install-settings.sh` runs `settings_carries` on a live list
 with extra entries and on one missing a delivered entry.
 
-The comparison reports a named state, not an exit status: `carries`, `does not
-carry`, absent from the live or the delivered file, a non-object top level on
-either side, or a document count other than one. A `jq` that could not run at
-all is reported as not determined. An absent file and a file holding no valid
-JSON both make the slurping `jq -s` exit 2 with no output, so both reach that
-state; the `test -f` line printed above separates them.
+The comparison reports a named state, not an exit status. Any state but
+`carries` is `FAIL settings.<key>`, whose line ends with the state and prints no
+live value.
 
-Both sides go through one `jq` program reporting three states: a top level that
-is not an object, a key absent, and a key present with its value. That program
-supplies the value printed on a failure, not the verdict. Its `jq -S` sorts
-object keys recursively so the printed value is stable between runs.
+| State | Meaning |
+| --- | --- |
+| `carries` | The live value carries the delivered one. |
+| `does not carry: <entries>` | Each missing or differing entry, joined by `; `. |
+| `absent from the live file, expected <value>` | The live file lacks the key; the value is the delivered one. |
+| `absent from the delivered file` | The delivered file lacks the key. |
+| `live top level is <type>`, `delivered top level is <type>` | The file holds no JSON object. |
+| `live file holds <n> JSON documents`, `delivered file holds <n> JSON documents` | The file holds a number of documents other than one. |
+| `not determined (jq exit=2)` | `jq` could not run, or could not open or parse one of the files. |
+
+| Entry | Meaning |
+| --- | --- |
+| `<key>.<name> is missing, expected <value>` | The live object lacks a member of the delivered one. |
+| `<key>.<name> differs, expected <value>` | The live member does not carry the delivered one. A nested difference is named by the direct member of the key that holds it. |
+| `permissions.allow entry <rule> is missing`, `permissions.deny entry <rule> is missing` | The live list lacks a delivered rule. |
+| `<key> differs, expected <value>` | The delivered value is not an object. |
+
+An absent file and a file `jq` cannot parse both read `not determined`; the
+`test -f` line printed above separates them. A delivered file that starts with a
+byte order mark reads `not determined` too.
 
 The verdict's key-order independence comes from `jq`'s own structural equality
 inside the carrying test, which holds without `-S`: `{a:1,b:2} == {b:2,a:1}` is
 true. Arrays keep their order under that equality, which this comparison needs:
 `hooks.UserPromptSubmit` is an array whose order decides which hook runs first.
 
-A key absent from `config/settings.json` fails as a repository fault. A key
-absent from the live file, or holding a different value, fails with both sides
-printed.
+`settings_probe` reads the delivered file only, to confirm that the key has a
+value there. A key it does not find fails as a repository fault, and the live
+file is not compared.
 
-Each file is slurped by its own `jq -c -s .`, read as a positional argument,
-into its own array, and the two arrays are piped into the comparing `jq` as two
-inputs. A file that does not yield exactly one JSON document is reported as that
-state. Reading both files into one array aligns them by position, and a live
-file holding two documents then displaces the delivered one out of the compared
-slot. `--slurpfile` is not used: `jq.exe` on Windows cannot open a path carrying
-non-ASCII characters through it, and opens the same path given as a positional
-argument.
+`settings_carries` starts one `jq`, which reads the live file, standard input and
+the delivered file in that order, each as a positional argument. Standard input
+holds the one document `"next file"`, and the last such document separates the
+two files, so a live file that holds several documents, or that text, does not
+displace the delivered one. `--slurpfile` is not used: `jq.exe` on Windows cannot
+open a path carrying non-ASCII characters through it, and opens the same path
+given as a positional argument.
 
 `jq.exe` on Windows ends each output line with CRLF. The delivered key list and
 the plugin id list have every CR removed before they are split into lines.
 
-`settings_probe`, which supplies the displayed value, still emits one line per
-document, so for such a file the displayed value is each document's probe in
-turn. The state named beside it says how many documents were found.
+### The ECC hook check
+
+`ecc_hooks_check` reports ECC hooks that failed with a `SyntaxError` in recent
+sessions. It runs after the checks on `config/plugins.tsv`, reads what the
+session transcripts recorded, and runs no hook. It names no cause.
+
+| Step | Detail |
+| --- | --- |
+| Files | Regular files named `*.jsonl` under `projects/` in the config directory, changed in the last 24 hours. A `projects/` that is a symbolic link is read, and no link below it is followed. |
+| Records | JSON records of the last 24 hours whose attachment has the type `hook_non_blocking_error`, `SyntaxError` in `stderr`, and `resolve-ecc-root` in `command` or `stderr`. The same text quoted in a message does not count. |
+| Processes | At most five, whatever the number of transcripts. |
+
+| Outcome | Line |
+| --- | --- |
+| At least one record | `FAIL ECC hooks: expected no ..., actual <n> sessions, <n> records, CLI <versions>, the newest at <time>; <n> transcripts read`, also where some transcripts could not be read |
+| No record, and a transcript or a step that could not be read | `NOTE ECC hooks that failed ... -> not determined (exit=<n>), ...`, which does not set the exit status |
+| No record | `ECC hooks that failed ... -> none, <n> transcripts read`; an absent `projects/` gives `0 transcripts read` |
+
+A CLI version that does not match `^[0-9A-Za-z.+-]{1,32}$` prints as `unknown`.
+A failed hook whose record does not hold `resolve-ecc-root` is not found.
 
 ### The deployed copy's state
 
@@ -2029,6 +2078,11 @@ Under local delivery, two checks run first:
 | `git config --global --get-all core.hooksPath` | No value resolves through `canon_path` to `<repo>/git-hooks`, and the read exits 0 or 1 | `FAIL global core.hooksPath` |
 | `env.GIT_CONFIG_COUNT`, `env.GIT_CONFIG_KEY_0` and `env.GIT_CONFIG_VALUE_0` in the live `settings.json` | They read `1`, `core.hooksPath`, and a value resolving through `canon_path` to `<repo>/git-hooks` | `FAIL settings git hooks triple` |
 
+The triple's `jq` line prints its three values where they pass. Otherwise it
+and the `FAIL` line print the expected values, and for each of the three keys
+`as expected`, `differs` or `absent`, or the state of a live file that is not one
+readable JSON object.
+
 Every git command after them, the commit checks included, runs with the
 triple's three values from the live file in its environment where all three are
 present, and with the three variables unset otherwise. The values come from the
@@ -2039,10 +2093,12 @@ environment `verify.sh` has.
 The effective `core.hooksPath` is read inside the repository under test, gated
 on the same `rev-parse` probe, and compared with `<repo>/git-hooks` through
 `canon_path`. A relative value resolves against the directory `verify.sh` runs
-in. The read line prints the value and its canonical form, or `unset (git
-exit=1)`, `unreadable (git exit=N)`, `present with empty value`, or `repo
-unreadable`; under local delivery it names the triple it ran under, or that the
-live file carries none. Anything but a match is `FAIL core.hooksPath`.
+in. The read line prints the value and its canonical form, or
+`unset (git exit=1)`, `unreadable (git exit=N)`, `present with empty value`, or
+`repo unreadable`; under local delivery it names the triple it ran under, or
+that the live file carries none. While the triple fails,
+`as expected, not shown` or `differs, not shown` stands in place of the value
+and its canonical form. Anything but a match is `FAIL core.hooksPath`.
 
 The read is effective, not `--global`, as for the signing keys. It does not
 show what another repository reads: in the cloud, a repository whose own config
@@ -2066,17 +2122,20 @@ which a role's environment pair still outranks.
 | `a repository's own pre-commit hook exiting 1` | `verify.sh forwarding case`, after `verify.sh` writes an executable `.git/hooks/pre-commit` that prints `verify.sh: the repository's own pre-commit hook ran` and exits 1 | `git commit --allow-empty -F` exits non-zero and its stderr carries that line |
 | `a repository whose own core.hooksPath names its pre-commit hook exiting 1` | `verify.sh local hooks path case`, after `verify.sh` writes an executable `.githooks/pre-commit` that prints `verify.sh: the pre-commit hook in the repository's own core.hooksPath ran` and exits 1, and sets the repository's local `core.hooksPath` to `.githooks` | `git commit --allow-empty -F` exits non-zero and its stderr carries that line, not the previous case's |
 
-Each case prints `git commit through the effective core.hooksPath, <case> ->
-exit=N [<line>]`, the line being the first stderr line carrying the case's
-marker, else the first carrying `harness `, else the first stderr line, cut to
-120 bytes. A failing case is `FAIL commit-msg hook, <case>` for the first two
+Each case prints
+`git commit through the effective core.hooksPath, <case> -> exit=N [<line>]`,
+the line being the first stderr line carrying the case's marker, else the first
+carrying `harness `, else the first stderr line, cut to 120 bytes. While the
+triple under "The hooks path" fails, `<line>` is
+`output not shown while the GIT_CONFIG_* triple fails`, in every case and for a
+failed setup. A failing case is `FAIL commit-msg hook, <case>` for the first two
 and `FAIL hook forwarding, <case>` for the last two. The fourth case's value is
 relative, so it also tests that forwarding resolves it against the hook's
 working directory. In the cloud the repository's value overrides the global one
 and git runs `.githooks/pre-commit` directly, so the case passes without
-forwarding. Where `mktemp -d`, `git
-init`, `git add`, a hook write or the `git config` write fails, the cases after
-it print `not run` with that cause and fail. The directory is then removed, and
+forwarding. Where `mktemp -d`, `git init`, `git add`, a hook write or the
+`git config` write fails, the cases after it print `not run` with that cause and
+fail. The directory is then removed, and
 `rm -rf <temporary repository> -> exit=N` printed; a non-zero exit is
 `FAIL commit-msg hook cleanup`.
 
@@ -2090,6 +2149,14 @@ scratch install on Windows ran the whole of `verify.sh` in about 8 seconds. On
 the machine the `core.hooksPath` lookup timings above come from, a scratch
 install ran it in about 40 seconds, against about 35 seconds for the tree
 before the lookup and the fourth case.
+
+| Run of the whole script | `49cc2ac` | Later revision |
+| --- | --- | --- |
+| Seconds on one Windows machine, four back-to-back pairs, 2026-12-23 | 29.5, 28.2, 32.6, 30.6 | 23.9, 24.2, 23.9, 23.4 at `467c825` |
+| Processes in a Linux cloud container, counted with `strace`, 2026-12-22 | 1,238 | 817 at `4496f43` |
+
+Other load on that Windows machine moves the times, so they compare only within
+a pair: another set took 36.9 to 47.2 seconds at `49cc2ac`.
 
 ## scripts/session-check.sh
 
@@ -2322,8 +2389,8 @@ session carries the hook, whatever it has attached.
 
 ## scripts/attribution-guard.sh
 
-Blocks a pull request, issue, comment, review or review reply body, or a commit
-a GitHub tool makes, carrying a
+Blocks a pull request, issue, comment, review or review reply body, or the
+message of a commit made on GitHub through a GitHub tool or `gh`, carrying a
 Claude Code attribution line, and reports one that a pull request create call
 returns. Run by the `PreToolUse` and `PostToolUse` hooks `config/settings.json`
 registers, which pass the hook input to it on stdin as JSON. The `PreToolUse`
@@ -2354,38 +2421,37 @@ among them, takes the `PreToolUse` path this table describes.
 
 | `tool_name` | What is scanned |
 | --- | --- |
-| `Bash` | The command, and every file it passes as a body, where the command runs `gh pr create`, `gh pr edit`, `gh pr comment`, `gh pr review`, `gh issue create`, `gh issue edit`, `gh issue comment`, or `gh api` against an endpoint carrying `/pulls` or `/issues`. Any other command is left alone. |
+| `Bash` | The command, and every file it passes as a body, where the command holds a write "The `gh` writes" below lists. Any other command is left alone. |
 | `mcp__github__push_files`, `mcp__github__create_or_update_file`, `mcp__github__delete_file`, `mcp__github__merge_pull_request`, `mcp__github__enable_pr_auto_merge` | Every string in `tool_input`, at any depth, except file contents: a `content` key at the top level and in each object of a `files` array. A document whose contents quote the footer stays writable. An input carrying no message, as `enable_pr_auto_merge`'s may, passes. |
 | Anything else | Every string in `tool_input`, at any depth. |
 
-A body file is taken from five token forms: `--body-file <path>`,
-`--body-file=<path>`, `-F <name>=@<path>` for any field name,
-`body=@<path>` after any flag spelling, and `--input <path>` or
-`--input=<path>`, the file `gh api` sends as the request body. A field named
-anything but `body` is recognised only after `-F`. An `--input` file is
-scanned as raw text and, where `jq` parses it as JSON, also as every string
-value it holds, decoded, as `jq -r '.. | strings'` returns them, so a
-trailer written as `\n` inside a JSON string starts a line. A leading UTF-8
-byte order mark is removed before the decoded scan. An `--input` file
-over 1 MiB, or one whose first non-blank character is `{` or `[` and that `jq`
-cannot parse, exits 2 with `attribution-guard: --input file <path> <cause>, so
-the body was not checked.` on stderr. Any other `--input` file `jq` cannot
-parse is scanned as raw text only.
+A body file is taken from these token forms: `--body-file <path>`,
+`--body-file=<path>`, `-F <name>=@<path>` and `--field <name>=@<path>` for any
+field name, `-F<name>=@<path>` and `--field=<name>=@<path>` among their
+spellings, `body=@<path>` after any flag spelling, and `--input <path>` or
+`--input=<path>`, the file `gh api` sends as the request body. An `--input` file
+is scanned as raw text and, where `jq` parses it as JSON, also as every string
+value it holds, decoded, as `jq -r '.. | strings'` returns them, so a trailer
+written as `\n` inside a JSON string starts a line. A leading UTF-8 byte order
+mark is removed before the decoded scan. An `--input` file over 1 MiB, or one
+whose first non-blank character is `{` or `[` and that `jq` cannot parse,
+exits 2 with
+`attribution-guard: --input file <path> <cause>, so the body was not checked.`
+on stderr. Any other `--input` file `jq` cannot parse is scanned as raw text
+only.
 
-In a command that runs `gh pr create`, `gh pr edit`, `gh pr comment`,
-`gh pr review`, `gh issue create`, `gh issue edit` or `gh issue comment`, `-F`
-is the short form of `--body-file`,
-and the argument after it is taken as a body file in three spellings:
-`-F <path>`, `-F=<path>` and `-F<path>`. `gh` 2.101.0 accepts all three on both
-`gh pr` commands, and accepts `-F` clustered behind another short flag on
-`gh pr create`, as in `-dF<path>`. `gh` 2.63.2 opens the named file as the body
-for all three spellings on each of the three `gh issue` commands. `gh` 2.89.0
-lists `-b, --body` and `-F, --body-file` for both `gh pr comment` and
-`gh pr review`. The guard covers the three spellings and not
+In a command that runs one of the `gh pr` or `gh issue` writes, `-F` is the
+short form of `--body-file`, and the argument after it is taken as a body file
+in three spellings: `-F <path>`, `-F=<path>` and `-F<path>`. `gh` 2.101.0
+accepts all three on both `gh pr` commands, and accepts `-F` clustered behind
+another short flag on `gh pr create`, as in `-dF<path>`. `gh` 2.63.2 opens the
+named file as the body for all three spellings on each of the three `gh issue`
+commands. `gh` 2.89.0 lists `-b, --body` and `-F, --body-file` for both
+`gh pr comment` and `gh pr review`. The guard covers the three spellings and not
 the clustered one. A `-F` token is recognised only at the start of the command
-or after whitespace. One run of surrounding quotes is stripped from the
-path. A path that is not a readable regular file is skipped. The first mebibyte
-of the file is scanned.
+or after whitespace. One run of surrounding quotes is stripped from the path. A
+path that is not a readable regular file is skipped. The first mebibyte of the
+file is scanned.
 
 The match is case-insensitive, against the pattern in
 `git-hooks/lib/attribution.ere`, which the `commit-msg` hook also reads; "The
@@ -2410,30 +2476,63 @@ fails closed with the pattern failure.
 | Nothing matched, and no warn-class character | 0 | None. |
 | Input that is not a JSON object, carries no `tool_name`, or arrives with no `jq` on `PATH` | 0 | None. |
 
-Scoping the `Bash` branch to pull request, issue, comment and review writes
-keeps documentation quoting the footer writable. A `grep` for the footer text, or a `gh issue list`
-searching for it, is not such a write, and is not scanned. A `gh api` read
-against a `/pulls` or `/issues` endpoint is scanned like a write, so one whose
-command carries the pattern is blocked.
-
 A matched line goes to stderr through the same control-byte replacement
 `scripts/verify.sh` uses, so a body carrying ESC or CR cannot rewrite the line
 an operator reads. The line printed is a line of the body or of a body file, so
 a body file the command names by mistake can put one of its lines in front of
 the session.
 
-These paths reach a pull request, issue, comment, review or reply body without
-being scanned. Each is accepted, not handled.
+### The `gh` writes
+
+| Command | Counts as a write |
+| --- | --- |
+| `gh pr` | `create`, `new`, `edit`, `comment`, `review`, `close`, `reopen`, `merge` and `revert` |
+| `gh issue` | `create`, `new`, `edit`, `comment`, `close` and `reopen` |
+| `gh api` with `/pulls` or `/issues` in the command | always |
+| `gh api` with `/contents/`, `/git/commits` or `/merges` in the command | where a `gh api` call carries `-X` or `--method` with `POST`, `PUT`, `PATCH` or `DELETE`, or `-f`, `-F`, `--field`, `--raw-field` or `--input` |
+
+The program is `gh` or `gh.exe`, bare or at the end of a path, quoted or not.
+For `gh pr` and `gh issue`, `-R <repo>` or `--repo <repo>` may stand before the
+group or the subcommand. A `gh api` call ends at a `|`, `;`, `&` or newline
+outside quotes and substitutions.
+
+A backslash at the end of a line, before LF or CRLF, joins that line to the next
+in the text the write check and the file names are read from. `awk` joins the
+lines, and where it fails, the command is read as written. The body is always
+scanned in the command as written.
+
+The guard unsets every variable it assigns before its first assignment, so a
+variable of the same name inherited as exported does not reach the programs it
+starts, where a value over 128 KiB would stop them on Linux.
+
+This scope keeps documentation quoting the footer writable. A `grep` for the
+footer text, a `gh issue list` searching for it, and a `gh api` read of
+`/contents/`, `/git/commits` or `/merges` are no writes, and are not scanned.
+These reads are scanned like a write, so one whose command carries the pattern
+is blocked:
+
+| Read | Why |
+| --- | --- |
+| A `gh api` read against a `/pulls` or `/issues` endpoint | The path alone makes it a write. |
+| `gh api .../contents/... -X GET -f ref=main \| grep '<footer>'` | Any `-f` makes it a write. |
+| A `gh api` read of those three paths whose line ends in two backslashes, before a line that holds a field flag | The line's last backslash is taken for a continuation. |
+
+### The paths not scanned
+
+These paths reach a pull request, issue, comment, review or reply body, or a
+commit message, without being scanned. Each is accepted, not handled.
 
 | Path | Why it is missed |
 | --- | --- |
 | `--body "$(cat notes.md)"`, or any other shell substitution | The hook receives the command before the shell expands it, so the body text is not in what it reads. |
 | `curl`, `wget` or a script posting to `/repos/<owner>/<repo>/pulls` or `/issues` | None of `gh pr`, `gh issue` or `gh api` appears in the command, so the command is not classified as a write. |
-| `gh api graphql` mutating a pull request or an issue | The endpoint is `/graphql`, and the classifier requires `/pulls` or `/issues`. |
-| A commit message sent through `Bash`: `gh pr merge --subject` or `--body`, or `gh api` against `/contents/` or `/git/commits` | None of these is classified as a write, so the command is not scanned. |
+| `gh api graphql` | The endpoint is `/graphql`, which is not among the paths of a write. |
+| `gh release create --notes`, and a commit comment through `gh api .../commits/<sha>/comments` | Neither is among the writes. |
+| A subcommand word split in its middle, as in `cre\`, a newline, `ate` | A joined line gets a space where the backslash stood. |
+| A write to `/contents/`, `/git/commits` or `/merges` whose flag is in quotes, as in `'-f'`, or follows a `$'...'` string that holds an escaped apostrophe | The flag is not recognised, so the call reads as a read. |
+| Where `awk` fails, a write to those three paths whose first flag starts a continued line | The lines are not joined, so the call ends before the flag. |
 | A body-file path carrying a space | The path is read up to the first space, and the truncated path is then skipped as unreadable. |
 | A body file past its first mebibyte | Only the first mebibyte is read. |
-| A `--body-file` flag and its path on different lines of a continued command | Each token form is matched within one line. |
 | A `Co-Authored-By:` or `Claude-Session:` trailer written inside a one-line command, as in `--body $'x\n\nCo-Authored-By: ...'` | The trailer alternatives are anchored at a line start, and the command text carries `\n` literally, so the trailer starts no line. |
 | `-F` clustered behind another short flag, as in `-dF <path>` or `-dF<path>` | Only a `-F` token standing alone is recognised. |
 | A body read from standard input, `-F -`, `--body-file -` or `--input -` | The path `-` is not a regular file, so it is skipped. |
@@ -2565,7 +2664,8 @@ Each exit 2 writes one line through `denial_log`, with `hook`
 Both assertions run the live command with the `HARNESS_DIR` a hook process
 would receive: the live `settings.json`'s `env.HARNESS_DIR` where it is a
 string, and unset otherwise, whatever the caller's own `HARNESS_DIR` holds. The
-`jq -r .env.HARNESS_DIR` line before them prints that value. A local install
+`jq -r .env.HARNESS_DIR` line before them prints that value where it resolves to
+the repository under test, and `absent` or `differs` otherwise. A local install
 missing that key therefore fails both assertions, as its hooks would find no
 guard. Where the value is present, it is compared against `REPO`,
 both through `canon_path`,
@@ -2598,8 +2698,9 @@ above. A guard that predates the `PostToolUse` path scans the clean
 Each of the two commands is then run on an input carrying no footer, and
 expected to exit 0: a `gh pr create` body for the `PreToolUse` command, and a
 `mcp__github__create_pull_request` response whose `body` carries no footer for
-the `PostToolUse` command. Any other exit is a `FAIL` naming that input, with
-the first line of the command's stderr, cut to 120 bytes. A command that exits 2 with the guard's
+the `PostToolUse` command. Any other exit is a `FAIL` naming that input. A
+failing check of either kind prints the command's exit code and the number of
+its stderr lines, not the text. A command that exits 2 with the guard's
 marker on every input passes the footer assertion and fails this one. The
 function `guard_clean_check` runs both. Where the command or the sample input
 is missing, it prints the same state the footer assertion prints, and fails
@@ -2689,6 +2790,13 @@ passed, and 1 otherwise.
 | Issue tool `body`, clean | A body with no footer | 0 |
 | `gh issue list` searching for the footer | A command carrying the footer that is not a write | 0 |
 | `gh issue commentary` with a body file carrying the footer | A subcommand name that only begins with `comment` | 0 |
+| `gh pr create --body`, `awk` fails | A command carrying the trailer, with an `awk` first on `PATH` that exits 127; passes on the marker `so the body was not checked` | 2 |
+| `added gh write, ...` | Each write of "The `gh` writes" with a `Co-Authored-By` trailer naming Claude and with the `Generated by` footer: the subcommands, `gh.exe`, a path, quotes, `-R` and `--repo`, each method and field flag, a substitution or a redirection before the flag, a body file or message file in each spelling, and continued lines, CRLF ones among them | 2 |
+| `added gh write, ...`, large | 900,000 bytes of quoted text before the fields, and 450,000 line continuations inside the command, each run under `timeout 10` | 2 |
+| `permitted neighbour, ...` | A command that carries both lines and is no write, such as a read of `/contents/` before an `echo` or `grep`, `gh pr view` and `gh pr closed`, or a write with a clean message | 0 |
+| `path not scanned, ...` | `gh release create --notes`, a commit comment and `gh api graphql`, each with the trailer | 0 |
+| `inherited <name>, ...` | `BODY`, `DECODED`, `STRIPPED`, `CMD` and `INPUT` one by one, then every name the guard assigns, exported before the run: a 300 KB body file, `--input` file, cloud reply and create response, clean | 0 |
+| `inherited <name>, ...`, attribution line | The same variables, and a 300 KB command, comment or matched line with the trailer | 2 |
 | `gh pr comment` and `gh pr review --comment`, `--body` and `-b` | A body ending in a `---` rule and the `Generated by` footer | 2 |
 | `gh pr comment` and `gh pr review --comment`, `--body-file <file>` and `-F <file>` | A body file ending in the `Generated by` footer | 2 |
 | `gh pr comment` and `gh pr review --comment`, `--body`, clean | A body with no footer | 0 |
@@ -2967,6 +3075,10 @@ runs in every session that loads the plugin, so the gate reaches cloud, local
 and Cowork sessions, where a hook in `config/settings.json` reaches only the
 first two.
 
+The gate turns `allexport` off and unsets every variable it assigns before its
+first assignment. An inherited variable of the same name therefore reaches no
+program it starts, where a value over 128 KiB would stop that program on Linux.
+
 ### What it gates
 
 | Tool | Gated call |
@@ -3112,6 +3224,14 @@ A `PreToolUse` hook of the `my-harness` plugin, with a 10-second timeout.
 record, with its bypasses and false blocks. Bash reads the hook input from
 stdin, and a cheap check in bash clears most calls before `jq` runs. Every
 other call goes to one `jq` program, which decides, and bash prints the result.
+The guard turns `allexport` off and unsets every variable it assigns before its
+first assignment, for the reason "plugins/my-harness/hooks/web-guidance-gate.sh"
+gives.
+
+The guard gives no verdict on a call it judges for longer than the hook's 10
+seconds. `docs/environment.md`, "Native governance controls", lists forms that
+take that long (issue #423) and states what Claude Code documents for such a
+call.
 
 | Event | Matcher in `hooks.json` |
 | --- | --- |
@@ -3168,9 +3288,10 @@ or `--null`, names that are not secret-like, each bare or in one pair of quotes,
 and redirections to plain targets. It ends at the end of the command, a
 newline, `;`, `|`, `)`, an `&` other than `&>`, or the quote or backtick that
 opened it. Every other `printenv` call is denied, among them one with no name,
-`$NAME`, a name split by quotes such as `GH_TO"KEN"`, `PATH $(...)`, a trailing
-`# comment`, a here-string, `xargs ... printenv`, and any command over 4,000
-characters. A bare `env` is denied. Both denials use the rule `B1-env-dump`.
+`$NAME`, a secret-like name split by quotes such as `GH_TO"KEN"`, `PATH $(...)`,
+a here-string, `xargs ... printenv`, and any command over 4,000 characters. A
+bare `env` is denied. Both denials use the rule `B1-env-dump`. The rule reads the
+command, its length included, as "Which text starts no command" states.
 
 ### B1 reads of a file equal to its example
 
@@ -3255,8 +3376,40 @@ Each B6 denial reads `governance-guard: B6 analysis thread write,
 The words are read with quotes and backslashes removed, and `$(...)` and
 backticks are read inside the segment that holds them, so `git com"mit"`,
 `bash -c "git push"`, `eval "git push"` and `git -C "$(pwd)" push` are denied.
+A forbidden command only named inside quotes is denied too, as in
+`grep -rn "gh pr merge" docs/`.
 `docs/environment.md`, "The control record for B6, an analysis thread's
 writes", lists the false denies and the bypasses.
+
+### Which text starts no command
+
+B1's environment dump rule and B6 read a `Bash` command after the text below is
+taken out. Every other rule, and B6's row on `my-harness/roles`, reads the
+command as written.
+
+| Part of the command | Reading |
+| --- | --- |
+| A single-quoted string | Its separators and its `$` start nothing. Its words stay. |
+| A double-quoted string with no `$(` and no backtick | Its separators start nothing. Its words and its `$` stay. |
+| The body of a heredoc whose delimiter is quoted, as in `<<'X'` | Not read. |
+| A comment | Not read. |
+
+So `grep -n 'env|printenv' docs/x.md` passes B1, and an analysis thread may run
+`grep -E "foo|$bar" file.txt`. A `$(...)` or backtick in a double-quoted string
+or in the body of any other heredoc still starts a command. `+=` is read as `=`.
+
+The command is read as written, whole or from the point named, where:
+
+| Case | Read as written |
+| --- | --- |
+| It names a program that runs a string: `sh`, `bash`, `zsh`, `dash`, `ash`, `ksh`, `csh`, `tcsh`, `fish`, `pwsh`, `powershell`, `cmd`, `eval`, `source`, `ssh`, `su`, `xargs`, `watch`, `parallel`, `trap`, `python`, `perl`, `ruby`, `php`, `node`, `awk`, `gawk`, `mawk`, `nawk`, `flock`, `docker` or `podman`, in any case, with a path, a version number or `.exe` too | the whole command |
+| It holds `$SHELL`, `${SHELL` or `${!SHELL`, in upper case and outside a single-quoted string | the whole command |
+| It holds `.` as a command word | the whole command |
+| It holds a construct the reading cannot follow, such as `((`, or a `case` inside `$(...)` | from that construct on |
+| It passes 40,000 characters, line breaks and heredoc bodies not counted | from the line that passes the limit, and from the start of a double-quoted string open before it |
+
+A program name in a comment or in the body of a quoted-delimiter heredoc does
+not count.
 
 ### Denial-log rules and command parsing
 
@@ -3274,9 +3427,9 @@ The guard replaces control characters, U+2028, U+2029, U+202A to U+202E and
 U+2066 to U+2069 with `?` in its output and in the logged fields. It cuts
 `matched` to 200 characters.
 
-A `Bash` command is split at `;`, `&`, `|`, parentheses, backticks, `$(` and
-newlines, and quotes become spaces. A read or write command counts only in
-command position. Each row below also counts as one.
+A command that is read as written is split at `;`, `&`, `|`, parentheses,
+backticks, `$(` and newlines, and quotes become spaces. A read or write command
+counts only in command position. Each row below also counts as one.
 
 | Construct | Detail |
 | --- | --- |
@@ -3322,14 +3475,15 @@ where the directory cannot be written.
 Reads the `MERGE=` line of `scripts/install-local.sh` and of
 `scripts/bootstrap.sh`, the installer's `first_line` function and the lines of
 its settings step that read and log the two permission lists and the two
-telemetry variables, and the
-`settings_carries` and `hook_run` functions of `scripts/verify.sh`, in its own
-tree. Its first, second and third optional
-arguments name another copy of each, in that order. It runs them with
-`config/settings.json` of its own tree as the delivered file, in a `mktemp -d`
-directory removed on exit. It prints one line per check, is run by hand only,
-and exits 0 only where every check passes. It exits 1 with `fail -> not run`
-where a `MERGE=` line or `settings_carries` is absent.
+telemetry variables, and the `settings_carries`, `settings_probe`, `sanitize`
+and `hook_run` functions and the settings comparison of `scripts/verify.sh`, in
+its own tree. It also runs `verify.sh` whole six times, on live settings of its
+own. Its first, second and third optional arguments name another copy of each,
+in that order. It runs them with `config/settings.json` of its own tree as the
+delivered file, in a `mktemp -d` directory removed on exit. It prints one line
+per check, is run by hand only, and exits 0 only where every check passes. It
+exits 1 with `fail -> not run` where a `MERGE=` line or `settings_carries` is
+absent.
 
 The sample live file holds `permissions.allow` `["Bash(ls:*)"]` and
 `permissions.deny` `["Bash(rm:*)", "Read(**/.env)"]`, the second deny entry
@@ -3362,12 +3516,23 @@ being one the delivered file also holds.
 | the log of a second run names nothing added | both lines of a second run end with `added=[]` |
 | the log of a failed merge reads missing and counts two failures | on a live `permissions.deny` that is a string, both lines read `added=missing` and the loop counts two failures |
 | verify passes a live permissions with extra entries | `settings_carries` prints `carries` for the first result |
-| verify fails a live deny list missing a delivered entry | it prints `does not carry` with `Read(**/*.pem)` removed from the live list |
-| verify fails a live allow list missing a delivered entry | it prints `does not carry` with the live `permissions.allow` set to `["Bash(ls:*)"]` |
+| verify fails a live deny list missing a delivered entry | it prints a `does not carry:` state with `Read(**/*.pem)` removed from the live list |
+| verify fails a live allow list missing a delivered entry | it prints a `does not carry:` state with the live `permissions.allow` set to `["Bash(ls:*)"]` |
 | verify passes the env the local merge writes | `settings_carries` prints `carries` for the first result's `env` |
 | verify passes the env the bootstrap merge writes | it prints `carries` for the `env` of bootstrap's result on the sample live file |
-| verify fails a live env with another nested model | it prints `does not carry` with the first result's `env.HARNESS_NESTED_MODEL` set to `x` |
-| verify keeps equality for an array under another key | it prints `does not carry` for a live `["a","b"]` against a delivered `["a"]` under the key `x` |
+| verify fails a live env with another nested model | it prints a `does not carry:` state with the first result's `env.HARNESS_NESTED_MODEL` set to `x` |
+| verify keeps equality for an array under another key | it prints a `does not carry:` state for a live `["a","b"]` against a delivered `["a"]` under the key `x` |
+| verify compares files under a folder with a non-ASCII name | it prints `carries` with a `jq` that refuses a non-ASCII `--slurpfile` path |
+| verify counts the documents of a file, five checks | an empty and a doubled live or delivered file, and a live file holding the text `"next file"`, each give the count of that file |
+| verify reads a live number without a final newline as the live file | the state is `live top level is number` |
+| verify gives no verdict on a broken live file, and the same for a missing one | `settings_carries` returns 2 |
+| verify names a missing or differing entry, seven checks | the `FAIL` line names the entry with its delivered value, for `env`, both `permissions` lists, a number, a nested difference and an absent key, and holds no live value |
+| verify gives only the state of a live file that is cut off, and the same for an array | the `FAIL` line holds the state and no live value |
+| a verify run on wrong live settings, eleven checks | each line on `env`, `HARNESS_DIR`, the hook commands, the triple, `core.hooksPath` and the commits names a state, an exit code or a line count, and no invented value is printed |
+| a verify run on settings with no triple and a hook command that repeats itself, six checks | the triple reads `absent`, and each guard check prints `exit=3, 1 lines on stderr, not shown` |
+| a verify run on a cut off live file, three checks | the triple's lines name the state of the file, and no value is printed |
+| a verify run on matching settings, two checks | the triple's values and `HARNESS_DIR` are printed |
+| a verify run on a wrong `GIT_CONFIG_COUNT`, and on a wrong `GIT_CONFIG_KEY_0`, two checks each | the line names that key alone as `differs`, and does not print its value |
 | the denial log during `scripts/verify.sh`, two checks | the guard run directly on a footer writes one line, and through `hook_run` it denies and writes none |
 
 ## scripts/test-orchestrator-rules.sh
@@ -3658,7 +3823,7 @@ Runs `plugins/my-harness/hooks/web-guidance-gate.sh` of its own tree against a
 fixed set of cases, directly and through the `PreToolUse` command and matcher of
 the tree's `plugins/my-harness/hooks/hooks.json`. It is run by hand only.
 
-It builds seven directories under a `mktemp -d` directory, removed on exit,
+It builds nine directories under a `mktemp -d` directory, removed on exit,
 with `GIT_CEILING_DIRECTORIES` set to that directory.
 
 | Directory | Contents |
@@ -3670,6 +3835,8 @@ with `GIT_CEILING_DIRECTORIES` set to that directory.
 | `j2` | a git repository tracking only `templates/index.html.j2` |
 | `js` | a git repository tracking only `server.js` and `app.ts` |
 | `nogit` | no repository |
+| `big` | a git repository whose index lists long paths |
+| `huge` | the index of `big` with 2,600 more paths, a listing over 128 KiB |
 
 `CLAUDE_PLUGIN_DATA` names a `data` directory there. A case runs with
 `DISABLE_TELEMETRY=1` in the gate's environment unless it is a telemetry case,
@@ -3725,6 +3892,9 @@ The script exits 0 where every case and check passed, and 1 otherwise.
 | `env npx` in `py` | denied |
 | `git clone https://github.com/GoogleChrome/modern-web-guidance` in `py` | allowed |
 | `ls` | allowed |
+| `inherited variable <name> exported, ...`: `INPUT`, `CMD`, `seg` or `SHELLOPTS=allexport`, `npx` with a 300 KB comment | denied |
+| `inherited variable files exported, ...`, Skill in a web repository whose file list is over 128 KiB | allowed |
+| `inherited variables, every word of the gate exported, ...`, both of these calls | denied, allowed |
 | Input that is not valid JSON | exit 0 with the unreadable-input line |
 | `npx` in `py`, through the plugin hook | denied |
 | `npx` in `web`, through the plugin hook | allowed |
@@ -3751,7 +3921,7 @@ labels.sh apply issue <n> [--file FILE] [--repo OWNER/REPO] [--add LABEL]... [--
 | --- | --- |
 | `--file FILE` | The label file. Default: `.github/labels.json` under `git rev-parse --show-toplevel`. |
 | `--repo OWNER/REPO` | Exported as `GH_REPO` for every `gh` call. It must match `^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$`, with a repository name other than `.` and `..`. Default: `gh`'s repository for the current directory. |
-| `--areas` | `apply pr` only. Adds the area labels the paths of `gh pr diff <n> --name-only` map to, and removes the item's other labels of the family that has `paths`. Where no family has `paths`, it removes none. |
+| `--areas` | `apply pr` only. Adds the area labels the paths of the files the pull request changes map to, and removes the item's other labels of the family that has `paths`. Where no family has `paths`, it removes none. |
 | `--add LABEL` | `apply` only, repeatable. A label to add. |
 | `--remove LABEL` | `apply` only, repeatable. A label to remove where the item carries it, listed in the file or not. |
 
@@ -3780,59 +3950,99 @@ eight `review/`, `probe/` and `orchestration/` labels): 34 listed labels.
 
 ### sync
 
-`sync` reads the repository's labels with `gh label list --limit 1000 --json
-name,color,description`. For each listed label, names compared
-case-insensitively, it creates a missing one with `gh label create`, updates
-one whose colour or description differs with `gh label create --force`, and
-leaves an equal one. It never edits or deletes a label the file does not list,
-and never deletes a label.
+`sync` runs the workflow scan on the default branch, then goes through the
+listed labels. Names are compared case-insensitively. It creates a missing
+label, updates one whose colour or description differs, and leaves an equal
+one. It never edits or deletes a label the file does not list, and never
+deletes a label.
 
 ### apply
 
-`apply` reads the item's labels with `gh pr view <n> --json
-labels,headRefOid,baseRefName` or `gh issue view <n> --json labels`. A label
-to add must be listed in the file or match a pattern. A missing one is created
-first; where creation fails, the label is refused and the labels that exist are
-still applied. Adding a label of a `single` family removes the item's other
-labels of that family; a second label of one `single` family in one call is
-refused, and a refused removal of a sibling refuses the added label. One `gh
-pr|issue edit` call applies every addition and removal.
+A label to add must be listed in the file or match a pattern. A missing one is
+created first; where creation fails, the label is refused and the labels that
+exist are still applied. Adding a label of a `single` family removes the item's
+other labels of that family; a second label of one `single` family in one call
+is refused, and a refused removal of a sibling refuses the added label. One
+call adds every label, then one call per label removes. Where the addition
+fails, nothing is removed, so the item keeps its old labels.
+
+`--areas` reads the label file again before anything changes. Where that read
+fails, the run ends with `labels -> not run`, exit 2.
+
+### The gh calls
+
+Every call is `gh api` on a REST path under `repos/{owner}/{repo}`, so it works
+where GraphQL is refused, as in a cloud session.
+
+| Call | Purpose |
+| --- | --- |
+| `GET labels` | The repository's labels, in pages. |
+| `POST labels`, `PATCH labels/<name>` | Create or update a label. |
+| `GET pulls/<n>`, `GET issues/<n>` | The item's labels and, for a pull request, its head commit and base branch. |
+| `GET pulls/<n>/files` | The changed files for `--areas`, in pages. |
+| `POST issues/<n>/labels` | Add labels to the item. |
+| `DELETE issues/<n>/labels/<name>` | Remove one label from the item. |
+
+"The workflow scan" names the other reads. Pages hold 100 entries and are read
+until one holds fewer. A name in a path is URL-encoded, so `type/feat` is sent
+as `type%2Ffeat`.
 
 ### The refusals
 
 | Reason | Applies to |
 | --- | --- |
-| `name is empty, starts with a dash or holds a comma or control character` | `apply`, added and removed names |
+| `name is empty, a dot segment, starts with a dash or holds a comma or control character` | `apply`, added and removed names; `sync`, listed names |
 | `on the never-apply list` | `duplicate`, `invalid`, `wontfix`, `question`, `good first issue` and `help wanted`, in any casing |
 | `name or description refers to AI, an agent, Claude or a model` | a name or description holding, as a word in any casing, `ai`, `a.i.`, `agent`, `agents`, `agentic`, `claude`, `anthropic`, `model`, `models`, `llm`, `llms`, `gpt`, `chatgpt`, `copilot`, `bot` or `bots`; `sync` and `apply` |
 | `not listed in <file>` | `apply`, an added label the file neither lists nor matches by pattern |
-| `workflow scan incomplete` | `apply`, every added and removed label |
+| `workflow scan incomplete` | `apply`, every added and removed label; `sync`, a label to create or update |
+| `a workflow on the default branch runs on the label event` | `sync`, a label to create or update |
 | `a workflow triggers on or tests this label` | `apply`, under the workflow scan below |
 | `family <f> already takes <label> in this call` | `apply`, a second label of one `single` family |
 | `removing another <f> label: <reason>` | `apply`, a `single`-family label whose sibling cannot be removed |
-| `missing from the repository and not created: <gh error>` | `apply` |
-| `colour is not six hex digits` | `sync` and `apply`, a label to create |
+| `missing from the repository and not created: <reason>` | `apply`; the reason is the `gh` error, or that a workflow on the default branch runs on the label event |
+| `colour is not six hex digits` | `sync` and `apply`, a label to create; `sync` prints it as `not created` or `not updated` |
+
+`sync` drops a carriage return or a trailing newline from a listed name before
+it checks the name. U+0085 passes the check in the C locale. A refused name is
+printed as it is.
 
 ### The workflow scan
 
-Before `apply` changes anything, it reads `.github/workflows/` at the default
-branch, from `gh api repos/{owner}/{repo}`, and for a pull request also at its
-head commit and at its base branch where that differs from the default. Each
-ref is first read with `gh api repos/{owner}/{repo}/commits/<ref>`; a 404 on
-`contents/.github/workflows` then means no workflows. A ref that is not usable,
-an unreadable commit, a failed listing, a path outside
-`.github/workflows/<name>` or an unreadable workflow file leaves the scan
-incomplete, and an incomplete scan refuses every label.
+Before `sync` or `apply` changes anything, it reads `.github/workflows/` at the
+default branch, from `gh api repos/{owner}/{repo}`, and for a pull request also
+at its head commit and at its base branch where that differs from the default.
+Each ref is first read with `gh api repos/{owner}/{repo}/commits/<ref>`; a 404
+on `contents/.github/workflows` then means no workflows. A ref that is not
+usable, an unreadable commit, a failed listing, a workflow whose name holds a
+character outside `[A-Za-z0-9._-]` or an unreadable workflow file leaves the
+scan incomplete, and an incomplete scan refuses every label. The scan reads the
+files directly in that directory that end in `.yml` or `.yaml`, in any case.
 
 | A workflow file holding | Refuses |
 | --- | --- |
-| the word `labeled` or `unlabeled`, anywhere, a comment included | every label |
-| for `apply issue`, the word `issues`, anywhere, `permissions: issues: write` included | every label |
+| the word `labeled` or `unlabeled` in its `on:` block | every label |
+| for `apply issue`, `issues` as an event of its `on:` block | every label |
 | a label reference (`github.event.label`, `github.event[`, `.labels`, `['label']`, `['labels']`) outside an `if:` line that is one positive literal comparison | every label |
 | an `if:` line that is exactly `github.event.label.name == '<x>'`, in either order, or `contains(github.event.pull_request.labels.*.name, '<x>')` or its `issue` form, optionally inside `${{ }}` | the label `<x>`, matched case-insensitively |
 
-The scan does not read workflows on the `label` event, which fires when a label
-is created or edited, so a `sync` can start one.
+A workflow on the default branch that runs on the `label` event, which fires
+when a label is created, edited or deleted, holds back every creation and
+update. A label the repository already has can still be added.
+
+The events are read from the top-level `on:` block alone, its key quoted or not
+and its comments removed. The block ends at the next line that starts in column
+0 with anything but a space, `#` or `- `. An event counts at the first level of
+the block, so an input named `label` or `issues` under `workflow_dispatch` does
+not count. A workflow whose block cannot be read with certainty counts as
+triggering on every label event, `label` included:
+
+| Not read with certainty | Cases |
+| --- | --- |
+| The key | none or more than one top-level `on` key, an escape in a top-level key, or a top level that starts with a flow map, an explicit key, an alias, an anchor, a tag or a merge key |
+| YAML features in the block | an alias, an anchor, a tag, a merge key, an explicit key, or a map or list inside a list |
+| Quotes | a `#` inside quotes or right after them, an escape in double quotes, a string over two lines |
+| Shape | brackets that do not pair, a lone dash with its item on the next line, no event at all, a Unicode line separator, more than 16,384 bytes |
 
 The scan and the refusals match workflow text, label names and descriptions in
 bash and run no `grep`, so a failing `grep` clears no label. A workflow listing
@@ -3845,13 +4055,15 @@ that `jq` cannot read leaves the scan incomplete.
 | `label file -> <path>` | The label file read. |
 | `label <name> -> created`, `updated`, `unchanged` | `sync`'s result for a listed label. |
 | `label <name> -> not created: <reason>`, `not updated: <reason>` | A `sync` create that failed. |
-| `area labels from gh pr diff <n> -> <labels or none>` | The area labels `--areas` mapped. |
+| `area labels from the files of pull request <n> -> <labels or none>` | The area labels `--areas` mapped. |
 | `commit <ref> -> not found: <gh error>`, `workflows at <ref> -> none` | The scan's read of one ref. |
-| `workflow <path> at <ref> -> label trigger=<0 or 1>, label test=<0 or 1>` | One workflow file the scan read. |
+| `workflow <path> at <ref> -> label trigger=<0 or 1>, label test=<0 or 1>, label event=<0 or 1>` | One workflow file the scan read. |
+| `workflow <path> at <ref> -> no on: block that can be read with certainty, counted as triggering` | Printed before that line for such a file. |
 | `workflow scan -> complete` or `incomplete` | The scan's result. |
 | `label <name> -> created`, `added`, `removed`, `already present`, `not present` | `apply`'s result for one label. |
 | `label <name> -> refused: <reason>` | A refusal, one line each. |
-| `gh pr edit <n> -> exit=<code>`, `gh issue edit <n> -> exit=<code>` | The one edit call. |
+| `label <name> -> not added: <gh error>`, `not removed: <gh error>` | A failed addition, one line for each label of the call, or a failed removal. |
+| `label <name> -> not removed: the addition failed` | A removal that was not tried. |
 | `labels sync -> refused or failed=<n>`, `labels apply -> refused or failed=<n>` | The last line: the count of refused and failed labels. |
 
 | Exit | Meaning |
@@ -3863,26 +4075,34 @@ that `jq` cannot read leaves the scan incomplete.
 `jq` output is stripped of carriage returns, since `jq` in Git Bash on Windows
 prints CRLF.
 
+Known limits of `--areas`: GitHub lists at most 3,000 files of a pull request,
+so an area can be missed on a larger one. Where the changed paths map to nothing
+but an empty string in the label file, the item's area labels are removed with
+exit 0.
+
 ## scripts/test-labels.sh
 
 Runs `scripts/labels.sh` of its own tree with a stub `gh` first on `PATH`, in a
 `mktemp -d` directory removed on exit. The stub logs every call, answers
-`label list`, `pr view`, `issue view` and `pr diff` from fixture files, accepts
-`label create` and `edit`, and serves workflow listings and files per ref;
-marker files make it refuse label creation, fail a commit read or fail the
-workflow listing. It needs `jq` and `git`, prints one line per case, and exits 0
-only where every case passes; it exits 1 with `fail -> not run` where
-`labels.sh`, `jq` or `git` is absent. Each case checks the exit code, output
-lines and logged `gh` calls.
+`gh api` calls on the paths under "The gh calls" and on workflow listings and
+files per ref from fixtures, a hundred entries a page, and fails every other
+call. Marker files make it refuse the creation, addition or removal of labels,
+fail a commit read or fail the workflow listing. It needs `jq` and `git`, prints
+one line per case, and exits 0 only where every case passes; it exits 1 with
+`fail -> not run` where `labels.sh`, `jq` or `git` is absent. Each case checks
+the exit code, output lines and logged `gh` calls.
 
 | Case | Passes where |
 | --- | --- |
-| `sync creates missing labels, updates changed ones and leaves unlisted ones` | `sync` creates `size/M`, updates `type/fix` with `--force`, leaves `type/feat` unchanged, refuses `agent/reviewed`, and makes no call for the unlisted `keep-me`, no delete and no edit; exit 1 |
+| `sync creates missing labels, updates changed ones and leaves unlisted ones` | `sync` creates `size/M`, updates `type/fix`, leaves `type/feat` unchanged, refuses `agent/reviewed`, and makes no call for the unlisted `keep-me` and no delete; exit 1 |
 | `sync reports a listed label without a colour` | a listed label with no colour reads `not updated: colour is not six hex digits`; exit 1 |
-| `apply replaces the label of each single family and removes a cleared signal` | one edit adds `type/feat` and `size/L` and removes `type/fix`, `size/M` and `review/escalation`; exit 0 |
+| `apply replaces the label of each single family and removes a cleared signal` | one call adds `type/feat` and `size/L`, and one call each removes `type/fix`, `size/M` and `review/escalation`; exit 0 |
+| `apply adds labels before it removes any` | the addition is logged before the first removal |
+| `apply removes no label where the addition fails, and names each label` | each label reads `not added` or `not removed`; exit 1 |
+| `apply names a label whose removal fails` | that label reads `not removed`; exit 1 |
 | `apply refuses a second label of one single family in one call` | `size/M` is refused after `size/L`, and `size/L` is added |
 | `apply refuses attribution, never-apply and unlisted labels` | `agent/reviewed`, `wontfix` and an unlisted label are refused, and `type/feat` is added |
-| `apply refuses every label while a head workflow triggers on labeled` | a head workflow on `labeled` refuses both labels, with no edit |
+| `apply refuses every label while a head workflow triggers on labeled` | a head workflow on `labeled` refuses both labels, with no change |
 | `apply refuses only the label a workflow tests, matching its name case-insensitively` | a `contains(...)` test of `TYPE/FEAT` refuses `type/feat` alone |
 | `apply refuses the label a workflow tests, never-apply and attribution labels while every grep exits 134` | with a `grep` stub that exits 134 first on `PATH`, the same workflow still refuses `type/feat`, `wontfix` and `agent/reviewed` are refused, and `size/L` is added |
 | `apply matches the label [<label>] only to itself while a workflow tests size/L`, two cases | `size/[L]` and `size/*` are added while a workflow tests `size/L` |
@@ -3898,12 +4118,21 @@ lines and logged `gh` calls.
 | `without permission to create labels apply adds only existing ones` | with creation refused, `hyp/12` is refused and `size/L` is added |
 | `without permission to create labels sync reports each one` | each missing label reads `not created` |
 | `a single-family label that cannot be created leaves the family label in place` | the family's current label stays |
-| `apply refuses to remove a name holding a comma` | the name is refused |
+| `apply refuses to remove ...`, six cases | a name that holds a comma or an escape character, is `.` or `..`, is empty or starts with a dash is refused |
 | `apply creates a pattern label on an issue, scanning the default branch only` | `hyp/<n>` is created and added, and only the default branch is scanned |
-| `apply sets the area labels from the pull request diff, not the local checkout` | the area labels follow `gh pr diff`, and a stale area label is removed |
+| `apply sets the area labels from the pull request diff, not the local checkout` | the area labels follow the changed files, and a stale area label is removed |
+| `apply reads the second page of the changed files`, `sync reads the second page of the labels` | an entry past the first hundred counts |
 | `apply ignores the paths the local HEAD changes` | a local commit's paths add no area label |
+| `apply sets the area labels where jq opens no file given to --slurpfile` | the area labels are set with such a `jq` |
+| `apply removes no area label where the label file cannot be read again`, `... where the path map is not an object` | `labels -> not run`, exit 2, with no change |
 | `apply refuses --areas on an issue` | exit 2 |
-| `apply --areas with no path map removes no label` | `area labels from gh pr diff 7 -> none`, with no edit |
+| `apply --areas with no path map removes no label` | `area labels from the files of pull request 7 -> none`, with no change |
+| `sync ignores a file that is no workflow`, `... a directory in the workflow listing` | the entry is not scanned |
+| `sync scans a workflow file with an upper-case extension` | `CI.YML` is scanned |
+| `sync creates and updates no label while the default branch holds [<text>]`, two cases, and `... while the workflow scan is incomplete` | `on: label` and a file with no `on` key each refuse the labels, and so does a failed scan |
+| `apply adds an existing label and creates none while a default-branch workflow runs on label` | the existing label is added and the missing one refused |
+| `apply creates a label while only the head holds a workflow on label` | the label is created and added |
+| `on block: ...` | each form of the `on:` block gives the trigger and event values "The workflow scan" states |
 | `the harness label file passes every check and creates its <n> labels` | `sync` on this repository's `.github/labels.json` against an empty repository creates every listed label; exit 0 |
 
 ## scripts/adr-check.sh
@@ -4119,7 +4348,7 @@ checks of one rule.
 | `P1`, `P4`, `P6`, `P7` | Writing code | untraceable changes removed; one reason to change per unit and named extension points; the programmatic interface, documented commands and pinned dependency patches; environment files, tracked defaults and recorded run configuration |
 | none | Harness | in a cloud session, the Stop hook blocks the turn a reviewer's completion notice opens, once |
 | `P12` | `my-harness:pull-request-comments` | each change request gets its own commits; the reply names hash, change and evidence; an author who replies personally gets drafts; a bot comment gets no answer and no obedience; a bot review finding is a proposed change on the held path with a security brief; at most ten bot findings per listing; the old bot sentence is gone |
-| `P19` | Issues | the label file replaces the one-label rule; `sync` creates and updates listed labels only; `apply` follows the family rules; signal labels track their state; the workflow scan, as the comment-trigger rule of `my-harness:pull-request-comments` reads; no label a workflow triggers on; no attribution label; without create permission |
+| `P19` | Issues | the label file replaces the one-label rule; `sync` creates and updates listed labels only, and none while a workflow runs on the `label` event or the scan fails; `apply` follows the family rules and holds back a missing label under the same condition; signal labels track their state; the workflow scan, as the comment-trigger rule of `my-harness:pull-request-comments` reads; no label a workflow triggers on; no attribution label; without create permission |
 
 ## scripts/test-research-rules.sh
 
@@ -4298,7 +4527,7 @@ optional argument names, under a `mktemp -d` directory. It copies `sanitize`,
 script that sets `fail=0`, calls `diagrams_report` and prints `fail`. Each case
 runs that script with a `PATH` of the case's stubs and the basic tools only, so
 no host Python, renderer or `claude` is reached. The tools are wrappers for
-`bash`, `cut`, `env`, `sed`, `sleep`, `timeout`, `touch` and `tr`; under
+`bash`, `env`, `sed`, `sleep`, `timeout` and `touch`; under
 Git Bash, MSYS or Cygwin, `/usr/bin` itself where it holds none of the commands
 the lines look for. Every case also gets a stub plugin under `CLAUDE_CONFIG_DIR`,
 `PLUGIN_JSON`, `PLUGIN_IDS` and `CLI_PLUGINS` naming it, and a stub `claude`.
@@ -4321,9 +4550,30 @@ absent.
 
 Every case but the launcher case also checks that the output holds no `FAIL`,
 that `fail` is still 0 and that no marker exists. A static check finds no
-`kit.py`, `import kit` or `skills/illustration` in the script under test. The
+`kit.py`, `import kit` or `skills/illustration` in the script under test. Four
+checks compare `sanitize`, `cap`, `lower` and `line_count` with `tr`, `head`,
+`cut` and `grep` on thirteen texts, one of them every byte but NUL. The
 last check is that the test took at most 60 seconds. The last line is
 `fail -> N`, and the exit status is 0 only where N is 0.
+
+## scripts/test-verify-ecc-hooks.sh
+
+Runs `ecc_hooks_check` of its own tree's `scripts/verify.sh`, or of the one its
+optional argument names, on transcripts it writes under a `mktemp -d` directory
+removed on exit. It prints one line per check, and exits 0 only where every
+check passes. It exits 1 with `fail -> not run` where the script under test is
+absent.
+
+| Cases | Expected |
+| --- | --- |
+| One failed ECC hook record; three in two sessions, two CLI versions and a subagent's transcript, one naming ECC in `stderr` alone, beside a cut-off line | `FAIL` with the counts, the versions and the newest time |
+| The number of processes the check starts | At most 5 |
+| A successful record, another plugin's failure, the error quoted in a message, a record older than 24 hours, a failure without `SyntaxError` | No `FAIL`, one transcript read |
+| A transcript unchanged for 24 hours, and no `projects/` | No `FAIL`, 0 transcripts read |
+| `projects/` as a symbolic link | Read; skipped where `ln -s` makes no link |
+| A version or a time of another form, a version of 33 characters, none, or a number | `CLI unknown`, and a record with such a time does not count |
+| A version of 32 characters | Printed |
+| A failing `jq`, a failing `find`, a transcript that is gone and a path outside `projects/` | `NOTE`, and `fail` stays 0 |
 
 ## scripts/test-experiment-template.sh
 
@@ -4417,7 +4667,7 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 
 | Script | What it checks |
 | --- | --- |
-| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. The role's cases, each on a written transcript: the brief in the first of four opening messages, deep in project context with `-&gt;`, in the second and in the last of three, with no assistant entry yet, and before an unreadable line records `analysis-thread` and denies `git push` on that call; a task thread's brief, and the marker after the first assistant entry, in a tool result, in a sidechain entry, in a cited user message, off the brief's first line, in a named file, without a coordinator relay or only in the hook input's `prompt` record `none`; no `transcript_path`, a missing file, an unreadable line, and an opening with neither the brief nor an assistant entry record nothing, and the next call resolves; a recorded role is never rewritten; an unsafe session id and an unset config directory record nothing; an unwritable role directory still denies; a `jq` printing CRLF still names the file by the session id. B6's cases: each forbidden command and MCP write tool denied for an analysis thread and allowed for a task thread and an unrecorded session, the read-only commands and MCP tools allowed, role-file writes denied, the deny line naming the command, a nested `session_id` of the other role, and no script registered on `UserPromptSubmit`. |
+| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. The role's cases, each on a written transcript: the brief in the first of four opening messages, deep in project context with `-&gt;`, in the second and in the last of three, with no assistant entry yet, and before an unreadable line records `analysis-thread` and denies `git push` on that call; a task thread's brief, and the marker after the first assistant entry, in a tool result, in a sidechain entry, in a cited user message, off the brief's first line, in a named file, without a coordinator relay or only in the hook input's `prompt` record `none`; no `transcript_path`, a missing file, an unreadable line, and an opening with neither the brief nor an assistant entry record nothing, and the next call resolves; a recorded role is never rewritten; an unsafe session id and an unset config directory record nothing; an unwritable role directory still denies; a `jq` printing CRLF still names the file by the session id. B6's cases: each forbidden command and MCP write tool denied for an analysis thread and allowed for a task thread and an unrecorded session, the read-only commands and MCP tools allowed, role-file writes denied, the deny line naming the command, a nested `session_id` of the other role, and no script registered on `UserPromptSubmit`. The cases of "Which text starts no command", for B1 and for B6: quoted text, quoted-delimiter heredocs and comments allowed; an apostrophe, `#` or `<<` that starts no string, comment or heredoc, a substitution, each program that runs a string, `$SHELL` and `.` denied; the 40,000-character limit from both sides. Inherited variables exported with a 300 KB command, three one by one and every word of the guard at once. Three commands of 60,000 to 200,000 repeated characters or lines, denied within 10 seconds. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, the cases that write no line, and one line with rule `B6-analysis-write` and `matched` `git push` for a B6 denial of `git push origin HEAD`. |
 | `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its fourteen skills, glossaries, experiment monitoring, baseline selection, pull request comments, pictures and analysis work among them, and its two agents. |
 | `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. |
@@ -4829,6 +5079,12 @@ its check reads `fail`.
 | `adr-operator-naming` | No `*.md` under the tree's `docs/adr/` holds `пользовател` or the word `user`, each also with a capital first letter, outside backticks; a tree without `docs/adr/` passes it. |
 | `leftovers-branches` | The log of the tree's `scripts/test-leftovers.sh` check holds the line `check a part branch merged into the label is deleted remote and local -> ok`; a tree without that script fails it. |
 | `gender-neutral-wording` | The log of the tree's `scripts/test-decision-record-rules.sh` check holds the line `the payload's gender-neutral rule -> pass`; a tree without that script fails it. |
+| `attribution-gh-writes` | The log of the tree's `scripts/test-attribution-guard.sh` check holds the pass line of a case where the guard denies an added `gh` write; a tree without that script fails it. |
+| `inherited-variables` | The logs of the tree's `scripts/test-attribution-guard.sh`, `scripts/test-governance-guard.sh` and `scripts/test-web-guidance-gate.sh` checks each hold the pass line of an inherited-variable case; a tree without one of them fails it. |
+| `governance-quoted-text` | The log of the tree's `scripts/test-governance-guard.sh` check holds the pass line of a case where B1 allows quoted text; a tree without that script fails it. |
+| `labels-on-block` | The log of the tree's `scripts/test-labels.sh` check holds the pass line of a case where text outside the `on:` block refuses no label; a tree without that script fails it. |
+| `verify-ecc-hooks` | The log of the tree's `scripts/test-verify-ecc-hooks.sh` check holds the pass line of a case on a failed ECC hook record; a tree without that script fails it. |
+| `verify-live-values` | The log of the tree's `scripts/test-install-settings.sh` check holds the line `a verify run on wrong live settings prints none of their values -> pass`; a tree without that script fails it. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
 A test script absent from a tree produces no line, so a test the candidate adds
