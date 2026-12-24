@@ -98,7 +98,7 @@ The deslop thread's brief also carries the pull request under test: its number, 
 
 ### A test thread's brief
 
-First line: `test-thread -> ref: <ref under test>`. Then: the repository under test, and a request that the thread run in that repository's own folder; the goal; the commands and their expected results; the task label; what it must not touch; its limits, as "A test thread" below states them; the report shape: each command, its exit code and its output whole.
+First line: `test-thread -> ref: <ref under test>`. Then: the repository under test, and a request that the thread run in that repository's own folder; the goal; the commands and their expected results; the task label; what it must not touch; its limits, as "A test thread" below states them; the report shape: each command, its exit code and its output whole. For a GPU job, also: the job's folder, the hash of its `SHA256SUMS`, the files to return, and whether the user approved the download. An open test thread on that computer takes a further job as a message.
 
 ## The combinator thread
 
@@ -139,6 +139,8 @@ You run, on the ref your marker names and on the user's computer, the A/B probe,
 - Follow the skill's "Scratch work and cleanup": label every Docker object with the brief's task label and your session, touch no container that is not yours, and run `leftovers.sh --session <your session id>` before you report.
 - Work in the repository under test. Where your folder holds another repository, say so in your report and work from a clone under your worktree's `.harness-scratch/`, removed at the end.
 - Take the ref for a Docker test from a clone made inside the container, or from a clone made with `core.autocrlf=input`, so neither the computer's line-ending setting nor a `text` attribute without `eol` writes CRLF.
+- Run a GPU job that an analysis thread wrote where your brief names its folder under `kb/active/<slug>/gpu-jobs/`. Copy the folder into your worktree's `.harness-scratch/`, read its code, fetch `origin`, then run `scripts/gpu-job.sh start` of the deployed harness copy with the hash your brief gives, and `gpu-job.sh save` after the end. Pass `--pull` only where your brief says that the user approved the download. Where you see a reason not to run the code, report it and run nothing. Where your folder holds another repository, report it and start no GPU job. Before `start`, read the card with `nvidia-smi` for 15 seconds. Where its load averages more than 20%, or less memory is free than `job.md` names, report it and wait for the answer, because something else may be using the card.
+- That script writes `runs/<job>/` in the repository's main checkout, and a line in its `info/exclude` where Git does not ignore that folder. This is the one exception to changing no file. Return the files your brief names as project files whose names start with the job's name.
 - Change no file. Commit, push and post nothing.
 - Report each command, its exit code and its output whole.
 

@@ -8,7 +8,7 @@ These files add an experiment layer to a Python project. A session copies them i
 | --- | --- |
 | `.env.example` | Tracked example of the untracked `.env`, listing every environment name with a safe value. |
 | `.gitignore` | Fragment appended to the project's `.gitignore`: `.env`, `.env.*` except `.env.example`, `runs/` and `__pycache__/`. |
-| `.dockerignore` | Fragment appended to the project's `.dockerignore`: `.env`, `.env.*` and `runs/`, so no secret or run output enters the image. |
+| `.dockerignore` | Fragment appended to the project's `.dockerignore`: `.env`, `.env.*` except `.env.example`, and `runs/`, so these files of the project root stay out of the image. Without the tracked `.env.example`, a run inside an image that copies the whole repository records `dirty: true`. |
 | `Makefile` | Root targets `build`, `up`, `down`, `test` and `experiment EXP=<name>`, run in the project's image. |
 | `conf/config.yaml` | Hydra base configuration with the shared defaults; environment values are read with `${oc.env:<NAME>}`. |
 | `research/HYP-1-example/experiments/baseline.yaml` | Sample experiment: an override file merged over `conf/config.yaml`. |

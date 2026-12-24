@@ -1291,7 +1291,8 @@ the second. Each exits 0 only where every check passes.
 | `plugins/my-harness/hooks/denial-log.sh` | `scripts/test-denial-log.sh`, `scripts/test-governance-guard.sh`, `scripts/test-web-guidance-gate.sh` and `scripts/test-attribution-guard.sh` |
 | `scripts/plugin-inventory.sh`, or the inventory rule of `docs/environment-changes.md` | `scripts/test-plugin-inventory.sh` |
 | `config/project-instructions.md`, `config/CLAUDE.md`'s Harness section, or the `task-delegation` skill | `scripts/test-project-rules.sh` |
-| The `analysis-work` skill or its `references/knowledge-store.md` | `scripts/test-analysis-rules.sh` |
+| The `analysis-work` skill, its `references/knowledge-store.md` or its `references/gpu-jobs.md` | `scripts/test-analysis-rules.sh` |
+| `scripts/gpu-job.sh` | `scripts/test-gpu-job.sh` |
 
 Run `scripts/test-session-check.sh` before
 committing a change to `scripts/session-check.sh`, to
@@ -1303,8 +1304,8 @@ script itself; it exits 0 only where every case passes. Run
 `scripts/test-deslop-run.sh` before committing a change to
 `scripts/deslop-run.sh`, to `scripts/docker-lib.sh`, to
 `config/deslop-please.Dockerfile`, to `config/deslop-please.pins` or to the
-test script itself, and `scripts/test-ab-probe.sh` as well for a change to
-`scripts/docker-lib.sh`; each exits 0 only where every case passes. Run
+test script itself, and `scripts/test-ab-probe.sh` and
+`scripts/test-gpu-job.sh` as well for a change to `scripts/docker-lib.sh`; each exits 0 only where every case passes. Run
 `scripts/test-deslop-rules.sh` before committing a change to
 `config/CLAUDE.md`'s Documentation, Harness, Git workflow or A/B probes
 section, to the `task-delegation` skill, to `plugins/deslop-please/`, to
@@ -1360,6 +1361,81 @@ run`. The combined pull request then stays a draft whose description states
 "A/B not run", and the user runs the committed probe by hand with the
 command above on a machine that has Docker.
 
+## GPU jobs by hand
+
+A test thread runs a GPU job with `scripts/gpu-job.sh`. The same script repeats a
+job by hand, in Git Bash on Windows, with Docker running. `docs/scripts.md`
+describes its output. The commands below need the path of the deployed copy, which
+a plain Git Bash window does not have:
+
+```
+HARNESS_DIR="${CLAUDE_CONFIG_DIR-$HOME/.claude}/my-harness-wrapper"
+```
+
+### Repeating a job
+
+A job's name is used once, because `start` stops where `runs/<job>/out` exists.
+On the computer that holds the records:
+
+1. Copy `runs/<job>/job/` to a folder outside `runs/`.
+2. Put a new name into `job.json` and `job.md` of the copy.
+3. Write the copy's `SHA256SUMS` again, and print its hash:
+
+   ```
+   cd <copy>
+   find . -type f ! -path ./SHA256SUMS -exec sha256sum {} + > SHA256SUMS
+   sha256sum < SHA256SUMS
+   ```
+
+4. Start the job, with `<repo>` the experiment's repository:
+
+   ```
+   bash "$HARNESS_DIR/scripts/gpu-job.sh" start <repo> <copy> <hash>
+   ```
+
+   Where it stops because an image is not on the computer, add `--pull` to
+   download it.
+
+5. Once the container has ended, save the records:
+
+   ```
+   bash "$HARNESS_DIR/scripts/gpu-job.sh" save <repo> <new name>
+   ```
+
+   Exit 3 means that the job is still running. `docker logs gpu-job-<new name>`
+   shows its output so far.
+
+The same seed can give other random numbers on another model of card, so a hash
+of the results can differ there.
+
+### Reading a job's records
+
+The records are in `runs/<job>/` of the repository's main checkout.
+
+| Question | File |
+| --- | --- |
+| What ran | `job/`, the job folder with its code, and `images.json` |
+| How it ended | `container.json`, under `State`. `ExitCode` 124 is the time limit. |
+| What it printed | `container.log` |
+| Its results | `out/` |
+| Why the build failed | `build.log` |
+| The packages, the card and its driver | `packages.txt` and `host.txt` |
+
+The records are never pushed. `host.txt` holds the computer's name.
+`git clean -x` in the main checkout deletes them.
+
+### Removing a job that was given up
+
+`save` removes the container and the image of an ended job. For a job that was
+given up, run this inside the experiment's repository:
+
+```
+bash "$HARNESS_DIR/scripts/leftovers.sh" --task gpu-job-<job>
+```
+
+It removes the container even while the job runs. It leaves `runs/<job>/`, which
+is removed by hand.
+
 ## Leftovers after a task
 
 A session runs its scratch work in a Docker container, or in a temporary git
@@ -1381,6 +1457,9 @@ runs it. `docs/scripts.md` describes what it selects.
 | Branches, with no `gh` on `PATH`, no GitHub `origin` or a failed listing | `--task` skips branches and prints a `gh ->` or `branches -> skipped` line. A failed listing makes removal exit 1. |
 | Branches, after `--session` | `--session` deletes no branch. |
 | An item printed as `left ->` | Docker refused it, as for an image a container uses, or git refused a worktree holding uncommitted or untracked files. |
+| `runs/<job>/` of a GPU job | The records of the job. No script removes them. |
+| The container and the image of a GPU job without a `save` | They carry the label `harness.task=gpu-job-<job>` and no session label, so only `--task gpu-job-<job>` removes them. |
+| The base images of GPU jobs | They carry no harness label, and later jobs use them. Docker lists an image pulled by tag and digest with the tag `<none>`. |
 | Objects of another running task or session | They carry another label or marker. |
 | Unlabelled containers, images, volumes, networks and worktrees | Removal needs the object's own label or marker. |
 

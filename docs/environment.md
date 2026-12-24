@@ -1754,6 +1754,75 @@ and for named old runs come with the plugin alone.
 Not tested: threads the app starts, long threads, and fields far from machine
 learning.
 
+### The control record for the rule on GPU jobs
+
+An analysis thread hands a GPU job to a test thread as a job folder, and the test
+thread runs it with `scripts/gpu-job.sh`. The rule is in
+`references/gpu-jobs.md` of `my-harness:analysis-work` and in
+`my-harness:task-delegation`, "A test thread". Issue #466 asks for it.
+
+| Field | Value |
+| --- | --- |
+| Incident | None. Adopted on `PvtKaefsky`'s decisions of 2026-12-24. |
+| Blocked input | A job whose base image has no digest, and a job that needs a download, started without `--pull`: `start` exits 2. |
+| Permitted neighbour | The same job with a digest and with `--pull`. |
+| Bypass | A brief that states plain Docker commands. No hook enforces the route. |
+| Host and revision | The runs of the next section. |
+| Cost | One question to the user for each job or named series, and one run of the script. No work per commit or per turn. |
+| Owner | The user. |
+| Removal condition | A Project thread gets a GPU of its own that keeps the same records. |
+
+### Runs of the GPU job script
+
+All runs are of 2026-12-24. The second Windows computer has Windows 11, Git Bash
+with bash 5.2.37, jq 1.8.2, Docker Desktop, and an RTX 5080 with 84
+multiprocessors and 16.3 GB.
+
+`scripts/test-gpu-job.sh` at `eeb48d1` exited 0 there with 141 passes and
+`fail -> 0`.
+
+One real job ran there, from a job folder, with the script of `65586ed`, which is
+the script of `eeb48d1`:
+
+| Step | Result |
+| --- | --- |
+| `start` without `--pull` | Exit 2. It named the missing image and left no records folder. |
+| `start --pull` | Exit 0 after 1,000 s, the image download included. |
+| `save` | Exit 0, `state exited, exit 0, out of memory false`. |
+| A second `start` | Exit 2, `out -> exists`. |
+| `leftovers.sh --check --task` | Nothing listed. |
+| `git status --porcelain` | Nothing under `runs/`. |
+| The job's results | The matrix product was exact. The table of numbers had 801 lines and the hash calculated beforehand for 84 multiprocessors. |
+
+Not shown:
+
+- A job built from a `commit`, a protocol run, on a computer with a card. The
+  test covers it with a stand-in for `docker`, and one such build ran under Linux
+  without a card.
+- A commit that is not pushed. `start` checks only that the main checkout holds it.
+- A build that downloads a package.
+- A computer that sleeps or restarts during a job.
+- The check of a linked `Dockerfile` where Git checks a link out as a text file.
+- The size of Docker's build cache after many jobs.
+- How well a thread keeps the rule. No model run tested it.
+- The limit of 20% load under a load of another kind. Without a job, the first
+  computer's card read 8 to 19%, 12.5% on average, over 5 minutes. The second's
+  read 0 to 6%, 1.18% on average, over 61 seconds, while other programs held 13.3
+  of its 16.3 GB.
+
+### Docker, the card and random numbers
+
+| Fact | Source |
+| --- | --- |
+| A container started with `--gpus all` under Docker Desktop on Windows 11 sees the card. | Observed 2026-12-24 on two computers: engine 29.10.1, RTX 5070, driver 621.47; engine 29.10.2, RTX 5080, driver 610.88 |
+| With one seed, PyTorch 2.16.0 gives a large draw other random numbers on a card with another number of multiprocessors, since it divides the draw among them. A draw of up to 73,728 numbers is the same on cards with 48 or more. | `DistributionTemplates.h` of PyTorch 2.16.0, read on 2026-12-24 |
+| The same code and seed gave one table of numbers on a card with 48 multiprocessors and another on a card with 84. Each had the hash that a calculation without a card gives for its card. | Two runs, 2026-12-24 |
+| `nvidia-smi` on Windows shows `[N/A]` as the memory of a single process. The card's used memory rose by about 480 to 580 MiB during the job, and PyTorch's own peak was 76 MiB. | The second Windows computer, 2026-12-24 |
+| `pytorch/pytorch` 2.16.0 with CUDA 13.2 is a download of 3.46 GB and takes 10.2 GB in Docker's list. | Observed 2026-12-24 |
+| Docker lists an image pulled by tag and digest with the tag `<none>`. | The second Windows computer, 2026-12-24 |
+| A test thread takes a script nobody committed from the project files, and returns text files and a binary one unchanged. | Observed 2026-12-24, by hash |
+| A detached container goes on while the test thread that started it is stopped. It printed 150 lines in 149 minutes and ended with exit code 0. The thread was quiet for about 80 of these minutes. When it stopped is not known. The computer and Docker stayed on. | Observed 2026-12-24 |
+
 ## deslop-please
 
 The `deslop-please@my-harness-wrapper` plugin carries the `deslop-please:deslop-please` skill, which runs the linter `https://github.com/Bor4brn/deslop-please`, a fork of `https://github.com/deterministic-machines/deslop-please`. `config/CLAUDE.md`'s Harness bullet for the plugin sets when the deslop pass runs, and which path it takes: on native Windows the container through `scripts/deslop-run.sh`, elsewhere the native binary where it is on `PATH`, else the container where `docker info` succeeds.
@@ -2044,11 +2113,11 @@ The control is the matcher entry `mcp__remote-devices__.*` and the guard's readi
 | Field | Record |
 | --- | --- |
 | Incident | None. Issue #423 reports the calls that outlast the hook. |
-| Blocked input | `echo` with 300,000 `>`: exit 2 with `governance-guard: B7 command size, Bash call: the command is too long to check.`, in any session. On 2026-12-24, the cap of 2,500 pieces with a protected name: `echo "a"` with 2,501 lines `x.pem`, exit 2 with the same line. |
-| Permitted neighbour | `echo` with 18,000 `>`, and a heredoc of 8,000 lines of prose: exit 0. On 2026-12-24: `echo "a"` with 2,500 lines `x.pem`, and `echo a` with 2,501, exit 0. |
-| Bypass | A command under the limits is judged by the other rules, with their bypasses. Line breaks outside quotes are not counted: 300,000 short lines took 8 to 10 s in the container. A file compared with its example is read twice, which doubles the time. |
-| Host and revision | The Linux container and `7cd1e9e` of the table above. There, 22 inputs just under the limits took at most 4.8 s. These are one run each. In Git Bash on two Windows computers, medians of three runs. The first, at `93c39c3`: 39,990 words 2.61 s, 6,600 launchers 1.51 s, 14,900 quoted line breaks 2.25 s, 200,000 plain lines 2.08 s. The second, at `fa7870c` with the same hook: 150,000 `;` 0.85 s, 19,900 `<` 0.43 s, 3,900 pieces `cat a` 2.56 s, 39,990 words 1.58 s, 6,600 launchers 1.62 s, 14,900 lines with a quoted string 2.31 s. On the first with B7 off, one run each: 120,000 words 6.82 s, 30,000 launchers 6.01 s. All on 2026-12-23. With the reading of joined words: the next table, and Git Bash 5.3.15 with jq 1.8.2 on one Windows computer on 2026-12-24, with the cap of 2,500. There `scripts/test-governance-guard.sh` ended `fail -> 0` with 1,159 passes, the number it prints at `dea3d13`, in 9 min 1.7 s, every B7 case took under 10 s, the slowest 6.8 s while the computer was under load, and the guard before and after the change agreed on every exit code. A second Windows computer: not measured. |
-| Cost | False blocks: a long command that is harmless, such as a heredoc of more than 5,000 lines that each hold `>` or a tool's name, inside a word such as `used` too. The sum of the counts denies 2,300 different lines of the form `cat "x<i>"/.env.example`. The cap denies a saved text with more than 2,500 lines that name `profile`, in a call that also holds a quote and a program that is no text tool. The Write tool takes such a text. Upkeep: a new pattern in the guard needs its times near the limits measured again. |
+| Blocked input | `echo` with 300,000 `>`: exit 2 with `governance-guard: B7 command size, Bash call: the command is too long to check.`, in any session. On 2026-12-24, exit 2 with the same line: `echo "a"` with 2,501 lines `x.pem`, over the cap of 2,500 pieces with a protected name; and with the guard at `23e8b91`, a command of 500,001 characters, `echo` with 75,001 `;`, `echo a` with 100,001 line breaks, and, in an analysis thread, 1,001 lines `if x $a`. |
+| Permitted neighbour | `echo` with 18,000 `>`, and a heredoc of 8,000 lines of prose: exit 0. On 2026-12-24, exit 0: `echo "a"` with 2,500 lines `x.pem`, and `echo a` with 2,501; and at `23e8b91`, a command of 500,000 characters, `echo` with 75,000 `;`, `echo a` with 100,000 line breaks, and 1,000 lines `if x $a`. |
+| Bypass | A command under the limits is judged by the other rules, with their bypasses. The longer the command, the longer its refusal takes. By calculation, with no such command measured, one of about 3 MB passes the hook's 10 s before it is refused, and runs unchecked. The slowest commands were found by trying many, so a slower one may exist. A file compared with its example is read twice, which doubles the time. |
+| Host and revision | The Linux container and `7cd1e9e` of the table above. There, 22 inputs just under the limits took at most 4.8 s. These are one run each. In Git Bash on two Windows computers, medians of three runs. The first, at `93c39c3`: 39,990 words 2.61 s, 6,600 launchers 1.51 s, 14,900 quoted line breaks 2.25 s, 200,000 plain lines 2.08 s. The second, at `fa7870c` with the same hook: 150,000 `;` 0.85 s, 19,900 `<` 0.43 s, 3,900 pieces `cat a` 2.56 s, 39,990 words 1.58 s, 6,600 launchers 1.62 s, 14,900 lines with a quoted string 2.31 s. On the first with B7 off, one run each: 120,000 words 6.82 s, 30,000 launchers 6.01 s. All on 2026-12-23. With the reading of joined words: the next table, and Git Bash 5.3.15 with jq 1.8.2 on one Windows computer on 2026-12-24, with the cap of 2,500. There `scripts/test-governance-guard.sh` ended `fail -> 0` with 1,159 passes, the number it prints at `dea3d13`, in 9 min 1.7 s, every B7 case took under 10 s, the slowest 6.8 s while the computer was under load, and the guard before and after the change agreed on every exit code. The limits of `23e8b91`, on the second Windows computer: the last table of this section. There `scripts/test-governance-guard.sh` at `86fad11`, whose guard is that of `23e8b91`, exited 0 with 1,184 passes in 562 s. The Linux container gives 1,184 passes too. |
+| Cost | False blocks: a long command that is harmless, such as a heredoc of more than 5,000 lines that each hold `>` or a tool's name, inside a word such as `used` too. The sum of the counts denies 2,300 different lines of the form `cat "x<i>"/.env.example`. The cap denies a saved text with more than 2,500 lines that name `profile`, in a call that also holds a quote and a program that is no text tool. In an analysis thread, the limit of 1,000 lines denies a heredoc with an unquoted delimiter and more than 1,000 lines of the form `key: "$V"`. The Write tool takes such a text. Upkeep: a new pattern in the guard needs its times near the limits measured again. |
 | Owner | The user. |
 | Removal condition | None recorded. |
 
@@ -2059,11 +2128,28 @@ The times of the guard before and after it reads joined words, at `9fb8b29` and 
 | A short one | 36 to 37 ms | 40 to 42 ms |
 | 1,500 different lines of the form `cat "x<i>"/.env.example` | 2.6 to 3.7 s | 2.9 to 3.1 s |
 | 2,500 pieces with a protected name, 2,500 lines `c"at" a<i>` and 2,500 lines `cat a` | 3.3 to 3.6 s | 3.5 to 3.8 s |
-| 140,000 calls of `echo`, a quote and the path `.env.example`, the slowest one allowed | 4.8 to 5.3 s | 5.9 to 7.2 s |
+| 140,000 calls of `echo`, a quote and the path `.env.example`, the slowest one both guards allowed | 4.8 to 5.3 s | 5.9 to 7.2 s |
 | 860 KB filled with quotes, 3,000 pieces with a protected name | 6.3 s, denied by B6 | 2.6 s, denied by B7 |
 | The same with 2,480 such pieces | 6.0 to 6.4 s, denied by B6 | 6.6 to 9.9 s, denied by B6 |
 
 In another series on a slower machine state, the last command took 7.2 to 9.8 s before the change and 8.2 to 12.2 s after it. A denial that comes after 10 s is too late, and the call runs unchecked.
+
+Both guards of this table are older than the limits of `23e8b91`. Under these,
+B7 denies the 140,000 calls and the two commands of 860 KB for their length.
+
+The times with these limits, 41 commands with three runs each, in Git Bash on the
+second Windows computer on 2026-12-24, with the guard at `86fad11`. Every verdict
+was the right one.
+
+| Commands | Time |
+| --- | --- |
+| 2,480 calls with joined names, 460 KB, at the cap of 2,500 pieces: the slowest one allowed | 4.7 to 4.9 s |
+| Every other one allowed | under 5 s |
+| B7 refusals of 1.5 to 1.9 MB | 5.2 to 6.4 s |
+| Every other refusal | under 6 s |
+
+The guard at `79a605c`, before these limits, passed 10 s on four of the 41
+commands, and allowed three of the four.
 
 ### The control record for B5, the denial log
 
