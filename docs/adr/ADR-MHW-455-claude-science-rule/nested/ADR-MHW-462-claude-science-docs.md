@@ -1,6 +1,6 @@
 # ADR-MHW-462: документация правила о Claude Science и исправлений governance guard
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#462](https://github.com/PvtKaefsky/my-harness-wrapper/pull/462)
 - Задачи: #446, #451, #452, #453, #454

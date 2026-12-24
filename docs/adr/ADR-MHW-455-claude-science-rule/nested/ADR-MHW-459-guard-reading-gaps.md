@@ -1,6 +1,6 @@
 # ADR-MHW-459: четыре исправления чтения команд в governance guard
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#459](https://github.com/PvtKaefsky/my-harness-wrapper/pull/459)
 - Задачи: #446, #451, #452, #453
