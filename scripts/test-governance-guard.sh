@@ -454,12 +454,13 @@ long_deny 'echo with 300,000 redirection signs' 'echo ' '>' 300000
 for c in ';' '(' ')' '`' '|' '&'; do long_deny "echo with 300,000 $c" 'echo ' "$c" 300000; done
 long_deny '75,001 separators' 'echo ' ';' 75001
 long_deny '500,001 characters' 'echo ' x 499996
-long_deny '150,001 line breaks' 'echo a' $'\n' 150001
+long_deny '100,001 line breaks' 'echo a' $'\n' 100001
 long_deny '20,001 redirection signs' 'echo ' '<' 20001
-long_deny '30,001 line breaks in single quotes' "echo '" $'x\n' 30001 "'"
-long_deny '30,001 line breaks in double quotes' 'echo "' $'x\n' 30001 '"'
-long_deny '15,001 lines that hold a quoted string' '' $'\'\'\n' 15001
+long_deny '13,100 line breaks in single quotes' "echo '" $'x\n' 13100 "'"
+long_deny '13,100 line breaks in double quotes' 'echo "' $'x\n' 13100 '"'
+long_deny '7,501 lines that hold a quoted string' '' $'\'\'\n' 7501
 long_deny '5,001 pieces that name a tool' '' $'cat a\n' 5001
+long_deny '5,001 lines that name git with a quote inside the name' '' $'g"it" x\n' 5001
 long_deny '40,001 words after a tool name' 'cat' ' a' 40001
 long_deny '10,001 words that take a command' '' 'nice ' 10001 cat
 SEPARATORS=$(printf ';%.0s' {1..33750})
@@ -467,8 +468,9 @@ QUOTED="'$(printf 'x\n%.0s' {1..12000})
 '"
 long_allow '75,000 separators' 'echo ' ';' 75000
 long_allow '500,000 characters' 'echo ' x 499995
-long_allow '150,000 line breaks' 'echo a' $'\n' 150000
+long_allow '100,000 line breaks' 'echo a' $'\n' 100000
 long_allow '33,750 separators' "$SEPARATORS" '' 1
+long_allow '13,000 line breaks in single quotes' "echo '" $'x\n' 13000 "'"
 long_allow '12,000 line breaks in quotes' "echo $QUOTED" '' 1
 long_allow '1,200 pieces that name a tool' '' $'cat a\n' 1200
 long_deny 'these separators, line breaks and pieces together' "echo $QUOTED$SEPARATORS"$'\n' $'cat a\n' 1200
@@ -485,10 +487,17 @@ long_allow '2,500 equal pieces with a quote inside the path' $'set -e\n' $'cat "
 long_allow '2,501 pieces with a protected name and no quote' $'echo a\n' $'x.pem\n' 2501
 long_deny '2,501 pieces with a protected name beside a quote' $'echo "a"\n' $'x.pem\n' 2501
 check 'long command, deny Bash: a split path after 2,499 equal pieces with a protected name' within denied "$(long '' $'c"at" x.npmrc.txt\n' 2499 'cat ~/.net"rc"')" B1
-check 'long command, deny Bash: a split path after 13,000 lines that hold a quoted string' within denied "$(long '' $'\'\'\n' 13000 'cat ~/.net"rc"')" B1
+check 'long command, deny Bash: a split path after 6,800 lines that hold a quoted string' within denied "$(long '' $'\'\'\n' 6800 'cat ~/.net"rc"')" B1
 check 'long command, deny Bash: 1,800 pieces with a protected name, 1,800 split tool names and 2,500 pieces that name a tool, then a split path' \
   within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = ([range(1800) | "c\"at\" a\(.)\nx\(.).pem\n"] | add) + 2500 * "cat a\n" + "cat ~/.net\"rc\""')" B1
 check 'long command, deny Bash: git push and 200,000 empty strings beside a protected name' within denied "$(long 'git push; echo .env.example ' '""' 200000 '')" B6
+sorts() { who a-1 Bash command "grep -E 'a|\$y' f" | jq -c --argjson n "$1" '.tool_input.command += ([range($n) | "\nsort \(.)"] | add)'; }
+check 'long command, allow analysis thread Bash: grep with a quoted |$y and 2,000 different calls of sort' within allowed "$(sorts 2000)"
+check 'long command, deny analysis thread Bash: grep with a quoted |$y and 2,001 different calls of sort' within denied "$(sorts 2001)" B6
+check 'long command, allow analysis thread Bash: 1,000 lines of if x $a' within allowed "$(long '' $'if x $a\n' 1000 '')"
+check 'long command, deny analysis thread Bash: 1,001 lines of if x $a' within denied "$(long '' $'if x $a\n' 1001 '')" B7
+check 'long command, deny analysis thread Bash: 45,000 different calls of sort, then git push' within denied "$(sorts 45000 | jq -c '.tool_input.command += "\ngit push"')" B6
+check 'long command, allow analysis thread Bash: 40,000 different lines that begin with right' within allowed "$(who a-1 Bash command x | jq -c '.tool_input.command = ([range(40000) | "right \(.)\n"] | add)')"
 long_allow '36,000 words after a tool name' 'cat' ' a' 36000
 long_allow '7,000 words that take a command' '' 'nice ' 7000 cat
 long_allow 'a quoted heredoc of 8,000 lines of prose' "cat > a.md $HD"$'\n' $'It\'s plain prose about the weather, line by line.\n' 8000 X
