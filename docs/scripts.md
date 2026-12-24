@@ -924,7 +924,8 @@ and exits 2.
 
 ## scripts/docker-lib.sh
 
-Sourced by `scripts/ab-probe.sh`, `scripts/deslop-run.sh` and `scripts/leftovers.sh`.
+Sourced by `scripts/ab-probe.sh`, `scripts/deslop-run.sh`, `scripts/leftovers.sh`
+and `scripts/gpu-job.sh`.
 
 | Function | What it does |
 | --- | --- |
@@ -932,8 +933,8 @@ Sourced by `scripts/ab-probe.sh`, `scripts/deslop-run.sh` and `scripts/leftovers
 | `hostpath` | Prints a path as `cygpath -m` gives it where `cygpath` exists, and unchanged otherwise. |
 | `dkenv` | Runs a command under `env -i` with `MSYS_NO_PATHCONV=1` and, where set, `PATH`, `HOME`, `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`, `DOCKER_CERT_PATH`, `DOCKER_TLS_VERIFY`, `SYSTEMROOT`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMFILES`, `ProgramData`, `TEMP` and `TMP`. |
 
-It also sets the array `HARNESS_LABELS`, which its callers pass to
-`docker build`, `docker run` and `docker compose run`.
+It also sets the array `HARNESS_LABELS`, which `scripts/ab-probe.sh` and
+`scripts/deslop-run.sh` pass to Docker. `scripts/gpu-job.sh` sets its own label.
 
 | Variable | Label it adds |
 | --- | --- |
@@ -941,6 +942,59 @@ It also sets the array `HARNESS_LABELS`, which its callers pass to
 | `CLAUDE_CODE_SESSION_ID` | `--label harness.session=<value>` |
 
 A variable that is unset or empty adds no label of its kind.
+
+## scripts/gpu-job.sh
+
+Runs a GPU job that an analysis thread wrote, in a Docker container on the
+user's computer, and saves its records. A test thread runs it from the deployed
+harness copy. It needs `git`, `jq`, `sha256sum`, Docker and a card that
+`--gpus all` reaches.
+
+```
+bash scripts/gpu-job.sh start <repo> <job folder> <sha256 of its SHA256SUMS> [--pull]
+bash scripts/gpu-job.sh save <repo> <job>
+```
+
+| Form | What it does |
+| --- | --- |
+| `start` | Checks the job folder, builds the job's image and starts its container detached. `--pull` lets it download an image that is not on the computer. |
+| `save` | Saves the records of an ended container, prints its state and all hashes, then removes the container and the job's image. |
+
+| Last line | Exit | Meaning |
+| --- | --- | --- |
+| `gpu-job -> started <job>, container gpu-job-<job>, limit <n> min, records in <path>` | 0 | The container started. |
+| `gpu-job -> saved in <path>` | 0 | The records are saved, whatever the job's own exit code. |
+| `gpu-job -> stopped` | 2 | The line above names the cause. |
+| `gpu-job -> <job> is still running` | 3 | `save` changed nothing. |
+
+`docs/requirements.md`, "GPU job script", holds the fields of `job.json`, the
+records, the steps of `start`, what it refuses in a `Dockerfile`, and the
+container's options.
+
+| Item | Fact |
+| --- | --- |
+| Records | `runs/<job>/` in the main checkout of `<repo>`, whichever worktree `<repo>` is. `host.txt` there holds the computer's name. |
+| `/runs/` in `info/exclude` | `start` adds the line where Git does not ignore `runs/<job>/`. |
+| Container and job image | Both are named `gpu-job-<job>` and carry the label `harness.task=gpu-job-<job>`. They carry no session label, so `leftovers.sh --session` leaves them. |
+| Network | The build has it. The container has none. |
+| Exit code of the job | 124 where the time limit ended it, and 137 where it ignored the end signal for 30 seconds. |
+| `chmod 777 <path> -> failed, the start goes on` | `start` could not open `out/` to every user, and continues. |
+| `docker rm -> failed` in `save` | The records are saved. `leftovers.sh --task gpu-job-<job>` removes the container and the image. |
+
+`start` checks that the main checkout holds the `commit` of `job.json`. It does
+not check that `origin` has it.
+
+## scripts/test-gpu-job.sh
+
+Runs the `scripts/gpu-job.sh` of its own tree on a throwaway repository in a
+`mktemp -d` directory removed on exit, with a stand-in for `docker` on `PATH`.
+It needs `git`, `jq` and `sha256sum`, and neither Docker nor a card. It prints
+one line per case, ends with `fail -> N`, and exits 0 only where `N` is 0. It
+exits 1 with `fail -> not run` where the script or a tool is absent. Where
+`ln -s` makes no symbolic link, the two cases that need one do not run, and the
+first prints `not run`. It is run by
+hand and by the A/B probe. `docs/requirements.md`, "GPU job script", names the
+case behind each requirement.
 
 ## scripts/leftovers.sh
 
@@ -3599,7 +3653,9 @@ These are text tools, under their bare names:
 A name with a path, a quote, a backslash or a `$`, an assignment, a `for`, `case`
 or `select`, a function definition, a backtick and `${ ` make a call one that is
 read twice. A keyword such as `if`, `then` or `do` does not. So `grep "bash;env" x` passes B1,
-and `x="$(pwd)"; echo '; env'` is denied.
+and `x="$(pwd)"; echo '; env'` is denied. A command with more than 2,000 different
+calls that start with neither a tool of the table's first row nor a `printf` with
+a plain, unquoted first argument is read twice too.
 
 The text is not taken out in two cases:
 
@@ -3614,32 +3670,37 @@ a quoted delimiter, and a later call runs by its path, is not read.
 ### B7, command size
 
 B7 denies a `Bash` command that is too long to judge within the timeout, in every
-session and before any other rule reads the command. It counts six things. Each
-count is divided by its limit, and the call is denied where the sum of the six
-shares is above 1.
+session and before any other rule reads the command. A command of more than
+500,000 characters is denied before anything is counted. In any other command,
+B7 counts seven things. Each count is divided by its limit, and the call is
+denied where the sum of the seven shares is above 1.
 
 | Count | Limit |
 | --- | --- |
-| The signs `;`, `&`, `\|`, `(`, `)` and the backtick | 150,000 |
+| The signs `;`, `&`, `\|`, `(`, `)` and the backtick | 75,000 |
 | The signs `<` and `>` | 20,000 |
+| Line breaks | 100,000 |
 | Pieces that hold `>` or name a tool | 5,000 |
 | Words in those pieces | 40,000 |
 | Words in those pieces that run another command: `-exec`, `-execdir`, `-ok`, `-okdir`, `sudo`, `doas`, `timeout`, `xargs`, `exec`, `command`, `nohup`, `time`, `nice`, `stdbuf`, `env` and a shell's name | 10,000 |
-| Line breaks in quoted text, with two more for each line whose quotes are parsed | 30,000 |
+| Line breaks in quoted text, with two more for each line whose quotes are parsed | 15,000 |
 
 A piece is the text between two line breaks or signs of the first row. The tools
 are `cat`, `less`, `more`, `head`, `tail`, `sed`, `awk`, `grep`, `cp`, `mv`,
 `tee`, `base64`, `xxd`, `gc`, `content`, `type`, `env`, `git`, `gh` and `jq`. A
 name counts inside a longer word too, as `sed` does in `used`, except `git`, `gh`
 and `jq`. A heredoc of more than 5,000 lines that each hold such a name is
-therefore denied. Line breaks outside quotes are not counted.
+therefore denied. `git` and `gh` count with a quote or a backslash inside the name
+too, as in `g"it"`. A line break in quoted text adds to both rows of line breaks,
+so `echo` with one quoted string of 13,000 line breaks is allowed, and of 13,100
+denied.
 
 The reading of joined words, under "Denial-log rules and command parsing", adds
 to three of the counts. A piece that only this reading finds, that names a tool
 and that holds a protected name adds to the pieces, and its words add to the two
 counts of words. Equal pieces count once in one such reading. A protected name
 is text such as `.env`, `.pem`, `.key` or `profile`, anywhere in a piece and in
-any case; the function `named` lists them. So `set -e` with 2,400 lines
+any case; the function `protectednames` lists them. So `set -e` with 2,400 lines
 `cat "x"/.env.example` is allowed, and with a different number after each `x` it
 is denied.
 
@@ -3652,6 +3713,12 @@ and pieces that name no tool count here.
 | `echo "a"`, then 2,500 lines `x.pem` | Allowed. |
 | `echo "a"`, then 2,501 lines `x.pem` | Deny. |
 | `echo a`, then 2,501 lines `x.pem`, so no quote and no backslash | Allowed. |
+
+In an analysis thread, B7 also denies a command with more than 1,000 lines or
+pieces that hold `$` or a backtick and start with no plain program name. Lines that
+start with `git`, `if`, a shell or a launcher such as `sudo` count as well. This
+limit alone comes after the other rules, so one of them can deny the command
+first. `docs/requirements.md`, "Governance guard", states all lines that count.
 
 The denial reads `governance-guard: B7 command size, Bash call: the command is
 too long to check. Split it, or write its text with the Write tool.`
@@ -3927,6 +3994,8 @@ verbatim, except where the Source column states another test.
 | a test thread works in the repository under test | A test thread and `config/project-instructions.md` |
 | a Docker test keeps line endings | A test thread and `config/project-instructions.md` |
 | the GPU rule | A test thread |
+| the test thread runs a GPU job | A test thread and `config/project-instructions.md` |
+| the brief for a GPU job | A test thread and `config/project-instructions.md` |
 | the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
 | the combinator's model | The project path, the combinator's row and the brief's model request |
 | a refused alias falls back to the full id | The project path and `config/project-instructions.md` |
@@ -3977,8 +4046,8 @@ verbatim, except where the Source column states another test.
 
 ## scripts/test-analysis-rules.sh
 
-Reads the `analysis-work` skill's `SKILL.md` and its
-`references/knowledge-store.md`, from the skill directory its one optional
+Reads the `analysis-work` skill's `SKILL.md`, its
+`references/knowledge-store.md` and its `references/gpu-jobs.md`, from the skill directory its one optional
 argument names, or from `plugins/my-harness/skills/analysis-work` in its own
 tree where none is given. Each file is read with leading list markers removed
 and line breaks folded into spaces. It prints one line per check, ends with
@@ -3999,6 +4068,8 @@ no model.
 | Claude Science in an analysis thread | `SKILL.md`: the second line of the coordinator's brief decides whether the plugin is used |
 | Claude Science: the rank of the plugins, the skills loaded and the cells, open decisions wait for the user, run IDs beside the values, repositories and test threads, the copies in the knowledge store, the plugin is not listed, a brief without the line | `SKILL.md`, one check each |
 | the check after a merge | `SKILL.md` |
+| GPU jobs: the hand-over as a job | `SKILL.md` and `references/gpu-jobs.md` |
+| GPU jobs: open decisions and the expected result, a hash from another card, the question to the user, the computer, a login or a token, the job folder, the fields of job.json, the graphics memory, the paths in job.json, the image, what a Dockerfile may not hold, a protocol run, the results folder, the report to the coordinator, the wait for the records, the records stay on the computer, the returned files, larger files, a value and its job | `references/gpu-jobs.md`, one check each |
 | the reference file | `SKILL.md` points to `references/knowledge-store.md`, and no `knowledge-store/SKILL.md` exists beside the skill |
 | the memory layout, the memory budget, the files layout, facts about code | `references/knowledge-store.md`, one check each |
 | retrieval | `references/knowledge-store.md`: the path a cloud thread takes, and that no thread assumes a search tool |
@@ -4689,6 +4760,7 @@ A/B probe, and calls no model.
 | the S6 handover | `references/handoff.md` |
 | accepting an experiment | `references/handoff.md` |
 | the records reference | `references/records.md`: the `running` status, the baselines path and the acceptance entry |
+| the runs of a GPU job | `references/records.md` |
 | the moved row rules and the pointer | `glossary-authoring` holds the row rules; `repository-setup` points to it and no longer holds `A glossary row's definition` |
 | one glossary | `glossary-authoring` |
 | the check-only request | `glossary-authoring` |
@@ -4918,12 +4990,14 @@ repository. Each run is `python -m fixturepkg.run research/<override>.yaml`
 with `PYTHONPATH=src`. It prints one line per case and exits 0 only where every
 case passes.
 
-Where no `python3` or `python` imports `hydra` and `dotenv`, it prints one
-`skipped:` line naming every case and `fail -> 0`, and exits 0. The probe image
-installs both, so the probe runs every case it can.
+The three `image` cases run first and need no Python. Where no `python3` or
+`python` imports `hydra` and `dotenv`, the script then prints one `skipped:` line
+naming the other cases, and `fail -> N` counts the `image` cases alone. The probe
+image installs both, so the probe runs every case it can.
 
 | Case | Passes where |
 | --- | --- |
+| `image`, three cases | the template's `.dockerignore` keeps `.env.example` in the image, and `.env` and `.env.local` out of it. Its patterns cover the project root only. |
 | `env-example` | every `oc.env:<NAME>` in `conf/config.yaml` has a `<NAME>=` line in `.env.example` |
 | `completed` | the `baseline` run exits 0 and writes `config.yaml` holding `seed: 1`, `metadata.json` with status `completed`, the fixture's `HEAD` commit, seed 1 and `dirty: false`, and the task's `metrics.json` |
 | `failed` | the `raise` run exits non-zero, records status `failed`, and `dirty: false` after the earlier run |
@@ -4999,10 +5073,10 @@ where `N` is 0, is run by hand and by the A/B probe, and calls no model.
 
 | Script | What it checks |
 | --- | --- |
-| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. The role's cases, each on a written transcript: the brief in the first of four opening messages, deep in project context with `-&gt;`, in the second and in the last of three, with no assistant entry yet, and before an unreadable line records `analysis-thread` and denies `git push` on that call; a task thread's brief, and the marker after the first assistant entry, in a tool result, in a sidechain entry, in a cited user message, off the brief's first line, in a named file, without a coordinator relay or only in the hook input's `prompt` record `none`; no `transcript_path`, a missing file, an unreadable line, and an opening with neither the brief nor an assistant entry record nothing, and the next call resolves; a recorded role is never rewritten; an unsafe session id and an unset config directory record nothing; an unwritable role directory still denies; a `jq` printing CRLF still names the file by the session id. B6's cases: each forbidden command and MCP write tool denied for an analysis thread and allowed for a task thread and an unrecorded session, the read-only commands and MCP tools allowed, role-file writes denied, the deny line naming the command, a nested `session_id` of the other role, and no script registered on `UserPromptSubmit`. The cases of "Which text starts no command", for B1 and for B6: quoted text, quoted-delimiter heredocs and comments allowed; an apostrophe, `#` or `<<` that starts no string, comment or heredoc, a substitution, each program that runs a string, `$SHELL` and `.` denied; the 40,000-character limit from both sides. Inherited variables exported with a 300 KB command, three one by one and every word of the guard at once. The text tools, each allowed form and the forms read twice, and `jq` programs that read the environment. B7's limits, each count just over its limit and below it, and a mix of them. The `B6 cell` cases: both tool names, each denied and allowed kind of code, a task thread's cell, and the denial and log lines. The `linked computer` cases of B1, B3, B4, B6 and B7: both tools with a `command`, a tool without one, a `.env` equal to its example, and the full tool name in the log line. The `split path` cases of B1 and B4: each form of a quote or a backslash inside a path, its allowed neighbours, and a quoted piece that starts or ends at each position of `~/.bashrc` and `~/.netrc`, in single and in double quotes. The `B6 Markdown save` cases: saves allowed and denied beside another program, and scripts that build a command with a backtick or `$(`. B6 before B4's ask. The cap of 2,500 pieces with a protected name, from both sides and without a quote. Long commands of repeated words, signs and lines, each judged within 10 seconds. The script hands each command to `jq` on standard input. |
+| `scripts/test-governance-guard.sh` | The guard's deny, ask and allow cases, the cheap check against a corpus of denied and asked inputs, its unreadable input, its denial line, its registration in `hooks.json`, its credential paths against `permissions.deny`, and a `PATH` with only bash and `jq`. The role's cases, each on a written transcript: the brief in the first of four opening messages, deep in project context with `-&gt;`, in the second and in the last of three, with no assistant entry yet, and before an unreadable line records `analysis-thread` and denies `git push` on that call; a task thread's brief, and the marker after the first assistant entry, in a tool result, in a sidechain entry, in a cited user message, off the brief's first line, in a named file, without a coordinator relay or only in the hook input's `prompt` record `none`; no `transcript_path`, a missing file, an unreadable line, and an opening with neither the brief nor an assistant entry record nothing, and the next call resolves; a recorded role is never rewritten; an unsafe session id and an unset config directory record nothing; an unwritable role directory still denies; a `jq` printing CRLF still names the file by the session id. B6's cases: each forbidden command and MCP write tool denied for an analysis thread and allowed for a task thread and an unrecorded session, the read-only commands and MCP tools allowed, role-file writes denied, the deny line naming the command, a nested `session_id` of the other role, and no script registered on `UserPromptSubmit`. The cases of "Which text starts no command", for B1 and for B6: quoted text, quoted-delimiter heredocs and comments allowed; an apostrophe, `#` or `<<` that starts no string, comment or heredoc, a substitution, each program that runs a string, `$SHELL` and `.` denied; the 40,000-character limit from both sides. Inherited variables exported with a 300 KB command, three one by one and every word of the guard at once. The text tools, each allowed form and the forms read twice, and `jq` programs that read the environment. B7's limits, each count just over its limit and below it, a mix of them, the length of 500,000 characters, and an analysis thread's 2,000 different calls and 1,000 lines. The `B6 cell` cases: both tool names, each denied and allowed kind of code, a task thread's cell, and the denial and log lines. The `linked computer` cases of B1, B3, B4, B6 and B7: both tools with a `command`, a tool without one, a `.env` equal to its example, and the full tool name in the log line. The `split path` cases of B1 and B4: each form of a quote or a backslash inside a path, its allowed neighbours, and a quoted piece that starts or ends at each position of `~/.bashrc` and `~/.netrc`, in single and in double quotes. The `B6 Markdown save` cases: saves allowed and denied beside another program, and scripts that build a command with a backtick or `$(`. B6 before B4's ask. The cap of 2,500 pieces with a protected name, from both sides and without a quote. Long commands of repeated words, signs and lines, each judged within 10 seconds. The script hands each command to `jq` on standard input. |
 | `scripts/test-denial-log.sh` | The log line's fields, cuts and size, no rotation, 20 concurrent denials, no line for an allowed call or an `"ask"`, the cases that write no line, and one line with rule `B6-analysis-write` and `matched` `git push` for a B6 denial of `git push origin HEAD`. |
 | `scripts/test-plugin-inventory.sh` | The inventory of fixture plugins, its failure lines, the inventory rule in `docs/environment-changes.md`, a `description` of at most 500 characters in each `plugins/*/.claude-plugin/plugin.json`, a `description` present and holding no `<` or `>` in each `plugins/*/skills/*/SKILL.md`, its failure line naming the file and the text, and a `my-harness` description naming its fourteen skills, glossaries, experiment monitoring, baseline selection, pull request comments, pictures and analysis work among them, and its two agents. |
-| `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. |
+| `scripts/test-cleanup-rules.sh` | The scratch-work and cleanup rules in `config/CLAUDE.md`, the `task-delegation` skill and the `deslop-please` skill, and mode `100755` in the git index for each `scripts/*.sh` that `config/CLAUDE.md`, `config/project-instructions.md` or a skill's `SKILL.md` names, one check per script, its label naming the script. The check `the records and the label of a GPU job` reads the skill's exceptions for GPU jobs. |
 
 ## config/settings.json
 
@@ -5427,6 +5501,8 @@ its check reads `fail`.
 | `governance-linked-computer` | The same log holds the line `B6 linked computer, deny analysis thread mcp__remote-devices__device_bash: git push -> pass`; a tree without that script, or whose script has no such case, fails it. |
 | `governance-split-path` | The same log holds the lines `B4 split path, deny Bash: echo x >> "$HOME"/.bashrc -> pass` and `B1 split path, deny Bash: cat "$HOME/.config"/gh/hosts.yml -> pass`; a tree without that script, or whose script lacks one of the cases, fails it. |
 | `governance-markdown-save` | The same log holds the line ``B6 Markdown save, allow analysis thread Bash: cp a b; echo '\| `kb/a` \|' >> n.md -> pass``; a tree without that script, or whose script has no such case, fails it. The case is an allowed call, so it also passes with a guard that allows everything. |
+| `gpu-job-rules` | The logs of three test script checks of the tree each hold one line: `GPU jobs: the hand-over as a job -> pass` in `scripts/test-analysis-rules.sh`, `the test thread runs a GPU job -> pass` in `scripts/test-project-rules.sh`, and `the records and the label of a GPU job -> pass` in `scripts/test-cleanup-rules.sh`; a tree whose scripts lack one of them fails it. |
+| `gpu-job-script` | The log of the tree's `scripts/test-gpu-job.sh` check holds the lines `start: a base image without a digest stops -> pass`, `start: an existing out folder stops -> pass`, `save: an ended container keeps its records -> pass` and `labels: the job carries its task label and no session label -> pass`; a tree without that script, or whose script lacks one of the cases, fails it. The script uses a stand-in for `docker`, so the check shows no job on a real card. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |
 
 A test script absent from a tree produces no line, so a test the candidate adds
