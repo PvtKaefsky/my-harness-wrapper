@@ -4,16 +4,20 @@ unset -v ANALYSIS GUARD_DIR IN LEFT OUT PROGRAM R ROLES SID_RE TEXT UNRESOLVED d
 
 say() { printf 'governance-guard: %s\n' "$1" >&2; }
 cleared() {
-  local LC_ALL=C IFS='"' t z= i p v re
+  local LC_ALL=C IFS='"' t u z= i p v re
   [ "${#IN}" -le 16000 ] || return 1
+  u=${IN//'\\\n'/}
+  u=${u//'\\\r\n'/}
+  u=${u//\$[\'\\]/}
+  u=${u//[\'\"\\\/]/}
   t=${IN%$'\n'}
   t=${t//'\\'/\/}
   t=${t//\\[\"nrt]/ }
   [[ $t == \{*\} && $t != *[!\ -~]* && $t != *\\* ]] || return 1
-  case ${t,,} in
-    *env*|*id_rsa*|*id_ed25519*|*.pem*|*.key*|*.netrc*|*credentials*|*.npmrc*|*.pypirc*|*secrets.json*|*hosts.yml*|*.docker*|*.kube*|*.ssh*|*.aws*|*.azure*|*.config/gcloud*) return 1 ;;
+  case ${u,,} in
+    *env*|*id_rsa*|*id_ed25519*|*.pem*|*.key*|*.netrc*|*credentials*|*.npmrc*|*.pypirc*|*secrets.json*|*hosts.yml*|*.docker*|*.kube*|*.ssh*|*.aws*|*.azure*|*.configgcloud*) return 1 ;;
     *169.254.169.254*|*100.100.100.200*|*metadata.google.internal*|*curl*|*wget*) return 1 ;;
-    *.git/hooks*|*.bashrc*|*profile*|*.zshrc*|*.claude/settings*|*.mcp.json*) return 1 ;;
+    *.githooks*|*.bashrc*|*profile*|*.zshrc*|*.claudesettings*|*.mcp.json*) return 1 ;;
   esac
   read -r -a p <<< "$t"
   [ $((${#p[@]} % 2)) -eq 1 ] || return 1
@@ -137,7 +141,7 @@ def lexer:
 def doc: capture("^<<(?<tabs>-?)[ \\t]*(?<end>.*)") | .tabs |= (. == "-") | .quoted = (.end | test("^[\"\u0027\\\\]")) | .end |= (ltrimstr("\\") | if test("^[\"\u0027]") then .[1:-1] else . end);
 def bare: swap("\"", "\u0027", "\\"; "");
 def plain: test("[\"\u0027`\\\\#<\\[]|\\$[({\u0027]|\\(\\(|=~|[?*+@!]\\(") | not;
-def inert: swap("\"", "\u0027"; "") | swap(";", "&", "|", "(", ")", "`", "\n"; "\u0001") | swap("<", ">", " ", "\t", "\r"; "\u0002") | if endswith("\\") then . + "\u0002" else . end;
+def inert: swap("\"", "\u0027"; "") | swap(";", "&", "|", "(", ")", "`", "\n"; "\u0001") | swap("<", ">", " ", "\t", "\r"; "\u0002") | if endswith("\\") then . + "\u0002" else . end | swap("\\"; "\u0005");
 def quiet: lexer as $lexer
   | [foreach (split("\n")[], null) as $l ({at: "", docs: [], load: 0};
       .o = "" | (if .at != "" and (.raw | not) then .load += 1 else . end)
@@ -203,8 +207,13 @@ def textual: swap("\\\\"; "\u0006")
   | if contains("`") or test("\\$\\{[\\s|]|[ \\t][\u0003\u0004]*\\$[\u0027\u0004]") then false else swap("\u0003", "\u0004"; "") as $c
       | (swap(">&", "<&", "&>"; ">") | groups | map(swap(";", "&", "|"; "\n") | split("\n")[]) | unique)
       | all(sieve(test("(?<![^\\n])(?![ \\t]*(?:(?:basename|cat|cd|cut|dirname|echo|egrep|fgrep|grep|head|jq|ls|mkdir|pwd|tail|tee|tr|true|uniq|wc)(?=[ \\t<>\\n]|$)|printf[ \\t]+[^-{*?\\[$\\\\ \\t\u0003\u0004\\n<>\\d]))")); textcall) and (($c | test("\\bgit[ \\t]") | not) or gittext($c)) end;
-def live: swap("+="; "=") as $raw | quiet as [$marked, $load] | ($marked | swap("\u0003", "\u0004"; "")) as $text
-  | [[if $text == $raw then $raw elif $marked | textual then $text else $raw, $text end], $load];
+def tools: test(">|cat|less|more|head|tail|sed|awk|grep|cp|mv|tee|base64|xxd|gc|content|type|env|\\b(git|gh|jq)\\b"; "i");
+def named: test("\\.(env|pem|key|netrc|git|npmrc|pypirc|config|docker|kube|claude|credentials|ssh|aws|azure|bash|zshrc|mcp)|id_rsa|id_ed25519|secrets\\.json|environ|profile"; "i");
+def joined: swap("\\\r\n", "\\\n", "$\u0003", "$\u0004", "$\"", "$\u0027"; "\u0003") | lines | swap("\u0005"; "/")
+  | explode - ("\"\u0027\\\u0003\u0004" | explode) | implode | [limit(5001; hits(named))] | if length > 5000 then . else [sieve(tools)] | unique end;
+def live: swap("\u0005"; "\u0001") | swap("+="; "=") as $raw | quiet as [$quiet, $load] | ($quiet | swap("\u0005"; "\\")) as $marked | ($marked | swap("\u0003", "\u0004"; "")) as $text
+  | (if $text == $raw then [$raw] elif $marked | textual then [$quiet] else [$raw, $quiet] end) as $read
+  | [($read | .[-1] = $text), $load, ([select($raw | test("[\"\u0027\\\\]")) | ($read | map(rtrimstr("\n")) | unique[]) | joined | select(. != [])] | unique)];
 def readhits: . as $t | [heads[] | select($t[.] | cmd("cat|less|more|head|tail|sed|awk|grep|cp|base64|xxd") or test("^(get-content|gc|type)$"; "i"))] as $h
   | (first($h[] | select($t[.] | cmd("cp|sed|awk|grep") | not)), first($h[] | select($t[.] | cmd("cp"))), first($h[] | select($t[.] | cmd("sed|awk|grep")))) as $i
   | ($t[$i + 1:] | args) as $g | ($g | map(startswith("-")) | index(false)) as $k
@@ -245,6 +254,13 @@ def b4ask($tool; $m; $bypass): ("B4 settings write, " + $tool + " into " + ($m |
     else {k: "ask", m: ($m | cut), json: ({hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: ("governance-guard: " + $r)}} | tojson)} end;
 def b6($tool; $m): deny("B6-analysis-write"; "B6 analysis thread write, " + $tool + " call"; $m; "An analysis thread changes no repository and no forge: put the step in its report, and ask the coordinator for a thread that may make it.");
 def roles: test("my-harness[/\\\\]+roles"; "i");
+def cell:
+  "(?:(?<![\\w.-])|(?<=\\\\[nrt]))" as $start
+  | "(?:\\\\\\r?\\n|[ \\t\"\u0027`(\\[\\\\]|\\s*+,\\s*+|\\bargs\\s*=|\\b(?:c|list)(?=\\())++" as $gap
+  | "accessibility|agent-task|alias|api|attestation|auth|browse|cache|co|codespace|cs|completion|config|copilot|ext|extensions?|gist|gpg-key|issue|label|licenses|org|pr|preview|project|release|repo|ruleset|run|search|secret|ssh-key|status|variable|workflow" as $verb
+  | "\\bfrom\\s+github(?:\\.\\w+)*+\\s+import\\b|\\bimport\\s+(?:[\\w.]++(?:\\s+as\\s+\\w++)?\\s*,\\s*)*+github\\b|\\b(?:import_module|__import__|library|require)\\(\\s*[\"\u0027]?github\\b" as $import
+  | first((select(roles) | "my-harness/roles"), match("\($start)git(?:\\.exe)?(?![\\w/-])", "\($start)gh(?:\\.exe)?\($gap)(?:(?:\($verb))(?![\\w-])|-R|--repo\\b)", "(?i:api\\.github\\.com)", $import).string)
+  | deny("B6-analysis-write"; "B6 analysis thread write, Claude Science call"; .; "A cell runs no git and reaches no forge: read git with the Bash tool, and put a write into the report.");
 def jqenv: "(?>(?:\(word)|\\$\\([^()]*\\))+)" as $word
   | match("\\bjq(?:\\.exe)?[\"\u0027]?(?>\\s+--(?:slurpfile|rawfile|arg|argjson)\\s+\($word)\\s+\($word)|\\s+(?:--indent|-L)\\s+\($word)|\\s+-\($word)|\\s*[0-9]*[<>]+&?\\s*\($word))*\\s+(?<p>\($word))|\\bgh(?:\\.exe)?[\"\u0027]?(?>\\s+(?:(?:--jq(?:=|\\s+)|-i*q=?\\s*)(?<p>\($word))|\($word)))*"; "g")
   | .captures[] | select(.name == "p") | .string | values | . as $p
@@ -274,22 +290,24 @@ def b6heads: bare | hits(test("(?<![^\\n])(?![ \\t]*(?!(?:if|then|else|elif|do|w
 def b2re: "(^|[^0-9.])(169\\.254\\.169\\.254|100\\.100\\.100\\.200)($|[^0-9])|\\bmetadata\\.google\\.internal\\b";
 def b3re: "(?:\\A|(?<=[\\n;&]))(?>[^\\n;&]*?(?=\\b(?:curl|wget)\\b))\\K\\b(curl|wget)\\b[^\\n;&]*?(?<!\\|)\\|(?!\\|)\\s*(sudo(\\s+-\\S+)*\\s+)?([^\\s|]*/)?(ba|z|da|k)?sh(\\.exe)?(?=\\s|$|[;&|)])|(^|[\\s;&|(])(?<fed>(source|\\.|(ba|z|da|k)?sh)(\\s+-\\S+)*\\s+<\\()((?![\\s;&|(]\\g<fed>)[^)\\n])*\\b(curl|wget)\\b|\\b((ba|z|da|k)?sh|eval)\\s+(-\\w+\\s+)*[\"\u0027]?(\\$\\(|`)\\s*(curl|wget)\\b";
 def b7: deny("B7-command-size"; "B7 command size, Bash call"; "the command is too long to check"; "Split it, or write its text with the Write tool.");
+def weigh($n; $pieces): ($n + ($pieces | length) / 5000) as $n | [if $n <= 1 then $pieces[] | toks else empty end] as $s
+  | ($n + ([$s[][] | select(. != ">" and . != "<" and . != ">>")] | length) / 40000) as $n
+  | [$n + ([if $n <= 1 then $s[][] else empty end | select(test("^-(exec|execdir|ok|okdir)$") or cmd("sudo|doas|timeout|xargs|exec|command|nohup|time|nice|stdbuf|env|(ba|z|da|k)?sh"))] | length) / 10000, $s];
 def bashpre($c; $cfg; $bypass; $cwd):
   def count(signs): [signs as $x | ($c | split($x) | length) - 1] | add;
   (count(";", "&", "|", "(", ")", "`") / 150000 + count("<", ">") / 20000) as $n
-  | [if $n <= 1 then limit(5001; $c | lines | hits(test(">|cat|less|more|head|tail|sed|awk|grep|cp|mv|tee|base64|xxd|gc|content|type|env|\\b(git|gh|jq)\\b"; "i"))) else empty end] as $pieces
-  | ($n + ($pieces | length) / 5000) as $n | [if $n <= 1 then $pieces[] | toks else empty end] as $s
-  | ($n + ([$s[][] | select(. != ">" and . != "<" and . != ">>")] | length) / 40000) as $n
-  | ($n + ([if $n <= 1 then $s[][] else empty end | select(test("^-(exec|execdir|ok|okdir)$") or cmd("sudo|doas|timeout|xargs|exec|command|nohup|time|nice|stdbuf|env|(ba|z|da|k)?sh"))] | length) / 10000) as $n
-  | (if $n <= 1 then $c | live else [[], 0] end)
-  | if $n + .[1] / 30000 > 1 then b7 else .[0] as $live | ($live | map(lines)) as $lines | first(
+  | [if $n <= 1 then limit(5001; $c | lines | hits(tools)) else empty end] as $pieces | weigh($n; $pieces) as [$n, $s]
+  | (if $n <= 1 then $c | live else [[], 0, []] end) as [$live, $load, $joined]
+  | reduce $joined[] as $j ([$n + $load / 30000, [$s]]; . as [$n, $reads] | weigh($n + ($j | length / 5001 | floor); $j - $pieces) | .[1] |= $reads + [.]) | . as [$n, $reads]
+  | if $n > 1 then b7 else ($live | map(lines)) as $lines | [$reads[][] | writehits] as $w | first(
       ($c | match(b3re) | .string | [splits("\\s+") | select(. != "")] | b3(.[0] + " ... " + .[-1])),
       ($c | match(b2re; "i") | b2(.string)),
-      (select($same == "") | [limit(17; $s[] | [readhits | select(example | not)] | sieve(credlike($cfg)))] | select(length > 0) | (if length > 16 then null else $c | parts end) as $parts | map(b1("Bash"; .; shellfile($c; $parts; $cwd)))),
+      (select($same == "") | reduce $reads[] as $s ([]; . as $seen | . + [limit(17; $s[] | [readhits | select(example | not)] | sieve(credlike($cfg)) | select(IN($seen[]) | not))]) | select(length > 0) | (if length > 16 or $cwd == null then null else $c | parts end) as $parts | map(b1("Bash"; .; shellfile($c; $parts; $cwd)))),
       ($live[] | select(contains("env")) | safecall | lines | hits(contains("env")) | toks | envhits | b1env(.)),
       (select($c | test("env|ENV")) | select(any($lines[] | hits(test("jq|gh")) | toks | .[heads[]]; cmd("jq|gh"))) | $c | jqenv | b1env(.)),
-      ([$s[] | writehits] as $w | ($w | sieve(protected) | b4("Bash"; .)), ($w | sieve(settings) | b4ask("Bash"; .; $bypass))),
-      (select($analysis == "yes") | ($c | select(roles) | b6("Bash"; "my-harness/roles")), ($live[] | match("(^|[;&|(\\n])[^\\S\\n]*(\\$\\(|`)") | b6("Bash"; "a command substitution as the command")), ($lines[] | (hits(test("g[\"\u0027\\\\]*[ih]")) | b6tools), b6heads | b6("Bash"; .)), ($live[] | select(test("g[\"\u0027\\\\]*[ih]")) | swap("\u0002", ")"; " ") | swap("$(", "`"; " $ ") | swap("\u0001", ";", "&", "|"; "\n") | hits(test("g[\"\u0027\\\\]*[ih]")) | b6tools | b6("Bash"; .)))) end;
+      ($w | sieve(protected) | b4("Bash"; .)),
+      (select($analysis == "yes") | ($c | select(roles) | b6("Bash"; "my-harness/roles")), (($live[] | match("(^|[;&|(\\n])[^\\S\\n]*\\$\\(")), ($live[-1] | match("(^|[;&|(\\n])[^\\S\\n]*`")) | b6("Bash"; "a command substitution as the command")), ($lines[] | (hits(test("g[\"\u0027\\\\]*[ih]")) | b6tools), b6heads | b6("Bash"; .)), ($live[] | select(test("g[\"\u0027\\\\]*[ih]")) | swap("\u0002", ")"; " ") | swap("$(", "`"; " $ ") | swap("\u0001", ";", "&", "|"; "\n") | hits(test("g[\"\u0027\\\\]*[ih]")) | b6tools | b6("Bash"; .))),
+      ($w | sieve(settings) | b4ask("Bash"; .; $bypass))) end;
 input as $in
 | if ($in | type) != "object" then error("not an object") else . end
 | ($in.tool_name // "" | strings) as $tool
@@ -306,8 +324,10 @@ input as $in
       | . as [$p, $file] | $p | select(credpath($cfg)) | b1($tool; $p; $file)]
   elif $tool == "Edit" or $tool == "Write" or $tool == "MultiEdit" or $tool == "NotebookEdit" then
     first(($ti.file_path, $ti.notebook_path | strings) as $p | if $p | protected then b4($tool; $p) elif $p | settings then b4ask($tool; $p; $bypass) elif $analysis == "yes" and ($p | roles) then b6($tool; $p) else empty end)
-  elif $analysis == "yes" and ($tool | test("^mcp__.*github.*__"; "i")) and ($tool | sub("^.*__"; "") | test("^(get|list|search|read)_|_(read|get|list)$") | not) then b6($tool; $tool)
-  else empty end
+  else first(
+    (select($tool | startswith("mcp__remote-devices__")) | $ti.command | strings | bashpre(.; $cfg; $bypass; null)),
+    (select($analysis == "yes") | (select($tool | test("mcp__.*claude-science.*__submit")) | $ti.code | strings | cell),
+      (select(($tool | test("^mcp__.*github.*__"; "i")) and ($tool | sub("^.*__"; "") | test("^(get|list|search|read)_|_(read|get|list)$") | not)) | b6($tool; $tool)))) end
 | (arrays[], objects)
 | .k, ($in.session_id // "" | tostring | flat), (.rule // ""), $tool, (if .k == "deny" then .text else .json end | flat), (.m // "" | flat), (.file // "")
 '

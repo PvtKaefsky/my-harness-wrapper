@@ -22,7 +22,7 @@
         ]
       },
       {
-        "matcher": "Bash|Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|WebFetch|mcp__.*github.*",
+        "matcher": "Bash|Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|WebFetch|mcp__.*github.*|mcp__.*claude-science.*__submit|mcp__remote-devices__.*",
         "hooks": [
           {
             "type": "command",
