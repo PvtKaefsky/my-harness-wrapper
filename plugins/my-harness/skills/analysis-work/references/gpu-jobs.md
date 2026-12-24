@@ -32,7 +32,7 @@ An analysis thread that uses Claude Science writes a run that needs a GPU as a j
 
 - The graphics memory in `job.md` is how much the card's used memory in `nvidia-smi` rises while the job runs, the CUDA context included, because PyTorch's own peak leaves the context out.
 - No path in `job.json` holds a comma.
-- The image holds everything the run needs, since the container has no network. The base image is named with its tag and its digest, and each Python package with its version and hash. A protocol run installs nothing with `apt`, which has no pin.
+- The image holds everything the run needs, since the container has no network. Each image that the `Dockerfile` takes from outside, in `FROM`, `COPY --from=`, `RUN --mount=...,from=` or `# syntax=`, is written out with its tag and its digest. `scratch` and an earlier build stage named with `AS` need neither. Each Python package is named with its version and hash. A protocol run installs nothing with `apt`, which has no pin.
 - `scripts/gpu-job.sh start` refuses a `Dockerfile` that holds `<<` in an instruction, a `# escape=` line, a NUL character, a quote or an escape character in a flag such as `--from=`, or, outside a comment, a control character other than a tab or a line end, or a character that is not ASCII, such as a no-break space. A longer script goes into a file that `COPY` brings in.
 - In a protocol run, the image copies the whole repository with `.git`, because the run records its commit from there. A tracked file that `.dockerignore` drops marks the run as dirty. `out` is then the repository's `runs/` folder in the container.
 - The code writes its results to `out`. Everything else it writes is lost with the container.
