@@ -17,19 +17,21 @@ An analysis thread that uses Claude Science writes a run that needs a GPU as a j
 
 | File | Content |
 | --- | --- |
-| `job.md` | The goal with its hypothesis and experiment, `pilot` or `protocol run`, the computer, the expected result, and the files to return |
+| `job.md` | The goal with its hypothesis and experiment, `pilot` or `protocol run`, the computer, the graphics memory it needs in MiB, the expected result, and the files to return |
 | `job.json` | The fields below |
 | `Dockerfile`, the requirements, the scripts and small inputs | For a pilot. In a protocol run they are in the commit |
 | `SHA256SUMS` | The output of `sha256sum` for every other file of the folder |
 
 | Field of `job.json` | Value |
 | --- | --- |
-| `name` | The job's name, new in the repository's `runs/`: `a-z`, `0-9` and `-` |
-| `minutes`, `memory_gb` | The limits on time and main memory, whole numbers. Docker sets no limit on graphics memory |
+| `name` | The job's name, new in the repository's `runs/`: `a-z`, `0-9` and `-`, at most 63 characters, starting with a letter or a digit |
+| `minutes`, `memory_gb` | The limits on time and main memory, whole numbers from 1. Docker sets no limit on graphics memory |
 | `commit` | For a protocol run: the full hash of a pushed commit |
-| `dockerfile`, `args`, `out` | Where they differ from `Dockerfile`, the image's `CMD` and `/out` |
+| `dockerfile`, `args`, `out` | Where they differ from `Dockerfile`, the image's `CMD` and `/out`. `args` is a list of strings |
 | `inputs` | Folders on the computer that the user named, each as `{"path": ..., "at": ...}`, mounted read-only |
 
+- The graphics memory in `job.md` is what `nvidia-smi` shows for the whole process, the CUDA context included, because PyTorch's own peak leaves the context out.
+- No path in `job.json` holds a comma.
 - The image holds everything the run needs, since the container has no network. The base image is named with its tag and its digest, and each Python package with its version and hash. A protocol run installs nothing with `apt`, which has no pin.
 - In a protocol run, the image copies the whole repository with `.git`, because the run records its commit from there. A tracked file that `.dockerignore` drops marks the run as dirty. `out` is then the repository's `runs/` folder in the container.
 - The code writes its results to `out`. Everything else it writes is lost with the container.

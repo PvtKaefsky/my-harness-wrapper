@@ -1194,11 +1194,12 @@ user's computer.
   runs `scripts/gpu-job.sh start` of the deployed harness copy with the hash
   its brief gives, and `gpu-job.sh save` after the end. It passes `--pull`
   only where its brief says that the user approved the download. Where it sees
-  a reason not to run the code, it reports it and runs nothing. Before
-  `start`, it reads the card with `nvidia-smi` for 15 seconds. Where the
-  card's load averages more than 20%, or less memory is free than the job
-  needs, it reports that and waits for the answer, because something else may
-  be using the card.
+  a reason not to run the code, it reports it and runs nothing. Where its
+  folder holds another repository, it reports that and starts no GPU job.
+  Before `start`, it reads the card with `nvidia-smi` for 15 seconds. Where
+  the card's load averages more than 20%, or less memory is free than
+  `job.md` names, it reports that and waits for the answer, because something
+  else may be using the card.
 - That script writes `runs/<job>/` in the repository's main checkout, and a
   line in its `info/exclude` where Git does not ignore that folder. This is
   the one exception to changing no file. The thread returns the files its
