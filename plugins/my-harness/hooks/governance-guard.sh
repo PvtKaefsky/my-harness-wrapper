@@ -256,10 +256,10 @@ def b6($tool; $m): deny("B6-analysis-write"; "B6 analysis thread write, " + $too
 def roles: test("my-harness[/\\\\]+roles"; "i");
 def cell:
   "(?:(?<![\\w.-])|(?<=\\\\[nrt]))" as $start
-  | "(?:\\\\\\r?\\n|[ \\t\"\u0027`(\\[\\\\]|\\s*+,\\s*+|\\bargs\\s*=|\\b(?:c|list)(?=\\())++" as $gap
   | "accessibility|agent-task|alias|api|attestation|auth|browse|cache|co|codespace|cs|completion|config|copilot|ext|extensions?|gist|gpg-key|issue|label|licenses|org|pr|preview|project|release|repo|ruleset|run|search|secret|ssh-key|status|variable|workflow" as $verb
+  | "(?:\\\\\\r?\\n|\\\\(?!\($verb))[nrt]|[ \\t\"\u0027`(\\[\\\\]|\\s*+,\\s*+|(?:\\b|(?<=\\\\[nrt]))(?:args\\s*=|(?:c|list)(?=\\()))++" as $gap
   | "\\bfrom\\s+github(?:\\.\\w+)*+\\s+import\\b|\\bimport\\s+(?:[\\w.]++(?:\\s+as\\s+\\w++)?\\s*,\\s*)*+github\\b|\\b(?:import_module|__import__|library|require)\\(\\s*[\"\u0027]?github\\b" as $import
-  | first((select(roles) | "my-harness/roles"), match("\($start)git(?:\\.exe)?(?![\\w/-])", "\($start)gh(?:\\.exe)?\($gap)(?:(?:\($verb))(?![\\w-])|-R|--repo\\b)", "(?i:api\\.github\\.com)", $import).string)
+  | first((select(roles) | "my-harness/roles"), match("\($start)(?i:git(?:\\.exe)?)(?![\\w/-])", "\($start)(?i:gh(?:\\.exe)?)\($gap)(?:(?:\($verb))(?![\\w-])|-R|--repo\\b)", "(?i:api\\.github\\.com)", $import).string)
   | deny("B6-analysis-write"; "B6 analysis thread write, Claude Science call"; .; "A cell runs no git and reaches no forge: read git with the Bash tool, and put a write into the report.");
 def jqenv: "(?>(?:\(word)|\\$\\([^()]*\\))+)" as $word
   | match("\\bjq(?:\\.exe)?[\"\u0027]?(?>\\s+--(?:slurpfile|rawfile|arg|argjson)\\s+\($word)\\s+\($word)|\\s+(?:--indent|-L)\\s+\($word)|\\s+-\($word)|\\s*[0-9]*[<>]+&?\\s*\($word))*\\s+(?<p>\($word))|\\bgh(?:\\.exe)?[\"\u0027]?(?>\\s+(?:(?:--jq(?:=|\\s+)|-i*q=?\\s*)(?<p>\($word))|\($word)))*"; "g")

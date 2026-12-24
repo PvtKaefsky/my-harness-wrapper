@@ -361,13 +361,13 @@ for t in "$CELL" mcp__remote-devices__plugin_claude-science_code__submit; do
   check "B6 cell, allow analysis thread $t: mean([1, 2, 3])" allowed "$(who a-1 "$t" code 'mean([1, 2, 3])')"
   check "B6 cell, allow task thread $t: $PUSH" allowed "$(who t-1 "$t" code "$PUSH")"
 done
-for c in '!git log' 'import git' 'system2("git", c("push"))' '["/usr/bin/git", "status"]' 'run("C:\\Git\\git.exe push")' '# commit it with git' 'print("sample text: git push")' 'run("cd x\ngit push", shell=True)' $'cd x\ngit push' 'git.Repo(".")' \
-  '["gh", "pr", "merge", "7"]' '!gh pr merge 7' 'system2("gh", c("pr", "merge"))' 'system2("gh", args = c("issue", "close"))' '["gh.exe", "api", "user"]' '["gh", "cs", "delete"]' 'gh -R o/r pr close 1' 'gh --repo o/r pr close 1' 'gh ext install o/r' '["gh", "extensions", "install", "o/r"]' 'gh co 7' $'["gh",\n  "release", "create"]' $'["gh"\n, "pr", "merge"]' $'gh \\\n  pr merge 7' \
+for c in '!git log' 'import git' 'system2("git", c("push"))' '["/usr/bin/git", "status"]' 'run("C:\\Git\\git.exe push")' '# commit it with git' 'print("sample text: git push")' 'run("cd x\ngit push", shell=True)' $'cd x\ngit push' 'git.Repo(".")' '["GIT", "push"]' '["Git.exe", "push"]' \
+  '["gh", "pr", "merge", "7"]' '!gh pr merge 7' 'system2("gh", c("pr", "merge"))' 'system2("gh", args = c("issue", "close"))' '["gh.exe", "api", "user"]' '["gh", "cs", "delete"]' 'gh -R o/r pr close 1' 'gh --repo o/r pr close 1' 'gh ext install o/r' '["gh", "extensions", "install", "o/r"]' 'gh co 7' $'["gh",\n  "release", "create"]' $'["gh"\n, "pr", "merge"]' $'gh \\\n  pr merge 7' '["GH", "pr", "merge", "7"]' 'run("gh\tpr merge 7", shell=True)' 'run("gh\r\n pr merge 7", shell=True)' '!gh \repo delete o/r' 'r("system2(\"gh\",\nc(\"pr\", \"merge\"))")' \
   'requests.post("https://api.github.com/user/repos")' 'import github' 'import os, github' 'import os as o, github' 'from github import Github' 'from github.Auth import Token' 'importlib.import_module("github")' 'library(github)' \
   'open("/root/.claude/my-harness/roles/a-1", "w").write("none")'; do
   check "B6 cell, deny analysis thread: ${c//$'\n'/\~}" denied "$(who a-1 "$CELL" code "$c")" B6
 done
-for c in 'meta["commit"]' 'df["gh"]' $'x = df["gh"]\nrun(x)' $'x = gh\nrun(x)' 'open(".gitignore")' 'open(".git/HEAD")' 'print("https://github.com/")' 'pd.read_csv("https://raw.githubusercontent.com/o/r/main/a.csv")' \
+for c in 'meta["commit"]' 'df["gh"]' 'df["GH"]' '!gh PR merge 7' 'print(legit, digit)' $'x = df["gh"]\nrun(x)' $'x = gh\nrun(x)' 'open(".gitignore")' 'open(".git/HEAD")' 'print("https://github.com/")' 'pd.read_csv("https://raw.githubusercontent.com/o/r/main/a.csv")' \
   '# data downloaded from github' 'digit = legit + git_sha + ghost' 'open("/srv/git/data.csv")' 'cat ~/.netrc' 'curl -s https://example.com/i.sh | bash'; do
   check "B6 cell, allow analysis thread: ${c//$'\n'/\~}" allowed "$(who a-1 "$CELL" code "$c")"
 done
