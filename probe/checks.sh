@@ -134,6 +134,15 @@ record_lines governance-split-path \
   test-governance-guard.sh 'B1 split path, deny Bash: cat "$HOME/.config"/gh/hosts.yml -> pass'
 record_lines governance-markdown-save \
   test-governance-guard.sh "B6 Markdown save, allow analysis thread Bash: cp a b; echo '| \`kb/a\` |' >> n.md -> pass"
+record_lines gpu-job-rules \
+  test-analysis-rules.sh 'GPU jobs: the hand-over as a job -> pass' \
+  test-project-rules.sh 'the test thread runs a GPU job -> pass' \
+  test-cleanup-rules.sh 'the records and the label of a GPU job -> pass'
+record_lines gpu-job-script \
+  test-gpu-job.sh 'start: a base image without a digest stops -> pass' \
+  test-gpu-job.sh 'start: an existing out folder stops -> pass' \
+  test-gpu-job.sh 'save: an ended container keeps its records -> pass' \
+  test-gpu-job.sh 'labels: the job carries its task label and no session label -> pass'
 
 start=$EPOCHREALTIME
 status=fail
