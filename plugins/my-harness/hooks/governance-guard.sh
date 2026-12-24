@@ -210,7 +210,7 @@ def textual: swap("\\\\"; "\u0006")
 def tools: test(">|cat|less|more|head|tail|sed|awk|grep|cp|mv|tee|base64|xxd|gc|content|type|env|\\b(git|gh|jq)\\b"; "i");
 def named: test("\\.(env|pem|key|netrc|git|npmrc|pypirc|config|docker|kube|claude|credentials|ssh|aws|azure|bash|zshrc|mcp)|id_rsa|id_ed25519|secrets\\.json|environ|profile"; "i");
 def joined: swap("\\\r\n", "\\\n", "$\u0003", "$\u0004", "$\"", "$\u0027"; "\u0003") | lines | swap("\u0005"; "/")
-  | explode - ("\"\u0027\\\u0003\u0004" | explode) | implode | [limit(5001; hits(named))] | if length > 5000 then . else [sieve(tools)] | unique end;
+  | explode - ("\"\u0027\\\u0003\u0004" | explode) | implode | [limit(2501; hits(named))] | if length > 2500 then . else [sieve(tools)] | unique end;
 def live: swap("\u0005"; "\u0001") | swap("+="; "=") as $raw | quiet as [$quiet, $load] | ($quiet | swap("\u0005"; "\\")) as $marked | ($marked | swap("\u0003", "\u0004"; "")) as $text
   | (if $text == $raw then [$raw] elif $marked | textual then [$quiet] else [$raw, $quiet] end) as $read
   | [($read | .[-1] = $text), $load, ([select($raw | test("[\"\u0027\\\\]")) | ($read | map(rtrimstr("\n")) | unique[]) | joined | select(. != [])] | unique)];
@@ -298,11 +298,11 @@ def bashpre($c; $cfg; $bypass; $cwd):
   (count(";", "&", "|", "(", ")", "`") / 150000 + count("<", ">") / 20000) as $n
   | [if $n <= 1 then limit(5001; $c | lines | hits(tools)) else empty end] as $pieces | weigh($n; $pieces) as [$n, $s]
   | (if $n <= 1 then $c | live else [[], 0, []] end) as [$live, $load, $joined]
-  | reduce $joined[] as $j ([$n + $load / 30000, [$s]]; . as [$n, $reads] | weigh($n + ($j | length / 5001 | floor); $j - $pieces) | .[1] |= $reads + [.]) | . as [$n, $reads]
+  | reduce $joined[] as $j ([$n + $load / 30000, [$s]]; . as [$n, $reads] | weigh($n + ($j | length / 2501 | floor); $j - $pieces) | .[1] |= $reads + [.]) | . as [$n, $reads]
   | if $n > 1 then b7 else ($live | map(lines)) as $lines | [$reads[][] | writehits] as $w | first(
       ($c | match(b3re) | .string | [splits("\\s+") | select(. != "")] | b3(.[0] + " ... " + .[-1])),
       ($c | match(b2re; "i") | b2(.string)),
-      (select($same == "") | reduce $reads[] as $s ([]; . as $seen | . + [limit(17; $s[] | [readhits | select(example | not)] | sieve(credlike($cfg)) | select(IN($seen[]) | not))]) | select(length > 0) | (if length > 16 or $cwd == null then null else $c | parts end) as $parts | map(b1("Bash"; .; shellfile($c; $parts; $cwd)))),
+      (select($same == "") | reduce $reads[] as $s ([]; . as $seen | . + [limit(17; (range(0; $s | length; 100) as $i | [$s[$i:$i + 100][] | readhits | select(example | not)] | sieve(credlike($cfg))) | select(IN($seen[]) | not))]) | select(length > 0) | (if length > 16 or $cwd == null then null else $c | parts end) as $parts | map(b1("Bash"; .; shellfile($c; $parts; $cwd)))),
       ($live[] | select(contains("env")) | safecall | lines | hits(contains("env")) | toks | envhits | b1env(.)),
       (select($c | test("env|ENV")) | select(any($lines[] | hits(test("jq|gh")) | toks | .[heads[]]; cmd("jq|gh"))) | $c | jqenv | b1env(.)),
       ($w | sieve(protected) | b4("Bash"; .)),

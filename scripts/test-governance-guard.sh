@@ -362,7 +362,7 @@ for t in "$CELL" mcp__remote-devices__plugin_claude-science_code__submit; do
   check "B6 cell, allow task thread $t: $PUSH" allowed "$(who t-1 "$t" code "$PUSH")"
 done
 for c in '!git log' 'import git' 'system2("git", c("push"))' '["/usr/bin/git", "status"]' 'run("C:\\Git\\git.exe push")' '# commit it with git' 'print("sample text: git push")' 'run("cd x\ngit push", shell=True)' $'cd x\ngit push' 'git.Repo(".")' \
-  '["gh", "pr", "merge", "7"]' '!gh pr merge 7' 'system2("gh", c("pr", "merge"))' 'system2("gh", args = c("issue", "close"))' '["gh.exe", "api", "user"]' '["gh", "cs", "delete"]' 'gh -R o/r pr close 1' $'["gh",\n  "release", "create"]' $'["gh"\n, "pr", "merge"]' $'gh \\\n  pr merge 7' \
+  '["gh", "pr", "merge", "7"]' '!gh pr merge 7' 'system2("gh", c("pr", "merge"))' 'system2("gh", args = c("issue", "close"))' '["gh.exe", "api", "user"]' '["gh", "cs", "delete"]' 'gh -R o/r pr close 1' 'gh --repo o/r pr close 1' 'gh ext install o/r' '["gh", "extensions", "install", "o/r"]' 'gh co 7' $'["gh",\n  "release", "create"]' $'["gh"\n, "pr", "merge"]' $'gh \\\n  pr merge 7' \
   'requests.post("https://api.github.com/user/repos")' 'import github' 'import os, github' 'import os as o, github' 'from github import Github' 'from github.Auth import Token' 'importlib.import_module("github")' 'library(github)' \
   'open("/root/.claude/my-harness/roles/a-1", "w").write("none")'; do
   check "B6 cell, deny analysis thread: ${c//$'\n'/\~}" denied "$(who a-1 "$CELL" code "$c")" B6
@@ -467,12 +467,20 @@ long_allow '12,000 line breaks in quotes' "echo $QUOTED" '' 1
 long_allow '1,200 pieces that name a tool' '' $'cat a\n' 1200
 long_deny 'these separators, line breaks and pieces together' "echo $QUOTED$SEPARATORS"$'\n' $'cat a\n' 1200
 long_allow '18,000 redirection signs' 'echo ' '<' 18000
-long_allow '1,200 equal pieces with a quote inside the path' $'set -e\n' $'cat "x"/.env.example\n' 1200
-check 'long command, deny Bash: 2,600 pieces with a quote inside the path, counted in both readings' \
-  within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = ([range(2600) | "cat \"x\(.)\"/.env.example\n"] | add)')" B7
+long_allow '2,400 equal pieces with a quote inside the path' $'set -e\n' $'cat "x"/.env.example\n' 2400
+check 'long command, deny Bash: 2,400 different pieces with a quote inside the path' \
+  within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = "set -e\n" + ([range(2400) | "cat \"x\(.)\"/.env.example\n"] | add)')" B7
+check 'long command, deny Bash: 1,500 different pieces with a quote inside the path, counted in two readings that differ' \
+  within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = "set -e\necho \u0027x;.env\u0027\n" + ([range(1500) | "cat \"x\(.)\"/.env.example\n"] | add)')" B7
 check 'long command, deny Bash: git push and 60,000 pieces that name a tool only without their quotes' \
   within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = "git push" + ([range(60000) | ";c\"at\" a\(.).npmrc.txt"] | add)')" B7
-check 'long command, deny Bash: 5,000 equal pieces before a split path' within denied "$(long '' $'c"at" x.npmrc.txt\n' 5001 'cat ~/.net"rc"')" B7
+long_allow '2,500 pieces with a protected name beside a quote' $'echo "a"\n' $'x.pem\n' 2500
+long_allow '2,500 equal pieces with a quote inside the path' $'set -e\n' $'cat "x"/.env.example\n' 2500
+long_allow '2,501 pieces with a protected name and no quote' $'echo a\n' $'x.pem\n' 2501
+long_deny '2,501 pieces with a protected name beside a quote' $'echo "a"\n' $'x.pem\n' 2501
+check 'long command, deny Bash: a split path after 2,499 equal pieces with a protected name' within denied "$(long '' $'c"at" x.npmrc.txt\n' 2499 'cat ~/.net"rc"')" B1
+check 'long command, deny Bash: 1,800 pieces with a protected name, 1,800 split tool names and 2,500 pieces that name a tool, then a split path' \
+  within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = ([range(1800) | "c\"at\" a\(.)\nx\(.).pem\n"] | add) + 2500 * "cat a\n" + "cat ~/.net\"rc\""')" B1
 check 'long command, deny Bash: git push and 500,000 empty strings beside a protected name' within denied "$(long 'git push; echo .env.example ' '""' 500000 '')" B6
 long_allow '36,000 words after a tool name' 'cat' ' a' 36000
 long_allow '7,000 words that take a command' '' 'nice ' 7000 cat
