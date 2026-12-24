@@ -388,6 +388,7 @@ for t in "$SHELL_VM" mcp__remote-devices__SSH__run_command; do
 done
 check "B1 linked computer, deny $SHELL_VM: cat of an absolute .env that equals its example" denied "$(at "$SHELL_VM" command "cat $EQ/.env")" B1
 check 'B7 linked computer, deny: 75,001 separators' denied "$(pre "$SHELL_VM" command x | jq -c '.tool_input.command = 75001 * ";"')" B7
+check 'B7 linked computer, deny: 500,001 characters' denied "$(pre "$SHELL_VM" command x | jq -c '.tool_input.command = 500001 * "x"')" B7
 check 'linked computer, allow analysis thread: a tool with no text command' allowed "$(who a-1 mcp__remote-devices__device_commit_files path .bashrc)"
 check 'linked computer, allow analysis thread: a command that is no text' allowed "$(who a-1 "$SHELL_VM" command x | jq -c '.tool_input.command = ["git", "push"]')"
 check 'B6 linked computer, deny analysis thread: a GitHub MCP write tool of that server' denied "$(who a-1 mcp__remote-devices__github__create_issue title t)" B6
@@ -452,6 +453,8 @@ long_allow() { check "long command, allow Bash: $1" within allowed "$(long "$2" 
 long_deny 'echo with 300,000 redirection signs' 'echo ' '>' 300000
 for c in ';' '(' ')' '`' '|' '&'; do long_deny "echo with 300,000 $c" 'echo ' "$c" 300000; done
 long_deny '75,001 separators' 'echo ' ';' 75001
+long_deny '500,001 characters' 'echo ' x 499996
+long_deny '150,001 line breaks' 'echo a' $'\n' 150001
 long_deny '20,001 redirection signs' 'echo ' '<' 20001
 long_deny '30,001 line breaks in single quotes' "echo '" $'x\n' 30001 "'"
 long_deny '30,001 line breaks in double quotes' 'echo "' $'x\n' 30001 '"'
@@ -463,6 +466,8 @@ SEPARATORS=$(printf ';%.0s' {1..33750})
 QUOTED="'$(printf 'x\n%.0s' {1..12000})
 '"
 long_allow '75,000 separators' 'echo ' ';' 75000
+long_allow '500,000 characters' 'echo ' x 499995
+long_allow '150,000 line breaks' 'echo a' $'\n' 150000
 long_allow '33,750 separators' "$SEPARATORS" '' 1
 long_allow '12,000 line breaks in quotes' "echo $QUOTED" '' 1
 long_allow '1,200 pieces that name a tool' '' $'cat a\n' 1200
@@ -473,16 +478,17 @@ check 'long command, deny Bash: 2,400 different pieces with a quote inside the p
   within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = "set -e\n" + ([range(2400) | "cat \"x\(.)\"/.env.example\n"] | add)')" B7
 check 'long command, deny Bash: 1,500 different pieces with a quote inside the path, counted in two readings that differ' \
   within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = "set -e\necho \u0027x;.env\u0027\n" + ([range(1500) | "cat \"x\(.)\"/.env.example\n"] | add)')" B7
-check 'long command, deny Bash: git push and 60,000 pieces that name a tool only without their quotes' \
-  within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = "git push" + ([range(60000) | ";c\"at\" a\(.).npmrc.txt"] | add)')" B7
+check 'long command, deny Bash: git push and 22,000 pieces that name a tool only without their quotes' \
+  within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = "git push" + ([range(22000) | ";c\"at\" a\(.).npmrc.txt"] | add)')" B7
 long_allow '2,500 pieces with a protected name beside a quote' $'echo "a"\n' $'x.pem\n' 2500
 long_allow '2,500 equal pieces with a quote inside the path' $'set -e\n' $'cat "x"/.env.example\n' 2500
 long_allow '2,501 pieces with a protected name and no quote' $'echo a\n' $'x.pem\n' 2501
 long_deny '2,501 pieces with a protected name beside a quote' $'echo "a"\n' $'x.pem\n' 2501
 check 'long command, deny Bash: a split path after 2,499 equal pieces with a protected name' within denied "$(long '' $'c"at" x.npmrc.txt\n' 2499 'cat ~/.net"rc"')" B1
+check 'long command, deny Bash: a split path after 13,000 lines that hold a quoted string' within denied "$(long '' $'\'\'\n' 13000 'cat ~/.net"rc"')" B1
 check 'long command, deny Bash: 1,800 pieces with a protected name, 1,800 split tool names and 2,500 pieces that name a tool, then a split path' \
   within denied "$(who a-1 Bash command x | jq -c '.tool_input.command = ([range(1800) | "c\"at\" a\(.)\nx\(.).pem\n"] | add) + 2500 * "cat a\n" + "cat ~/.net\"rc\""')" B1
-check 'long command, deny Bash: git push and 500,000 empty strings beside a protected name' within denied "$(long 'git push; echo .env.example ' '""' 500000 '')" B6
+check 'long command, deny Bash: git push and 200,000 empty strings beside a protected name' within denied "$(long 'git push; echo .env.example ' '""' 200000 '')" B6
 long_allow '36,000 words after a tool name' 'cat' ' a' 36000
 long_allow '7,000 words that take a command' '' 'nice ' 7000 cat
 long_allow 'a quoted heredoc of 8,000 lines of prose' "cat > a.md $HD"$'\n' $'It\'s plain prose about the weather, line by line.\n' 8000 X
@@ -498,7 +504,7 @@ check 'long command, deny analysis thread Bash: sed, 60 blanks, a brace and my-h
 long_deny '39,000 line continuations' 'echo ' $'\\\n' 39000
 check 'long command, deny analysis thread Bash: git push after 74,000 closing brackets, within 10 s' within denied "$(long 'git log; echo ' ')' 74000 '; git push')" B6
 check 'long command, deny analysis thread Bash: git push after 60,000 lines that name a variable, within 10 s' within denied "$(long '' $'echo $a\n' 60000 'git push')" B6
-check 'long command, deny analysis thread Bash: git push after 70,000 different calls of echo, within 10 s' within denied "$(long "echo 'a'" x 1 ';git push' | jq -c '.tool_input.command |= sub("x"; [range(70000) | ";echo \(.)"] | add)')" B6
+check 'long command, deny analysis thread Bash: git push after 45,000 different calls of echo, within 10 s' within denied "$(long "echo 'a'" x 1 ';git push' | jq -c '.tool_input.command |= sub("x"; [range(45000) | ";echo \(.)"] | add)')" B6
 P=$(long 'echo a' ';echo' 70000 '' | jq -c '.session_id = "s-1"')
 check 'long command, allow Bash: 70,000 times echo in a UTF-8 locale and a session with no role, within 10 s' eval 'LC_ALL=C.UTF-8 within allowed "$P"'
 

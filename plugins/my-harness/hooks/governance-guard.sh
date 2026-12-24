@@ -54,7 +54,8 @@ resolve_role() {
   ( umask 077 && mkdir -p -- "$ROLES" && set -C && printf '%s\n' "$role" > "$ROLES/${r[0]}" ) >/dev/null 2>&1
   [ "$role" != analysis-thread ] || ANALYSIS=yes
 }
-IFS= read -r -N 1000000000 IN
+while IFS= read -r -N 65536 t; do IN+=$t; done
+IN+=$t
 ANALYSIS=
 UNRESOLVED=
 ROLES=${CLAUDE_CONFIG_DIR:-${HOME:+$HOME/.claude}}/my-harness/roles
@@ -142,11 +143,11 @@ def doc: capture("^<<(?<tabs>-?)[ \\t]*(?<end>.*)") | .tabs |= (. == "-") | .quo
 def bare: swap("\"", "\u0027", "\\"; "");
 def plain: test("[\"\u0027`\\\\#<\\[]|\\$[({\u0027]|\\(\\(|=~|[?*+@!]\\(") | not;
 def inert: swap("\"", "\u0027"; "") | swap(";", "&", "|", "(", ")", "`", "\n"; "\u0001") | swap("<", ">", " ", "\t", "\r"; "\u0002") | if endswith("\\") then . + "\u0002" else . end | swap("\\"; "\u0005");
-def quiet: lexer as $lexer
+def quiet($cap): lexer as $lexer
   | [foreach (split("\n")[], null) as $l ({at: "", docs: [], load: 0};
       .o = "" | (if .at != "" and (.raw | not) then .load += 1 else . end)
       | if $l == null then .o = .held
-        elif .raw or .load > 30000 then .o = $l + "\n"
+        elif .raw or .load > $cap then .o = $l + "\n"
         elif .body then .docs[0] as $d | (if $d.tabs then $l | sub("^\\t+"; "") else $l end) as $t
           | if $t == $d.end then .docs |= .[1:] | .body = (.docs != []) | .o = "\n"
             else .raw = (($t | startswith($d.end) and test("[)\\r]")) or (($d.quoted | not) and ($l | endswith("\\"))))
@@ -207,13 +208,14 @@ def textual: swap("\\\\"; "\u0006")
   | if contains("`") or test("\\$\\{[\\s|]|[ \\t][\u0003\u0004]*\\$[\u0027\u0004]") then false else swap("\u0003", "\u0004"; "") as $c
       | (swap(">&", "<&", "&>"; ">") | groups | map(swap(";", "&", "|"; "\n") | split("\n")[]) | unique)
       | all(sieve(test("(?<![^\\n])(?![ \\t]*(?:(?:basename|cat|cd|cut|dirname|echo|egrep|fgrep|grep|head|jq|ls|mkdir|pwd|tail|tee|tr|true|uniq|wc)(?=[ \\t<>\\n]|$)|printf[ \\t]+[^-{*?\\[$\\\\ \\t\u0003\u0004\\n<>\\d]))")); textcall) and (($c | test("\\bgit[ \\t]") | not) or gittext($c)) end;
-def tools: test(">|cat|less|more|head|tail|sed|awk|grep|cp|mv|tee|base64|xxd|gc|content|type|env|\\b(git|gh|jq)\\b"; "i");
-def named: test("\\.(env|pem|key|netrc|git|npmrc|pypirc|config|docker|kube|claude|credentials|ssh|aws|azure|bash|zshrc|mcp)|id_rsa|id_ed25519|secrets\\.json|environ|profile"; "i");
+def tools: ">|cat|less|more|head|tail|sed|awk|grep|cp|mv|tee|base64|xxd|gc|content|type|env|\\b(git|gh|jq)\\b";
+def protectednames: "\\.(env|pem|key|netrc|git|npmrc|pypirc|config|docker|kube|claude|credentials|ssh|aws|azure|bash|zshrc|mcp)|id_rsa|id_ed25519|secrets\\.json|environ|profile";
+def picks($re): glue("\n") as $t | if $t | test($re; "i") | not then empty elif length < 2 then .[] elif ($t | length) > 4000 then (length / 2 | floor) as $n | (.[:$n], .[$n:]) | picks($re) else $t | match("(?<![^\n])[^\n]*(?:\($re))[^\n]*"; "gi").string end;
 def joined: swap("\\\r\n", "\\\n", "$\u0003", "$\u0004", "$\"", "$\u0027"; "\u0003") | lines | swap("\u0005"; "/")
-  | explode - ("\"\u0027\\\u0003\u0004" | explode) | implode | [limit(2501; hits(named))] | if length > 2500 then . else [sieve(tools)] | unique end;
-def live: swap("\u0005"; "\u0001") | swap("+="; "=") as $raw | quiet as [$quiet, $load] | ($quiet | swap("\u0005"; "\\")) as $marked | ($marked | swap("\u0003", "\u0004"; "")) as $text
+  | explode - ("\"\u0027\\\u0003\u0004" | explode) | implode | [limit(2501; split("\n") | picks(protectednames))] | if length > 2500 then . else [picks(tools)] | unique end;
+def live($cap): swap("\u0005"; "\u0001") | swap("+="; "=") as $raw | quiet($cap) as [$quiet, $load] | ($quiet | swap("\u0005"; "\\")) as $marked | ($marked | swap("\u0003", "\u0004"; "")) as $text
   | (if $text == $raw then [$raw] elif $marked | textual then [$quiet] else [$raw, $quiet] end) as $read
-  | [($read | .[-1] = $text), $load, ([select($raw | test("[\"\u0027\\\\]")) | ($read | map(rtrimstr("\n")) | unique[]) | joined | select(. != [])] | unique)];
+  | [($read | .[-1] = $text), $load, ([select($load <= $cap and ($raw | test("[\"\u0027\\\\]"))) | ($read | map(rtrimstr("\n")) | unique[]) | joined | select(. != [])] | unique)];
 def readhits: . as $t | [heads[] | select($t[.] | cmd("cat|less|more|head|tail|sed|awk|grep|cp|base64|xxd") or test("^(get-content|gc|type)$"; "i"))] as $h
   | (first($h[] | select($t[.] | cmd("cp|sed|awk|grep") | not)), first($h[] | select($t[.] | cmd("cp"))), first($h[] | select($t[.] | cmd("sed|awk|grep")))) as $i
   | ($t[$i + 1:] | args) as $g | ($g | map(startswith("-")) | index(false)) as $k
@@ -295,9 +297,9 @@ def weigh($n; $pieces): ($n + ($pieces | length) / 5000) as $n | [if $n <= 1 the
   | [$n + ([if $n <= 1 then $s[][] else empty end | select(test("^-(exec|execdir|ok|okdir)$") or cmd("sudo|doas|timeout|xargs|exec|command|nohup|time|nice|stdbuf|env|(ba|z|da|k)?sh"))] | length) / 10000, $s];
 def bashpre($c; $cfg; $bypass; $cwd):
   def count(signs): [signs as $x | ($c | split($x) | length) - 1] | add;
-  (count(";", "&", "|", "(", ")", "`") / 75000 + count("<", ">") / 20000) as $n
-  | [if $n <= 1 then limit(5001; $c | lines | hits(tools)) else empty end] as $pieces | weigh($n; $pieces) as [$n, $s]
-  | (if $n <= 1 then $c | live else [[], 0, []] end) as [$live, $load, $joined]
+  (if ($c | length) > 500000 then 2 else count(";", "&", "|", "(", ")", "`") / 75000 + count("<", ">") / 20000 + count("\n") / 150000 end) as $n
+  | [if $n <= 1 then limit(5001; $c | lines | split("\n") | picks(tools)) else empty end] as $pieces | weigh($n; $pieces) as [$n, $s]
+  | (if $n <= 1 then $c | live(30001 - 30000 * $n) else [[], 0, []] end) as [$live, $load, $joined]
   | reduce $joined[] as $j ([$n + $load / 30000, [$s]]; . as [$n, $reads] | weigh($n + ($j | length / 2501 | floor); $j - $pieces) | .[1] |= $reads + [.]) | . as [$n, $reads]
   | if $n > 1 then b7 else ($live | map(lines)) as $lines | [$reads[][] | writehits] as $w | first(
       ($c | match(b3re) | .string | [splits("\\s+") | select(. != "")] | b3(.[0] + " ... " + .[-1])),
