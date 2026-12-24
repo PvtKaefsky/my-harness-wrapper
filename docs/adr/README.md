@@ -6,6 +6,7 @@
 
 | Решение | Pull request | Дата | Статус | О чём |
 | --- | --- | --- | --- | --- |
+| [ADR-MHW-455](ADR-MHW-455-claude-science-rule/ADR-MHW-455-claude-science-rule.md) | [#455](https://github.com/PvtKaefsky/my-harness-wrapper/pull/455) | 2026-12-24 | На рассмотрении | Правило о Claude Science и задания GPU в потоках проекта, исправления governance guard |
 | [ADR-MHW-450](ADR-MHW-450-read-text-data/ADR-MHW-450-read-text-data.md) | [#450](https://github.com/PvtKaefsky/my-harness-wrapper/pull/450) | 2026-12-23 | Принято | Просьбы в прочитанном тексте и передача установки развёрнутому установщику |
 | [ADR-MHW-411](ADR-MHW-411-issue-backlog-fixes/ADR-MHW-411-issue-backlog-fixes.md) | [#411](https://github.com/PvtKaefsky/my-harness-wrapper/pull/411) | 2026-12-23 | Принято | Исправления защитных хуков, `labels.sh` и `verify.sh` по накопленным задачам |
 | [ADR-MHW-402](ADR-MHW-402-gender-neutral-wording/ADR-MHW-402-gender-neutral-wording.md) | [#402](https://github.com/PvtKaefsky/my-harness-wrapper/pull/402) | 2026-12-22 | Принято | Гендерно-нейтральные формулировки в тексте о человеке |

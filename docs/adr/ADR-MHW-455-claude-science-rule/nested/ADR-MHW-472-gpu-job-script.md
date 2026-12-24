@@ -1,6 +1,6 @@
 # ADR-MHW-472: скрипт запуска задания для GPU
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#472](https://github.com/PvtKaefsky/my-harness-wrapper/pull/472)
 - Задачи: #466

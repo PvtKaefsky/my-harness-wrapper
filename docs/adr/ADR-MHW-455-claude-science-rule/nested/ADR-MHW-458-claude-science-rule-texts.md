@@ -1,6 +1,6 @@
 # ADR-MHW-458: тексты правила о Claude Science и их проверки
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#458](https://github.com/PvtKaefsky/my-harness-wrapper/pull/458)
 - Задачи: #454

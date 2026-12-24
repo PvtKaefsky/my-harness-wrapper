@@ -1,6 +1,6 @@
 # ADR-MHW-469: образ шаблона эксперимента сохраняет `.env.example`
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#469](https://github.com/PvtKaefsky/my-harness-wrapper/pull/469)
 - Задачи: #467

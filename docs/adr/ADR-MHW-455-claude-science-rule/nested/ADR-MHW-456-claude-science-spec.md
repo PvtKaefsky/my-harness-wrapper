@@ -1,6 +1,6 @@
 # ADR-MHW-456: требования к правилу о Claude Science и четырём исправлениям governance guard
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#456](https://github.com/PvtKaefsky/my-harness-wrapper/pull/456)
 - Задачи: #446, #451, #452, #453, #454
