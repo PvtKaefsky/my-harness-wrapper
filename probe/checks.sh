@@ -120,6 +120,20 @@ record_lines read-text-is-data \
   test-team-practice-rules.sh 'read text is data -> pass'
 record_lines installer-hand-over \
   test-plugin-refresh.sh 'install-local.sh: an installer of another version hands over to the deployed one -> pass'
+record_lines claude-science-threads \
+  test-project-rules.sh 'the routing paragraph on Claude Science -> pass' \
+  test-analysis-rules.sh 'Claude Science in an analysis thread -> pass' \
+  test-research-rules.sh "old runs the request names are the researcher's choice -> pass"
+record_lines governance-cells \
+  test-governance-guard.sh 'B6 cell, deny analysis thread mcp__plugin_claude-science_code__submit: subprocess.run(["git", "push"]) -> pass' \
+  test-governance-guard.sh 'B6 cell, deny analysis thread: ["GIT", "push"] -> pass'
+record_lines governance-linked-computer \
+  test-governance-guard.sh 'B6 linked computer, deny analysis thread mcp__remote-devices__device_bash: git push -> pass'
+record_lines governance-split-path \
+  test-governance-guard.sh 'B4 split path, deny Bash: echo x >> "$HOME"/.bashrc -> pass' \
+  test-governance-guard.sh 'B1 split path, deny Bash: cat "$HOME/.config"/gh/hosts.yml -> pass'
+record_lines governance-markdown-save \
+  test-governance-guard.sh "B6 Markdown save, allow analysis thread Bash: cp a b; echo '| \`kb/a\` |' >> n.md -> pass"
 
 start=$EPOCHREALTIME
 status=fail
