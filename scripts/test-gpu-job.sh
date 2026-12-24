@@ -35,6 +35,7 @@ case $1 in
   build)
     printf '%s\n' "$@" > "$state/build"
     echo "build output"
+    [ "$mode" != otherstart ] || mkdir "$FAKE_OUT"
     if [ "$mode" = hang ]; then
       : > "$state/started"
       for _ in $(seq 100); do [ -f "$state/release" ] && break; sleep 0.1; done
@@ -85,6 +86,18 @@ if [ "\$1" = -j ] || [ "\$(cat "\$FAKE_STATE/mode")" != crlf ]; then exec "$REAL
 "$REAL_JQ" "\$@" | awk '{printf "%s\r\n", \$0}'
 exit "\${PIPESTATUS[0]}"
 EOF
+cat > "$BIN/mkdir" <<EOF
+#!/bin/bash
+"$(command -v mkdir)" "\$@" || exit
+mode=\$(cat "\$FAKE_STATE/mode" 2>/dev/null)
+[ "\$mode" != nomode ] || [ "\$1" != -m ] || exit 1
+[ "\$mode" != mkdirfail ] || [[ \$* != */out ]] || exit 1
+EOF
+cat > "$BIN/chmod" <<EOF
+#!/bin/bash
+[ "\$(cat "\$FAKE_STATE/mode")" != nomode ] || exit 1
+exec "$(command -v chmod)" "\$@"
+EOF
 chmod +x "$BIN"/*
 
 printf '[core]\n\tautocrlf = true\n\tsafecrlf = false\n[init]\n\tdefaultBranch = main\n' > "$WORK/gitconfig"
@@ -109,6 +122,7 @@ printf 'untracked\n' > "$R/untracked.txt"
 git -C "$R" worktree add -q --detach "$WORK/linked" "$COMMIT"
 EXCLUDE="$R/.git/info/exclude"
 RUN="$R/runs/demo"
+export FAKE_OUT="$RUN/out"
 
 host() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
 
@@ -276,7 +290,7 @@ check 'start: host.txt holds the computer, Docker and the card' \
 check 'start: without a commit the context is the job folder' diff -r "$J" "$STATE/context"
 
 start
-check 'start: an existing out folder stops' stopped 'runs/demo/out -> exists'
+check 'start: an existing out folder stops' eval 'stopped "runs/demo/out -> exists" && [ -d "$RUN/out" ]'
 
 check 'a runs/ that Git does not ignore gets /runs/ in info/exclude' \
   eval 'holds /runs/ "$EXCLUDE" && ! git -C "$R" status --porcelain | grep -q runs'
@@ -346,6 +360,7 @@ image_case 'start: a line of an em space stops' "$TOP"$'\nRUN true \\\n\xe2\x80\
 image_case 'start: a letter that is not ASCII in a flag stops' "$TOP"$'\nCOPY --chown=\xc3\xa0--from=busybox:1 /a /b' "$BAD"
 image_case 'start: a byte order mark stops' $'\xef\xbb\xbf'"$TOP" "$BAD"
 image_case 'start: a control character is not printed' "$TOP"$'\nRUN a \e[2K' 'RUN a ?[2K'
+image_case 'start: a control character of two bytes is not printed' "$TOP"$'\nRUN a \xc2\x9b2K' 'RUN a ??2K'
 image_case 'a last line of blanks and a line break is no instruction' "$TOP"$'\n  \\' started
 image_case 'a comment that is not ASCII starts' $'# \xd0\xb4\xd0\xb0\n'"$TOP" started
 image_case 'the four ways with a tag and a digest start' "# syntax=$PIN2"$'\n'"$TOP"$'\n'"COPY --from=$PIN2 /a /b"$'\n'"RUN --mount=type=bind,from=$PIN2,target=/b true" started
@@ -356,13 +371,14 @@ job "$OK"
 printf '%s\nRUN a \\\0\nFROM busybox:1\n' "$TOP" > "$J/Dockerfile" && sums
 start
 check 'start: a NUL character in the Dockerfile stops' stopped 'holds a NUL character'
-if [ "$links" = yes ]; then
-  ln -s "$WORK/gitconfig" "$R/linkfile" && git -C "$R" add linkfile && git -C "$R" commit -q -m link
-  fresh
-  job "{\"name\":\"demo\",\"minutes\":5,\"memory_gb\":8,\"commit\":\"$(git -C "$R" rev-parse HEAD)\",\"dockerfile\":\"linkfile\"}"
-  start
-  check 'start: a Dockerfile that links out of the commit stops' stopped 'a symlink out of the build context'
-fi
+printf '%s\n' "$DOCKERFILE" > "$WORK/Dockerfile"
+link=$(printf '%s' "$(host "$WORK/Dockerfile")" | git -C "$R" hash-object -w --stdin)
+git -C "$R" update-index --add --cacheinfo "120000,$link,linkfile" && git -C "$R" commit -q -m link
+fresh
+job "{\"name\":\"demo\",\"minutes\":5,\"memory_gb\":8,\"commit\":\"$(git -C "$R" rev-parse HEAD)\",\"dockerfile\":\"linkfile\"}"
+start
+check 'start: a Dockerfile that links out of the commit stops' eval \
+  'stopped "a symlink out of the build context" || stopped "is no instruction"'
 fresh
 job '{"name":"demo","minutes":5,"memory_gb":8,"dockerfile":"none"}'
 start
@@ -411,6 +427,19 @@ fresh
 mkdir -p "$RUN/job" && printf 'data\n' > "$RUN/job/own"
 start
 check 'start: a job/ that holds no job folder stops and stays' eval 'stopped "no job folder was kept" && [ -f "$RUN/job/own" ]'
+
+fresh
+mode mkdirfail
+start
+check 'start: an out/ that mkdir makes and still fails on stops, with no out/ left' eval 'stopped "out -> not created" && [ ! -e "$RUN/out" ]'
+mode nomode
+start
+check 'start: a computer that sets no mode on a folder starts the job' eval 'started && [ -d "$RUN/out" ]'
+
+fresh
+mode otherstart
+start
+check 'start: an out/ that another start makes during the build stays' eval 'stopped "out -> exists" && [ -d "$RUN/out" ]'
 
 fresh
 start
@@ -492,7 +521,7 @@ check 'save: a container that is gone stops' eval '[ "$code" -eq 2 ] && records'
 
 begin
 ended '.[0].State |= (.Status = "exited" | .ExitCode = 1)'
-[ "$links" = no ] || ln -s "$WORK/gitconfig" "$RUN/out/latest"
+[ "$links" = no ] || MSYS=winsymlinks:nativestrict ln -s "$WORK/gitconfig" "$RUN/out/latest"
 run save "$WORK/linked" demo
 [ "$links" = no ] || check 'save: a link in out/ is named' eval 'grep -q "^out/ -> holds links.*latest" "$WORK/out" && rm "$RUN/out/latest"'
 check 'save: a job that failed keeps its records, from a linked worktree too' eval 'saved 1 && removed'

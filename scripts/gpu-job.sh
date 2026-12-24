@@ -143,7 +143,7 @@ read_images() {
       esac
       continue
     fi
-    [[ $line != *[![:print:][:blank:]]* ]] || stop "Dockerfile -> a line that is no comment holds a control character or a character that is not ASCII: $line"
+    [[ $line != *[![:print:][:blank:]]* ]] || stop "Dockerfile -> a line that is no comment holds a control character or a character that is not ASCII: ${line//[![:print:][:blank:]]/?}"
     trimmed=${line%"${line##*[![:space:]]}"}
     [ -n "$trimmed" ] || continue
     top=no
@@ -225,8 +225,10 @@ start() {
   for ((i = 0; i < ${#INPUTS[@]}; i += 2)); do
     options+=(--mount "type=bind,readonly,src=$(hostpath "${INPUTS[i]}"),dst=${INPUTS[i + 1]}")
   done
-  mkdir -m 777 "$RUN/out" || stop "$RUN/out -> not created"
+  [ ! -e "$RUN/out" ] || stop "$RUN/out -> exists, another start of this job made it"
   OUT="$RUN/out"
+  mkdir "$OUT" || stop "$OUT -> not created"
+  chmod 777 "$OUT" 2>/dev/null || echo "chmod 777 $OUT -> failed, the start goes on"
   options+=(--mount "type=bind,src=$(hostpath "$OUT"),dst=$target")
   CID=$(dk create --name "$NAME" --label "$LABEL" "${options[@]}" --entrypoint timeout "$NAME" \
     -k 30s "${minutes}m" "${command[@]}" | tr -d '\r') || stop "docker create $NAME -> failed"
