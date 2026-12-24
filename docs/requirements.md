@@ -195,6 +195,7 @@ One testable line per behavior a user or caller can observe. The live probe on p
 | --- | --- |
 | Every `${oc.env:<NAME>}` in the Python experiment template's `conf/config.yaml` is listed in its `.env.example`. | `scripts/test-experiment-template.sh`, `env-example` |
 | A completed run of the template writes `runs/<run_id>/config.yaml` holding the override's values, and `metadata.json` with status `completed`, the `HEAD` commit, the seed and `dirty: false`. | `scripts/test-experiment-template.sh`, the `completed` cases |
+| The template's `.dockerignore` keeps the tracked `.env.example` in an image that copies the whole repository, and keeps `.env` and every other `.env.*` file of the project root out of it. | `scripts/test-experiment-template.sh`, the `image` cases |
 | A run whose task raises exits non-zero and records status `failed`. | `scripts/test-experiment-template.sh`, the `failed` cases |
 | A run ended by `SIGTERM` exits non-zero and records status `interrupted`. | `scripts/test-experiment-template.sh`, the `interrupted` cases, skipped in Git Bash on Windows |
 | A run started from a tree with uncommitted changes records `dirty: true`. | `scripts/test-experiment-template.sh`, the `dirty` cases |

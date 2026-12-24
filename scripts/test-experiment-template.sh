@@ -4,6 +4,32 @@ set -uo pipefail
 TEMPLATE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/plugins/my-harness/skills/repository-setup/templates/python-experiment"
 fails=0
 
+echo "test -d $TEMPLATE -> $([ -d "$TEMPLATE" ] && echo yes || echo no)"
+[ -d "$TEMPLATE" ] || { echo "fail -> not run"; exit 1; }
+
+expect() {
+  local verdict=pass
+  [ "$2" = "$3" ] || { verdict=FAIL; fails=$((fails + 1)); }
+  echo "$1 -> expected [$2], actual [$3], $verdict"
+}
+
+in_image() {
+  local line pattern kept=yes
+  while IFS= read -r line || [ -n "$line" ]; do
+    pattern=${line#!}
+    pattern=${pattern#\*\*}
+    pattern=${pattern#/}
+    case $1 in
+      $pattern) [ "${line#!}" = "$line" ] && kept=no || kept=yes ;;
+    esac
+  done < "$TEMPLATE/.dockerignore"
+  echo "$kept"
+}
+
+expect 'image: .dockerignore keeps .env.example, by the line !.env.example after .env.*' yes "$(in_image .env.example)"
+expect 'image: .dockerignore keeps .env out' no "$(in_image .env)"
+expect 'image: .dockerignore keeps .env.local out' no "$(in_image .env.local)"
+
 PY=
 for candidate in python3 python; do
   if "$candidate" -c 'import hydra, dotenv' > /dev/null 2>&1; then PY=$candidate; break; fi
@@ -11,11 +37,10 @@ done
 echo "python with hydra-core and python-dotenv -> ${PY:-not importable}"
 if [ -z "$PY" ]; then
   echo "skipped: env-example, completed, failed, interrupted, dirty, secrets, make experiment lookup; python with hydra-core and python-dotenv is not importable"
-  echo "fail -> 0"
-  exit 0
+  echo "fail -> $fails"
+  [ "$fails" -eq 0 ]
+  exit
 fi
-echo "test -d $TEMPLATE -> $([ -d "$TEMPLATE" ] && echo yes || echo no)"
-[ -d "$TEMPLATE" ] || { echo "fail -> not run"; exit 1; }
 
 WORK=$(mktemp -d) || { echo "mktemp -d -> exit=$?, not run"; exit 1; }
 trap 'rm -rf -- "$WORK"' EXIT
@@ -49,12 +74,6 @@ git -C "$FIX" init -q && git -C "$FIX" add -A &&
   git -C "$FIX" -c user.name=Fixture -c user.email=fixture@example.com commit -q -m fixture ||
   { echo "git init and commit $FIX -> failed, not run"; exit 1; }
 HEAD_SHA=$(git -C "$FIX" rev-parse HEAD)
-
-expect() {
-  local verdict=pass
-  [ "$2" = "$3" ] || { verdict=FAIL; fails=$((fails + 1)); }
-  echo "$1 -> expected [$2], actual [$3], $verdict"
-}
 
 field() {
   "$PY" -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))[sys.argv[2]]))' "$RUN/metadata.json" "$1"
