@@ -1,5 +1,6 @@
 #!/bin/bash
 set -uo pipefail
+unset $(git rev-parse --local-env-vars)
 
 RUNNER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gpu-job.sh"
 fails=0
@@ -110,6 +111,9 @@ PIN="python:3.13-slim@sha256:$HEX" PIN2="ghcr.io/a/b:1@sha256:$HEX"
 DOCKERFILE="FROM $PIN"$'\nCOPY . /job\nCMD ["python3", "run me.py"]'
 
 git init -q "$R" || { echo "git init -> failed, not run"; exit 1; }
+GIT_FOLDER=$(git -C "$R" rev-parse --path-format=absolute --git-common-dir)
+[ "$GIT_FOLDER" -ef "$R/.git" ] || { echo "the test's repository -> not found, not run"; exit 1; }
+R=$(dirname "$GIT_FOLDER")
 printf 'first\nsecond\n' > "$R/code.py"
 printf '%s\n' "$DOCKERFILE" > "$R/Dockerfile"
 git -C "$R" add . && git -C "$R" commit -q -m one
@@ -178,6 +182,7 @@ job "$OK"
 for call in '' 'other' 'start' "start|$R|$J" "start|$R|$J|$SUM|--force" "start|$R|$J|$SUM|--pull|x" 'save' "save|$R" "save|$R|demo|x" "save|$R|../demo" "save|$R|Demo"; do
   IFS='|' read -r -a words <<< "$call"
   run ${words[@]+"${words[@]}"}
+  call=${call//"${R%/*}"/}
   check "a wrong call stops: $(printf '%s' "${call//"$WORK"/}" | tr '|' ' ' | sed "s/$SUM/<hash>/")" stopped 'wrong call'
 done
 
