@@ -24,6 +24,11 @@ check() {
 }
 in_section() { grep -q -F -- "$2" <<<"${!1}"; }
 not_in_section() { ! grep -q -F -- "$2" <<<"${!1}"; }
+gpu_job_exceptions() {
+  in_section TD 'The records of a GPU job in `runs/<job>/` of the main checkout are no scratch folder and stay.' &&
+    in_section TD 'The image and containers of `scripts/gpu-job.sh` stay until `gpu-job.sh save` removes them.' &&
+    in_section TD 'The image and containers of `scripts/gpu-job.sh` carry only their own task label, `harness.task=gpu-job-<job>`.'
+}
 harness_lacks() { local marker; for marker; do ! grep -q -F -- "$marker" <<<"$HARNESS" || return 1; done; }
 
 check 'the payload invokes the skill for scratch work and cleanup' in_section HARNESS '* For its scratch work, and for removing the Docker containers, images, volumes, networks and git worktrees it created and the branches of parts merged into a combined branch, a session invokes `my-harness:task-delegation` by name, whatever the skill listing shows, and follows its "Scratch work and cleanup" section;'
@@ -69,6 +74,7 @@ check 'delegation places a host check in a worktree' in_section TD '| A check th
 check 'delegation places no-Docker work in a worktree' in_section TD '| Any, where Docker is not available | a temporary git worktree of the ref under test, removed at the check'"'"'s end; the report states that Docker was not available |'
 check 'delegation forbids the scratchpad' in_section TD 'No session creates a folder outside a worktree or writes to Claude Code'"'"'s per-session scratchpad folder.'
 check 'delegation excepts the declared cache from the labels' in_section TD 'A declared cache image, listed in `config/declared-caches.txt` of the deployed harness copy, carries neither, and removal keeps the most recently created image of each declared cache.'
+check 'the records and the label of a GPU job' gpu_job_exceptions
 check 'delegation removes nested worktrees' in_section TD '| A nested pull request merged or closed | the orchestrator | removes that nested session'"'"'s worktree |'
 check 'delegation cleans each nested session' in_section TD '| Before it reports, or when it stops early or fails | each nested session | `leftovers.sh --session <its session id>`; its report carries the output |'
 check 'delegation cleans the task' in_section TD '| The task'"'"'s end | the orchestrator | reads `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/my-harness/leftovers.jsonl`, runs `leftovers.sh --task <task label>`, which also deletes the branches of parts merged into the task label, remote and local, and reports what is left, quoting its `removed ->` and `left ->` lines |'
