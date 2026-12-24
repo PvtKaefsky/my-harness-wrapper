@@ -295,7 +295,7 @@ def weigh($n; $pieces): ($n + ($pieces | length) / 5000) as $n | [if $n <= 1 the
   | [$n + ([if $n <= 1 then $s[][] else empty end | select(test("^-(exec|execdir|ok|okdir)$") or cmd("sudo|doas|timeout|xargs|exec|command|nohup|time|nice|stdbuf|env|(ba|z|da|k)?sh"))] | length) / 10000, $s];
 def bashpre($c; $cfg; $bypass; $cwd):
   def count(signs): [signs as $x | ($c | split($x) | length) - 1] | add;
-  (count(";", "&", "|", "(", ")", "`") / 150000 + count("<", ">") / 20000) as $n
+  (count(";", "&", "|", "(", ")", "`") / 75000 + count("<", ">") / 20000) as $n
   | [if $n <= 1 then limit(5001; $c | lines | hits(tools)) else empty end] as $pieces | weigh($n; $pieces) as [$n, $s]
   | (if $n <= 1 then $c | live else [[], 0, []] end) as [$live, $load, $joined]
   | reduce $joined[] as $j ([$n + $load / 30000, [$s]]; . as [$n, $reads] | weigh($n + ($j | length / 2501 | floor); $j - $pieces) | .[1] |= $reads + [.]) | . as [$n, $reads]

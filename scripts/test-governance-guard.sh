@@ -387,7 +387,7 @@ for t in "$SHELL_VM" mcp__remote-devices__SSH__run_command; do
   check "B6 linked computer, allow task thread $t: git commit -m x" allowed "$(who t-1 "$t" command 'git commit -m x')"
 done
 check "B1 linked computer, deny $SHELL_VM: cat of an absolute .env that equals its example" denied "$(at "$SHELL_VM" command "cat $EQ/.env")" B1
-check 'B7 linked computer, deny: 150,001 separators' denied "$(pre "$SHELL_VM" command x | jq -c '.tool_input.command = 150001 * ";"')" B7
+check 'B7 linked computer, deny: 75,001 separators' denied "$(pre "$SHELL_VM" command x | jq -c '.tool_input.command = 75001 * ";"')" B7
 check 'linked computer, allow analysis thread: a tool with no text command' allowed "$(who a-1 mcp__remote-devices__device_commit_files path .bashrc)"
 check 'linked computer, allow analysis thread: a command that is no text' allowed "$(who a-1 "$SHELL_VM" command x | jq -c '.tool_input.command = ["git", "push"]')"
 check 'B6 linked computer, deny analysis thread: a GitHub MCP write tool of that server' denied "$(who a-1 mcp__remote-devices__github__create_issue title t)" B6
@@ -451,7 +451,7 @@ long_deny() { check "long command, deny Bash: $1" within denied "$(long "$2" "$3
 long_allow() { check "long command, allow Bash: $1" within allowed "$(long "$2" "$3" "$4" "${5-}")"; }
 long_deny 'echo with 300,000 redirection signs' 'echo ' '>' 300000
 for c in ';' '(' ')' '`' '|' '&'; do long_deny "echo with 300,000 $c" 'echo ' "$c" 300000; done
-long_deny '150,001 separators' 'echo ' ';' 150001
+long_deny '75,001 separators' 'echo ' ';' 75001
 long_deny '20,001 redirection signs' 'echo ' '<' 20001
 long_deny '30,001 line breaks in single quotes' "echo '" $'x\n' 30001 "'"
 long_deny '30,001 line breaks in double quotes' 'echo "' $'x\n' 30001 '"'
@@ -459,10 +459,11 @@ long_deny '15,001 lines that hold a quoted string' '' $'\'\'\n' 15001
 long_deny '5,001 pieces that name a tool' '' $'cat a\n' 5001
 long_deny '40,001 words after a tool name' 'cat' ' a' 40001
 long_deny '10,001 words that take a command' '' 'nice ' 10001 cat
-SEPARATORS=$(printf ';%.0s' {1..67500})
+SEPARATORS=$(printf ';%.0s' {1..33750})
 QUOTED="'$(printf 'x\n%.0s' {1..12000})
 '"
-long_allow '67,500 separators' "$SEPARATORS" '' 1
+long_allow '75,000 separators' 'echo ' ';' 75000
+long_allow '33,750 separators' "$SEPARATORS" '' 1
 long_allow '12,000 line breaks in quotes' "echo $QUOTED" '' 1
 long_allow '1,200 pieces that name a tool' '' $'cat a\n' 1200
 long_deny 'these separators, line breaks and pieces together' "echo $QUOTED$SEPARATORS"$'\n' $'cat a\n' 1200
@@ -495,11 +496,11 @@ check 'long command, deny Bash: cat with 30,000 tabs and ~/.netrc, within 10 s' 
 check 'long command, deny analysis thread Bash: git log, my-harness/roles and 3,000 blanks' denied "$(long 'git log; echo my-harness/roles;' ' ' 3000 '')" B6
 check 'long command, deny analysis thread Bash: sed, 60 blanks, a brace and my-harness/roles' denied "$(long "git log; sed 's/a/b/' f" ' ' 60 '{; echo my-harness/roles')" B6
 long_deny '39,000 line continuations' 'echo ' $'\\\n' 39000
-check 'long command, deny analysis thread Bash: git push after 149,000 closing brackets, within 10 s' within denied "$(long 'git log; echo ' ')' 149000 '; git push')" B6
+check 'long command, deny analysis thread Bash: git push after 74,000 closing brackets, within 10 s' within denied "$(long 'git log; echo ' ')' 74000 '; git push')" B6
 check 'long command, deny analysis thread Bash: git push after 60,000 lines that name a variable, within 10 s' within denied "$(long '' $'echo $a\n' 60000 'git push')" B6
-check 'long command, deny analysis thread Bash: git push after 140,000 different calls of echo, within 10 s' within denied "$(long "echo 'a'" x 1 ';git push' | jq -c '.tool_input.command |= sub("x"; [range(140000) | ";echo \(.)"] | add)')" B6
-P=$(long 'echo a' ';echo' 140000 '' | jq -c '.session_id = "s-1"')
-check 'long command, allow Bash: 140,000 times echo in a UTF-8 locale and a session with no role, within 10 s' eval 'LC_ALL=C.UTF-8 within allowed "$P"'
+check 'long command, deny analysis thread Bash: git push after 70,000 different calls of echo, within 10 s' within denied "$(long "echo 'a'" x 1 ';git push' | jq -c '.tool_input.command |= sub("x"; [range(70000) | ";echo \(.)"] | add)')" B6
+P=$(long 'echo a' ';echo' 70000 '' | jq -c '.session_id = "s-1"')
+check 'long command, allow Bash: 70,000 times echo in a UTF-8 locale and a session with no role, within 10 s' eval 'LC_ALL=C.UTF-8 within allowed "$P"'
 
 mkdir -p only
 ln -s "$(command -v bash)" only/bash && ln -s "$(realpath "$(command -v jq)")" only/jq
