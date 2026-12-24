@@ -5,7 +5,7 @@ An analysis thread that uses Claude Science writes a run that needs a GPU as a j
 ## Before a job
 
 - No job rests on a Human-owned decision of `my-harness:research-workflow` that is still open.
-- The expected result and its tolerance are set before the run.
+- The expected result and its tolerance are set before the run. The same seed can give other random numbers on another model of card, so a hash from one card is no expected result for another.
 - The thread asks the user once for each job or named series. The question names the purpose, the computer, the time, the graphics memory, the download and the disk it takes. A message of the user that already names the job and the computer is the yes, except for a job that downloads an image or runs longer than ten minutes.
 - The computer is the one the user named, then the first one online in the preferred order in project memory. Where neither is there, the thread asks. It says which preferred computer is offline. A computer the user named gets no other in its place.
 - Before a series of model runs, the user gets the plan and the highest cost.
@@ -30,9 +30,10 @@ An analysis thread that uses Claude Science writes a run that needs a GPU as a j
 | `dockerfile`, `args`, `out` | Where they differ from `Dockerfile`, the image's `CMD` and `/out`. `args` is a list of strings |
 | `inputs` | Folders on the computer that the user named, each as `{"path": ..., "at": ...}`, mounted read-only |
 
-- The graphics memory in `job.md` is what `nvidia-smi` shows for the whole process, the CUDA context included, because PyTorch's own peak leaves the context out.
+- The graphics memory in `job.md` is how much the card's used memory in `nvidia-smi` rises while the job runs, the CUDA context included, because PyTorch's own peak leaves the context out.
 - No path in `job.json` holds a comma.
-- The image holds everything the run needs, since the container has no network. The base image is named with its tag and its digest, and each Python package with its version and hash. A protocol run installs nothing with `apt`, which has no pin.
+- The image holds everything the run needs, since the container has no network. Each image that the `Dockerfile` takes from outside, in `FROM`, `COPY --from=`, `RUN --mount=...,from=` or `# syntax=`, is written out with its tag and its digest. `scratch` and an earlier build stage named with `AS` need neither. Each Python package is named with its version and hash. A protocol run installs nothing with `apt`, which has no pin.
+- `scripts/gpu-job.sh start` refuses a `Dockerfile` that holds `<<` in an instruction, a `# escape=` line, a NUL character, a quote or an escape character in a flag such as `--from=`, or, outside a comment, a control character other than a tab or a line end, or a character that is not ASCII, such as a no-break space. A longer script goes into a file that `COPY` brings in.
 - In a protocol run, the image copies the whole repository with `.git`, because the run records its commit from there. A tracked file that `.dockerignore` drops marks the run as dirty. `out` is then the repository's `runs/` folder in the container.
 - The code writes its results to `out`. Everything else it writes is lost with the container.
 
