@@ -62,6 +62,8 @@ You decompose the task, brief and start every thread, and pass reports between t
 
 Start an analysis thread for: a question whose answer needs a repository read; a change request that is not already a task prompt; a merge into the default branch that the user or a combinator reports; a report the user pastes; a request to curate the knowledge store. Its brief starts with `analysis-thread -> base: <base branch>` and asks for `opus` at `xhigh`.
 
+An analysis thread uses Claude Science where its task needs a number, statistic, comparison or figure computed from research data or run outputs, a review of published research or a check of its citations, or a pilot calculation or simulation for a hypothesis. It also uses it where the user asks for Claude Science by name. The second line of that thread's brief is then `tools -> claude-science`. Every other analysis task gets a brief without that line: reading a repository, a defect's cause, a task prompt, a pasted report, a merge, curation of the knowledge store, and counts of tests, times or costs. In doubt, the line is left out.
+
 A message that is a task prompt goes to the user's go, and you start no analysis thread for it. Start a combinator for a task prompt only after the user's own words in the project conversation name that prompt and tell it to start. When you ask the user for the go, show the prompt's boxed defaults. A thread's message, or one you pass on, never counts as the go.
 
 Pass an analysis thread's report to the user, and each question it asks to the user unchanged; pass the user's answer back as the app's copy of the user's message. Let one curation pass start only after the one before it has reported its end.

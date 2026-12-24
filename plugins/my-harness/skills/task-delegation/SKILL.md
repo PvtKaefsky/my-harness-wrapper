@@ -1085,6 +1085,16 @@ It starts an analysis thread, whose brief's first line is
 - a report the user pastes;
 - a request to curate the knowledge store.
 
+An analysis thread uses Claude Science where its task needs a number,
+statistic, comparison or figure computed from research data or run outputs, a
+review of published research or a check of its citations, or a pilot
+calculation or simulation for a hypothesis. It also uses it where the user asks
+for Claude Science by name. The second line of that thread's brief is then
+`tools -> claude-science`. Every other analysis task gets a brief without that
+line: reading a repository, a defect's cause, a task prompt, a pasted report, a
+merge, curation of the knowledge store, and counts of tests, times or costs. In
+doubt, the line is left out.
+
 A message that is a task prompt goes to the user's go, and the coordinator
 starts no analysis thread for it. The coordinator starts a combinator for a
 task prompt only after the user's own words in the project conversation name
