@@ -1,6 +1,6 @@
 # ADR-MHW-455: правило о Claude Science и задания GPU в потоках проекта, исправления governance guard
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#455](https://github.com/PvtKaefsky/my-harness-wrapper/pull/455)
 - Задачи: #446, #451, #452, #453, #454, #466, #467
