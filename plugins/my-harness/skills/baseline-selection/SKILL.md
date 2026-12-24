@@ -81,6 +81,9 @@ ways on: a report with no comparison, or getting the missing control first.
   even when only one option is valid.
 - An explicit, unambiguous choice the researcher already made for this report
   counts.
+- Old runs the request names for the comparison are such a choice, and the agent
+  compares with them without asking again. A named run that allows no direct
+  comparison stays a reference, with no difference and no claim of an effect.
 - These do not count: silence, the agent's own recommendation, a link in the
   hypothesis document, or a choice made for an earlier report.
 - After a partial answer, only the confirmed comparisons go ahead.

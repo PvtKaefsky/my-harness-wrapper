@@ -52,6 +52,8 @@ Each run writes, under `runs/`:
 | `metadata.json` | Run ID, commit, a flag for a dirty tree, seed, environment, status |
 | metrics, logs, artifacts | As `evaluation.md` sets |
 
+The runs of a GPU job are in `runs/<job>/out/` of the main checkout.
+
 A shared experiment tracker is used only where the team has agreed on one.
 Otherwise the agent asks before adding one.
 
