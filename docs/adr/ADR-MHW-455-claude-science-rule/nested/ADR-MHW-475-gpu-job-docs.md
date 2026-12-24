@@ -28,7 +28,6 @@
 ## Последствия
 
 - Каждый порог B7 записан в четырёх местах: в guard, в `scripts/test-governance-guard.sh`, в `docs/requirements.md` и в `docs/scripts.md`. Новое значение нужно внести во все четыре.
-- В `docs/README.md` строка о `docs/runbook.md` не называет заданий GPU: этот файл не входит в эту часть.
 
 ## Альтернативы
 
