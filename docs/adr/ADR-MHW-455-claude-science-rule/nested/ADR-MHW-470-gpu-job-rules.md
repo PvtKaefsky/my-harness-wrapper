@@ -1,6 +1,6 @@
 # ADR-MHW-470: тексты правил о заданиях для GPU и их проверки
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#470](https://github.com/PvtKaefsky/my-harness-wrapper/pull/470)
 - Задачи: #466

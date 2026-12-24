@@ -1,6 +1,6 @@
 # ADR-MHW-474: проверки A/B-пробы для заданий GPU
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#474](https://github.com/PvtKaefsky/my-harness-wrapper/pull/474)
 - Задачи: #466

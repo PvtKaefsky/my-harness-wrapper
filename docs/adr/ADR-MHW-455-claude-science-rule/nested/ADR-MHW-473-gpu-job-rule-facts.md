@@ -1,6 +1,6 @@
 # ADR-MHW-473: память карты, хеши и `Dockerfile` в правилах о заданиях для GPU
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-24
 - Pull request: [#473](https://github.com/PvtKaefsky/my-harness-wrapper/pull/473)
 - Задачи: #466
