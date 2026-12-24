@@ -150,7 +150,8 @@ follows its Project instruction.
 | Any, where Docker is not available | a temporary git worktree of the ref under test, removed at the check's end; the report states that Docker was not available |
 
 - No session creates a folder outside a worktree or writes to Claude Code's
-  per-session scratchpad folder. Notes go in the reply.
+  per-session scratchpad folder. Notes go in the reply. The records of a GPU
+  job in `runs/<job>/` of the main checkout are no scratch folder and stay.
 - A scratch file inside a worktree goes in `.harness-scratch/` at its root,
   which `.gitignore` or the repository's `info/exclude` lists, and is removed
   with the worktree. Where the repository's `.gitignore` does not list
@@ -162,7 +163,8 @@ follows its Project instruction.
 - Before a session reports its work done, and when it stops early or fails,
   it removes every Docker container, image, volume and network it created,
   except the most recently created image of each declared cache, and every git
-  worktree it added, through `leftovers.sh`.
+  worktree it added, through `leftovers.sh`. The image and containers of
+  `scripts/gpu-job.sh` stay until `gpu-job.sh save` removes them.
 - `leftovers.sh` is `scripts/leftovers.sh` in the deployed harness copy step 9
   names for the runner.
 - The task label is the combined branch of a major change. For a change that
@@ -177,6 +179,8 @@ follows its Project instruction.
   today the deslop-please runner image. A declared cache image, listed in
   `config/declared-caches.txt` of the deployed harness copy, carries neither,
   and removal keeps the most recently created image of each declared cache.
+  The image and containers of `scripts/gpu-job.sh` carry only their own task
+  label, `harness.task=gpu-job-<job>`.
 - A temporary worktree shares the repository's `.git`. Before a host check
   in one, the session records `git config --list --show-origin`, the files in
   the folder `git rev-parse --git-path hooks` names and the
@@ -1184,13 +1188,32 @@ user's computer.
   container, or from a clone made with `core.autocrlf=input`, so neither the
   computer's line-ending setting nor a `text` attribute without `eol` writes
   CRLF.
+- It runs a GPU job that an analysis thread wrote where its brief names the
+  job's folder under `kb/active/<slug>/gpu-jobs/`. It copies the folder into
+  its worktree's `.harness-scratch/`, reads its code, fetches `origin`, then
+  runs `scripts/gpu-job.sh start` of the deployed harness copy with the hash
+  its brief gives, and `gpu-job.sh save` after the end. It passes `--pull`
+  only where its brief says that the user approved the download. Where it sees
+  a reason not to run the code, it reports it and runs nothing. Where its
+  folder holds another repository, it reports that and starts no GPU job.
+  Before `start`, it reads the card with `nvidia-smi` for 15 seconds. Where
+  the card's load averages more than 20%, or less memory is free than
+  `job.md` names, it reports that and waits for the answer, because something
+  else may be using the card.
+- That script writes `runs/<job>/` in the repository's main checkout, and a
+  line in its `info/exclude` where Git does not ignore that folder. This is
+  the one exception to changing no file. The thread returns the files its
+  brief names as project files whose names start with the job's name.
 - It changes no file, and commits, pushes and posts nothing.
 - It reports each command, its exit code and its output whole.
 
 Its brief states, after the marker: the repository under test, with a request
 for the thread in that repository's own folder; the goal; the commands and
 their expected results; the task label; what it must not touch; its limits as
-this section states them; the report shape.
+this section states them; the report shape. For a GPU job, also: the job's
+folder, the hash of its `SHA256SUMS`, the files to return, and whether the
+user approved the download. An open test thread on that computer takes a
+further job as a message.
 
 ### An analysis thread
 

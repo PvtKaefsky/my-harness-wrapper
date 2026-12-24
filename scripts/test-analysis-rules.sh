@@ -13,7 +13,8 @@ load() {
 }
 
 SKILL=$(load "$AW/SKILL.md") &&
-  STORE=$(load "$AW/references/knowledge-store.md") ||
+  STORE=$(load "$AW/references/knowledge-store.md") &&
+  GPU=$(load "$AW/references/gpu-jobs.md") ||
   { echo "fail -> not run"; exit 1; }
 
 check() {
@@ -36,6 +37,10 @@ description_clean() {
 reference_only() {
   has "$SKILL" 'Its layout, ownership, facts, curation, archive and seeding are in `references/knowledge-store.md`.' &&
     [ ! -e "$AW/../knowledge-store/SKILL.md" ]
+}
+handed_over() {
+  has "$SKILL" 'It hands a GPU run over as a job under `references/gpu-jobs.md`.' &&
+    has "$GPU" 'An analysis thread that uses Claude Science writes a run that needs a GPU as a job. A test thread runs it in a Docker container with `scripts/gpu-job.sh` of the deployed harness copy.'
 }
 
 check 'the description' description_clean
@@ -63,6 +68,24 @@ check 'Claude Science: repositories and test threads' has "$SKILL" 'It reads a r
 check 'Claude Science: the copies in the knowledge store' has "$SKILL" 'It copies the notebook, the figures and the records to `kb/active/<slug>/` before its report.'
 check 'Claude Science: the plugin is not listed' has "$SKILL" 'Where the plugin is not listed, the thread calculates in the shell, and its report says that no cell records the numbers.'
 check 'Claude Science: a brief without the line' has "$SKILL" 'Without that line, the thread loads no `claude-science` skill and calculates in the shell. Where a part of the task turns out to need a number from research data, a review of published research or a pilot calculation, the thread loads them for that part, and its report says so.'
+check 'GPU jobs: the hand-over as a job' handed_over
+check 'GPU jobs: open decisions and the expected result' has "$GPU" 'No job rests on a Human-owned decision of `my-harness:research-workflow` that is still open.' 'The expected result and its tolerance are set before the run.'
+check 'GPU jobs: the question to the user' has "$GPU" 'The thread asks the user once for each job or named series. The question names the purpose, the computer, the time, the graphics memory, the download and the disk it takes. A message of the user that already names the job and the computer is the yes, except for a job that downloads an image or runs longer than ten minutes.' 'Before a series of model runs, the user gets the plan and the highest cost.'
+check 'GPU jobs: the computer' has "$GPU" 'The computer is the one the user named, then the first one online in the preferred order in project memory. Where neither is there, the thread asks. It says which preferred computer is offline. A computer the user named gets no other in its place.'
+check 'GPU jobs: a login or a token' has "$GPU" 'For a job that needs a login or a token, the thread stops and asks the user.'
+check 'GPU jobs: the job folder' has "$GPU" '`kb/active/<slug>/gpu-jobs/<job>/` holds the whole job. A changed script is a new job, and so is a repeat.' '| File | Content |' '| `job.md` | The goal with its hypothesis and experiment, `pilot` or `protocol run`, the computer, the graphics memory it needs in MiB, the expected result, and the files to return |' '| `job.json` | The fields below |' '| `Dockerfile`, the requirements, the scripts and small inputs | For a pilot. In a protocol run they are in the commit |' '| `SHA256SUMS` | The output of `sha256sum` for every other file of the folder |'
+check 'GPU jobs: the fields of job.json' has "$GPU" '| Field of `job.json` | Value |' '| `name` | The job'"'"'s name, new in the repository'"'"'s `runs/`: `a-z`, `0-9` and `-`, at most 63 characters, starting with a letter or a digit |' '| `minutes`, `memory_gb` | The limits on time and main memory, whole numbers from 1. Docker sets no limit on graphics memory |' '| `commit` | For a protocol run: the full hash of a pushed commit |' '| `dockerfile`, `args`, `out` | Where they differ from `Dockerfile`, the image'"'"'s `CMD` and `/out`. `args` is a list of strings |' '| `inputs` | Folders on the computer that the user named, each as `{"path": ..., "at": ...}`, mounted read-only |'
+check 'GPU jobs: the graphics memory' has "$GPU" 'The graphics memory in `job.md` is what `nvidia-smi` shows for the whole process, the CUDA context included, because PyTorch'"'"'s own peak leaves the context out.'
+check 'GPU jobs: the paths in job.json' has "$GPU" 'No path in `job.json` holds a comma.'
+check 'GPU jobs: the image' has "$GPU" 'The image holds everything the run needs, since the container has no network. The base image is named with its tag and its digest, and each Python package with its version and hash. A protocol run installs nothing with `apt`, which has no pin.'
+check 'GPU jobs: a protocol run' has "$GPU" 'In a protocol run, the image copies the whole repository with `.git`, because the run records its commit from there. A tracked file that `.dockerignore` drops marks the run as dirty. `out` is then the repository'"'"'s `runs/` folder in the container.'
+check 'GPU jobs: the results folder' has "$GPU" 'The code writes its results to `out`. Everything else it writes is lost with the container.'
+check 'GPU jobs: the report to the coordinator' has "$GPU" 'The report asks the coordinator for the test thread and names the repository, the job folder, the hash of its `SHA256SUMS`, the computer, the time limit, the files to return, and whether the user approved a download. The ref of the marker is the job'"'"'s commit, or the base branch for a pilot.'
+check 'GPU jobs: the wait for the records' has "$GPU" 'A test thread pauses when it is idle, while the container goes on as long as the computer and Docker stay on. For a job longer than a few minutes, the thread sets a reminder for the expected end and then asks for the records.'
+check 'GPU jobs: the records stay on the computer' has "$GPU" 'The records are in `runs/<job>/` of the repository'"'"'s main checkout on that computer. They are never pushed. `git clean -x` there would delete them.'
+check 'GPU jobs: the returned files' has "$GPU" 'The small files come back as project files whose names start with the job'"'"'s name. The thread compares their hashes with those in the `SHA256SUMS` that `gpu-job.sh save` wrote and printed, which the test thread'"'"'s report carries, copies the files to `gpu-jobs/<job>/returned/`, and calculates its tables and figures from these copies in its own cells. The report names the files at the top of the project files, which the thread leaves there.'
+check 'GPU jobs: larger files' has "$GPU" 'Larger files are read from the computer once the user allows access to the folder. Checkpoints stay there, and the report gives their path and hash.'
+check 'GPU jobs: a value and its job' has "$GPU" 'A value stands beside the name of its job. A number from a pilot is preliminary and does not enter `results.md`.'
 check 'the check after a merge' has "$SKILL" 'only where the default branch moved after the combinator'"'"'s probe' '"The package checks", and `my-harness.plugin` written to `kb/active/<slug>/`, where `plugins/my-harness/` changed;' 'the user'"'"'s deployment steps, listed.' 'It then runs a curation pass under `references/knowledge-store.md`.'
 check 'the reference file' reference_only
 check 'the memory layout' has "$STORE" 'In project memory, the store keeps `MEMORY.md`, the index the product keeps, and memory files named `kb-*`, which the store owns.' 'merges, deployed versions, open loose ends and the user'"'"'s pending steps' '| `kb-decisions.md` | the user'"'"'s decisions' 'an architecture map that points to repository paths at a named commit' '| `kb-questions.md` | open questions'
