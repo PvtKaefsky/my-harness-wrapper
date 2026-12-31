@@ -1,6 +1,6 @@
 # ADR-MHW-483: модель вложенных сессий вне Project
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-31
 - Pull request: [#483](https://github.com/PvtKaefsky/my-harness-wrapper/pull/483)
 - Задачи: #479
