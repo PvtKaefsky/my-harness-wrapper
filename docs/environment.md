@@ -1762,7 +1762,9 @@ The test does not show:
 - coding outside shell scripts, which every coding task was;
 - the usage of real threads: the median real Opus task thread used $5.87, the
   median `claude-opus-5-6` `medium` run $1.88;
-- the coordinator on `claude-opus-5-6` at `medium`;
+- an interval for the coordinator on `claude-opus-5-6` at `medium`: only a
+  preliminary round had it, once per event. It passed 10 of 10 at $0.45, and
+  `claude-sonnet-5-6` at `medium` 10 of 10 at $0.23;
 - the combinator, the deslop thread and test threads, which keep their models.
 
 Not tried: whether the thread tool accepts `sonnet` at `high` and at `xhigh`,
