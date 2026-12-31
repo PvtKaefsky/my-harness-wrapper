@@ -119,7 +119,7 @@ deny_text 'rg text' 'rg a docs; env' 'rg a docs | env' 'rg "$(env)" docs'
 for c in '--pre x' '--pre=x' '--hostname-bin x' '--hostname-bin=x' "'--pre' x" '"--pre=x"' '\--pre x' "--p''re x"; do deny_text 'rg text' "rg $c $Q_ENV docs"; done
 NL=$'\\\n'
 deny_text 'rg text' "rg \"--p${NL}re\" x $Q_ENV docs" "rg \"${NL}\$X\" $Q_ENV docs" "rg \"${NL}\"{--pre,x} y $Q_ENV docs" \
-  "rg x >|cat --pre y $Q_ENV" "rg x >&---pre y $Q_ENV" "rg x 2>| head --pre=y $Q_ENV" "rg . "$'\004'" --pre x "$'\004'" $Q_ENV docs"
+  "rg x >|cat --pre y $Q_ENV" "rg x >&---pre y $Q_ENV" "rg x 2>| head --pre=y $Q_ENV" "rg . "$'\004'" --pre x "$'\004'" $Q_ENV docs" "rg . "$'\003'" --pre x "$'\003'" $Q_ENV docs"
 deny_text 'rg text' "rg $Q_ENV \"\$DIR\"" "rg $Q_ENV \$DIR" "rg *.md $Q_ENV" "rg ?x $Q_ENV" "rg [a]x $Q_ENV" "rg {--pre,x} $Q_ENV" "rg --pr* x $Q_ENV" \
   "rg --pr\"\$x\" x $Q_ENV" "rg -{-pre=x,i} $Q_ENV" "rg ''{--pre,x} y $Q_ENV" "rg ''\"\$x\" $Q_ENV docs" "rg -\"\$x\" $Q_ENV docs" \
   "/usr/bin/rg $Q_ENV docs" "RIPGREP_CONFIG_PATH=x rg $Q_ENV docs" "rg \$$Q_ENV docs" 'rg $"a|env |b" docs' "rg a\\ b $Q_ENV docs"
