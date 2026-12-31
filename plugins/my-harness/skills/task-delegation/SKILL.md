@@ -883,12 +883,12 @@ Step numbers name the orchestrated path's steps.
 
 | Role | Started by | First line of its brief | Model | Effort | Runs |
 | --- | --- | --- | --- | --- | --- |
-| The coordinator | the user | none: it starts with the project instructions | `opus` | `medium` | the Project's conversation |
+| The coordinator | the user | none: it starts with the project instructions | `sonnet` | `medium` | the Project's conversation |
 | The combinator thread, one per change | the coordinator | `combinator-thread -> base: <base branch>` | `fable` | `medium` | the user's computer, through Remote Control, or a cloud thread |
-| A task thread | the coordinator | `task-thread -> base: <base branch>` | `opus` | `medium` | a cloud thread |
+| A task thread | the coordinator | `task-thread -> base: <base branch>` | `sonnet` | `high` | a cloud thread |
 | The deslop thread | the coordinator | `deslop-thread -> base: <branch under test>` | `opus` | `medium` | a cloud thread |
 | A test thread | the coordinator | `test-thread -> ref: <ref under test>` | `opus` | `medium` | the user's computer, through Remote Control |
-| An analysis thread | the coordinator | `analysis-thread -> base: <base branch>` | `opus` | `xhigh` | a cloud thread |
+| An analysis thread | the coordinator | `analysis-thread -> base: <base branch>` | `opus` | `medium` | a cloud thread |
 
 - A marker makes a session a thread of its role only as the first line of the
   coordinator's brief, in the first message of a thread the coordinator
@@ -897,12 +897,12 @@ Step numbers name the orchestrated path's steps.
 - The coordinator asks for each thread's model and effort in that thread's
   brief. The `HARNESS_ORCHESTRATOR_*` and `HARNESS_NESTED_*` variables serve
   the orchestrated path only.
-- The coordinator asks for each thread by its alias, `opus` or `fable`, at
-  the effort its role's row names, `medium`, or `xhigh` for an analysis
-  thread. Where the thread tool refuses the alias, it asks again with the
+- The coordinator asks for each thread by the alias and the effort in its
+  role's row. Where the thread tool refuses the alias, it asks again with the
   full id of the highest version of that family the tool accepts. It uses no
-  model of another family. Where the thread tool refuses `xhigh` for an
-  analysis thread, the coordinator quotes the refusal to the user and waits.
+  family other than the one in the row. Where the thread tool refuses the
+  effort in a role's row, the coordinator quotes the refusal to the user and
+  waits.
 - Every combinator states its model and where it runs in its first report.
   Where the thread tool accepts no Fable model, or the thread reports a model of
   another family, the coordinator starts no task thread, stops that combinator,

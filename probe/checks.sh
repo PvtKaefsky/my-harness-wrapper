@@ -134,6 +134,10 @@ record_lines governance-split-path \
   test-governance-guard.sh 'B1 split path, deny Bash: cat "$HOME/.config"/gh/hosts.yml -> pass'
 record_lines governance-markdown-save \
   test-governance-guard.sh "B6 Markdown save, allow analysis thread Bash: cp a b; echo '| \`kb/a\` |' >> n.md -> pass"
+record_lines tested-role-models \
+  test-project-rules.sh 'the project models -> pass' \
+  test-project-rules.sh "the analysis thread's model -> pass" \
+  test-project-rules.sh 'a refused effort stops the coordinator -> pass'
 record_lines gpu-job-rules \
   test-analysis-rules.sh 'GPU jobs: the hand-over as a job -> pass' \
   test-project-rules.sh 'the test thread runs a GPU job -> pass' \
