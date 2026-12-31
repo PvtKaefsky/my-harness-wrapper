@@ -141,6 +141,12 @@ record_lines tested-role-models \
 record_lines fallback-thread \
   test-project-rules.sh 'a second failure starts the fallback thread -> pass' \
   test-project-rules.sh 'one fallback thread per part -> pass'
+record_lines governance-rg-search \
+  test-governance-guard.sh "B1 rg text, allow Bash: rg 'a|env |b' docs -> pass"
+record_lines fallback-push \
+  test-project-rules.sh 'a refused push is no stop for a fallback thread -> pass'
+record_lines go-usage-credits \
+  test-project-rules.sh "the go covers Fable's usage credits -> pass"
 record_lines gpu-job-rules \
   test-analysis-rules.sh 'GPU jobs: the hand-over as a job -> pass' \
   test-project-rules.sh 'the test thread runs a GPU job -> pass' \
