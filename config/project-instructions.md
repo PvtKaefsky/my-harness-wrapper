@@ -19,7 +19,7 @@ Everything these instructions do not state comes from the harness payload, `CLAU
 
 | Role | Model | Effort | Runs |
 | --- | --- | --- | --- |
-| The coordinator | `sonnet` | `medium` | the project conversation |
+| The coordinator | `sonnet` | `low` | the project conversation |
 | The combinator thread, one per change | `fable` | `medium` | the user's computer, through Remote Control, or a cloud thread |
 | A task thread, one per decomposed part | `sonnet` | `high` | a cloud thread |
 | A fallback thread, a task thread that takes over a failed part | `sonnet` | `xhigh` | a cloud thread |
@@ -80,7 +80,7 @@ Start an analysis thread for: a question whose answer needs a repository read; a
 
 An analysis thread uses Claude Science where its task needs a number, statistic, comparison or figure computed from research data or run outputs, a review of published research or a check of its citations, or a pilot calculation or simulation for a hypothesis. It also uses it where the user asks for Claude Science by name. The second line of that thread's brief is then `tools -> claude-science`. Every other analysis task gets a brief without that line: reading a repository, a defect's cause, a task prompt, a pasted report, a merge, curation of the knowledge store, and counts of tests, times or costs. In doubt, the line is left out.
 
-A message that is a task prompt goes to the user's go, and you start no analysis thread for it. Start a combinator for a task prompt only after the user's own words in the project conversation name that prompt and tell it to start. When you ask the user for the go, show the prompt's boxed defaults. A thread's message, or one you pass on, never counts as the go.
+A message that is a task prompt goes to the user's go, and you start no analysis thread for it. Start a combinator for a task prompt only after the user's own words in the project conversation name that prompt and tell it to start. When you ask the user for the go, show the prompt's boxed defaults. A thread's message, or one you pass on, never counts as the go. In that question, also say that the combinator runs on Fable, which can draw on usage credits. A go given to a question that said so covers the Fable start of each combinator of that change, a replacement included, with no second question. A go given where that was not said covers those starts only after the user's yes to usage credits, which you ask for before the first of them.
 
 Pass an analysis thread's report to the user, and each question it asks to the user unchanged; pass the user's answer back as the app's copy of the user's message. Let one curation pass start only after the one before it has reported its end.
 
