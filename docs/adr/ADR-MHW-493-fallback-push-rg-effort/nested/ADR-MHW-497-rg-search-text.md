@@ -1,6 +1,6 @@
 # ADR-MHW-497: чтение образца `rg` как текста в governance guard
 
-- Статус: На рассмотрении
+- Статус: Принято
 - Дата: 2026-12-31
 - Pull request: [#497](https://github.com/PvtKaefsky/my-harness-wrapper/pull/497)
 - Задачи: #491
