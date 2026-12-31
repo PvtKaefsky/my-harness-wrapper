@@ -138,6 +138,9 @@ record_lines tested-role-models \
   test-project-rules.sh 'the project models -> pass' \
   test-project-rules.sh "the analysis thread's model -> pass" \
   test-project-rules.sh 'a refused effort stops the coordinator -> pass'
+record_lines fallback-thread \
+  test-project-rules.sh 'a second failure starts the fallback thread -> pass' \
+  test-project-rules.sh 'one fallback thread per part -> pass'
 record_lines gpu-job-rules \
   test-analysis-rules.sh 'GPU jobs: the hand-over as a job -> pass' \
   test-project-rules.sh 'the test thread runs a GPU job -> pass' \

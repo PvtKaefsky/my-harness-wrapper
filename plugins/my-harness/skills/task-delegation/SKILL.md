@@ -646,7 +646,8 @@ conflicting files; a conflict in `docs/adr/README.md` goes to the pull
 request's own nested session, which merges the base branch in and keeps every
 row, newest first. A return whose only cause is a conflict in that file does
 not count toward the bound on returns per failed verification, and is not an
-attempt. Where the second attempt also fails, stop and ask the user.
+attempt. Where the second attempt also fails, stop and ask the user; on the
+project path, "The fallback thread" applies instead.
 
 ### 6. Ponytail review
 
@@ -834,6 +835,7 @@ child's ADR is not sent.
 | Nested sessions open at once | as many as do not block each other |
 | Nested sessions per task | no cap |
 | Returns per failed verification | one |
+| Fallback threads per part, on the project path | one |
 | Ponytail passes per branch | two |
 | Deslop head runs per branch | two, both in the deslop session |
 | Order on the combined branch | the combined-ADR part, then the version bump, then the deslop session's pull request where one starts, then the ponytail pass and its fixes, then the A/B probe |
@@ -886,6 +888,7 @@ Step numbers name the orchestrated path's steps.
 | The coordinator | the user | none: it starts with the project instructions | `sonnet` | `medium` | the Project's conversation |
 | The combinator thread, one per change | the coordinator | `combinator-thread -> base: <base branch>` | `fable` | `medium` | the user's computer, through Remote Control, or a cloud thread |
 | A task thread | the coordinator | `task-thread -> base: <base branch>` | `sonnet` | `high` | a cloud thread |
+| A fallback thread, a task thread that takes over a failed part | the coordinator | `task-thread -> base: <base branch>` | `sonnet` | `xhigh` | a cloud thread |
 | The deslop thread | the coordinator | `deslop-thread -> base: <branch under test>` | `opus` | `medium` | a cloud thread |
 | A test thread | the coordinator | `test-thread -> ref: <ref under test>` | `opus` | `medium` | the user's computer, through Remote Control |
 | An analysis thread | the coordinator | `analysis-thread -> base: <base branch>` | `opus` | `medium` | a cloud thread |
@@ -970,12 +973,13 @@ Step numbers name the orchestrated path's steps.
   merge_method=merge -f sha=<verified head>`, which pins the same head. Any
   other refusal it reports and does not route around.
 - Where the thread tool can resolve a thread, the coordinator resolves one
-  whose work is over: a replaced combinator after its closing report, a task
-  or deslop thread after its merge and the end of its watch, a test thread
-  after its report is passed on. Otherwise it lists them to the user. It never
-  resolves the current combinator or a thread with an unread report or an open
-  question, and calls the current combinator "current" where more than one
-  exists.
+  whose work is over: a replaced combinator after its closing report; a task
+  thread that a fallback thread replaced, after its closing report or once it
+  has ended; a task or deslop thread after its merge and the end of its watch;
+  a test thread after its report is passed on. Otherwise it lists them to
+  the user. It never resolves the current combinator or a thread with an unread
+  report or an open question, and calls the current combinator "current" where
+  more than one exists.
 - Threads run as many at once as do not block each other, with no cap on how
   many are open or in total. A thread that depends on another starts after the
   other's pull request has merged into the combined branch.
@@ -1025,6 +1029,46 @@ Step numbers name the orchestrated path's steps.
   `kb/`: the coordinator, a combinator thread, a task thread, the deslop
   thread and a test thread add, change, move and delete none of them. A note
   in project memory outside those files is not the store's.
+
+### The fallback thread
+
+A fallback thread is a task thread that takes over a failed part, only on the
+project path. Its brief's first line is `task-thread -> base: <base branch>`.
+
+- A part whose pull request fails verification goes back to its own thread
+  once. Where it fails again, a fallback thread takes the part over, and the
+  user is not asked before that.
+- Where a task thread stops or ends without a pull request, a fallback thread
+  takes its part over. Where its brief asks for a commit on an open pull
+  request, that commit counts as its pull request.
+- A failure whose cause lies outside the part, a wrong check, a missing
+  dependency, a conflict or the environment, starts no fallback thread: the
+  brief or the check is corrected, and the return does not count. A conflict
+  goes to the thread that owns the conflicting files.
+- A thread that asks a question, or reports a contradiction in the task or an
+  escalation of `my-harness:research-workflow`, gets no fallback thread: the
+  question or the escalation takes its usual way. A thread that calls the task
+  too hard while its check passes gets none either.
+- After a second failure, the combinator reports the failed verification to the
+  coordinator with its whole output, and the coordinator starts the fallback
+  thread.
+- The fallback thread's brief is the failed thread's brief, the failed output,
+  and the branch and the pull request to continue, each where there is one.
+- Before it starts the fallback thread, the coordinator tells the failed thread
+  that it is replaced. Once it reads that, the failed thread pushes and posts
+  nothing more, stops watching its pull request and sends its closing report.
+- The fallback thread fetches the failed thread's branch and continues on it,
+  so the pull request, its number and its ADR stay. Where the failed thread
+  left no branch, it works from the base branch as any task thread does.
+- Where the push to the failed thread's branch is refused, the fallback thread
+  pushes its own branch, cut from the failed head, and opens a pull request to
+  the same base, whose number its ADR takes. The combinator closes the old pull
+  request.
+- A part gets at most one fallback thread. The coordinator tells the combinator
+  that the part is on it. Where that thread's pull request fails verification
+  for a cause inside the part, it does not go back to the thread, and the user
+  is asked. The user is also asked where that thread stops without a pull
+  request.
 
 ### Order
 
@@ -1080,6 +1124,8 @@ test thread" states.
 When the combinator thread merges a task thread's pull request, the
 coordinator asks that task thread to stop watching it.
 
+It starts each fallback thread, under "The fallback thread".
+
 It starts an analysis thread, whose brief's first line is
 `analysis-thread -> base: <base branch>`, for:
 
@@ -1133,7 +1179,8 @@ thread, the deslop thread, the version bump, each fix, the status-only
 commit, and each test thread, including the A/B probe and each acceptance
 check that needs the user's computer. Its report to the coordinator names,
 for each thread it asks for, the role, the marker line, the goal, the owned
-files, or the ref for a test thread, and the acceptance check.
+files, or the ref for a test thread, and the acceptance check. It reports a
+part's second failed verification under "The fallback thread".
 
 It watches the combined pull request under `my-harness:pull-request-comments`,
 and asks the coordinator for a task thread for each change a comment or a
@@ -1156,7 +1203,9 @@ has. It does one decomposed part; the version bump, each fix and the
 status-only commit are task threads.
 
 - It fetches the base branch its marker names and cuts its branch from it,
-  never from the repository's default branch.
+  never from the repository's default branch. A fallback thread continues the
+  failed thread's branch instead, where there is one, under "The fallback
+  thread".
 - Its questions and the defects it does not fix go in its report, which the
   coordinator passes to the combinator.
 - Once the combinator has merged its pull request, it stops watching that pull
