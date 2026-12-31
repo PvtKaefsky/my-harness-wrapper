@@ -1457,8 +1457,10 @@ delivers:
 | --- | --- |
 | `HARNESS_ORCHESTRATOR_MODEL` | `claude-fable-5-2` |
 | `HARNESS_ORCHESTRATOR_EFFORT` | `medium` |
-| `HARNESS_NESTED_MODEL` | `claude-opus-5-5` |
-| `HARNESS_NESTED_EFFORT` | `medium` |
+| `HARNESS_NESTED_MODEL` | `claude-sonnet-5-6` |
+| `HARNESS_NESTED_EFFORT` | `high` |
+
+"The test of the role models" holds the result behind the nested values.
 
 ### The nested-session tool
 
@@ -1517,8 +1519,8 @@ Read on 2026-12-15 from the Claude Code docs pages
 | Coordinator | A project is one long-running conversation in which Claude acts as the Project coordinator. It decides what becomes a thread, keeps track of every thread it started, and sees what threads report back, not every step they take. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Threads | Each thread is a separate session with its own context window that does one piece of work and reports back to the conversation. A thread is a cloud session unless Claude runs it on the user's computer. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Models and effort | **Project settings > General** sets the model and effort for new threads, under **Threads**, and the model for the project conversation, under **Coordinator**. A different model for one task is asked for in the task; a running thread has its own model picker. | [Projects](https://code.claude.com/docs/en/claude-projects) |
-| Aliases | `opus` uses Opus, Opus 5.5 on every provider the page lists. `fable` resolves to Fable 5 in Claude apps gateway sessions and to Fable 5.2 everywhere else, unless `ANTHROPIC_DEFAULT_FABLE_MODEL` is set. No Fable model is the default on any plan or provider. | [Model configuration](https://code.claude.com/docs/en/model-config) |
-| Effort | Fable 5.2 and Opus 5.5 default to `medium`, and both support `low`, `medium`, `high`, `xhigh` and `max`. | [Model configuration](https://code.claude.com/docs/en/model-config) |
+| Aliases | `opus` resolves to Opus 5.6 and `sonnet` to Sonnet 5.6 on every provider the page lists, apart from Claude apps gateway sessions, where the gateway sets both. `fable` resolves to Fable 5 in Claude apps gateway sessions and to Fable 5.2 everywhere else. `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_FABLE_MODEL` change what each resolves to. No Fable model is the default on any plan or provider. | [Model configuration](https://code.claude.com/docs/en/model-config), read on 2026-12-31 |
+| Effort | Fable 5.2, Opus 5.5 and later, and Sonnet 5.5 and later default to `medium`, and all support `low`, `medium`, `high`, `xhigh` and `max`. | [Model configuration](https://code.claude.com/docs/en/model-config), read on 2026-12-31 |
 | Fable's usage credits | Depending on the plan and seat tier, Fable usage can bill to usage credits instead of the plan's included limits, and the `/model` picker then shows "Requires usage credits". A thread or the project conversation whose request the plan covers only with usage credits, while they are off, reports "Additional usage credits are required". | [Model configuration](https://code.claude.com/docs/en/model-config), [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Project instructions | Text sent to each new thread and to Claude in the project conversation, up to 16,000 characters, set in **Project settings > General > Project instructions** or by asking Claude. The page states 16,000 again when read on 2026-12-17. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | Project instructions limit, reported | The field takes up to 32,768 characters. The harness sets its limit for `config/project-instructions.md` to this figure. | `PvtKaefsky`'s report of 2026-12-17 |
@@ -1558,12 +1560,10 @@ Read on 2026-12-21 from the
 An analysis thread's marker is `analysis-thread -> base: <base branch>`. It
 runs as a cloud thread in the cloud environment whose setup script is
 `env/setup.sh`, since a thread on the user's computer starts without the
-memory files loaded, on `opus` at effort `xhigh`. The Effort row of the
-first table under "Claude Code Projects", read on 2026-12-15 from
-[Model configuration](https://code.claude.com/docs/en/model-config), lists
-`xhigh` among Opus 5.5's efforts. The thread tool accepted it in the fourth
-live trial. A refusal stops the coordinator until the user answers. B6 is
-under "Native governance controls".
+memory files loaded, on `opus` at effort `medium`. "The test of the role
+models" holds the result behind that effort. Where the thread tool refuses the
+effort of any role, the coordinator quotes the refusal and waits for the user.
+B6 is under "Native governance controls".
 
 The harness's rules set who reads and who writes the store:
 
@@ -1692,6 +1692,83 @@ project files on the user's computer of the same date left these open.
 | Whether an analysis thread's report carries a task prompt of about 30 KB whole. | not tried: the fourth trial's prompt held 5,389 characters |
 | Whether a thread on the user's computer can read `kb/INDEX.md` and a `kb/active/<slug>/` folder through the project's file tools. | not tested: the files of the Project that develops this harness hold no `kb/` until its store is seeded, after pull request #379 merges |
 
+### The test of the role models
+
+The test compared models and efforts for the coding, analysis and coordinator
+roles. The values for the coordinator, a task thread, a fallback thread and an
+analysis thread in the role tables of `config/project-instructions.md` and
+`my-harness:task-delegation`, and the two `HARNESS_NESTED_*` values, rest on
+it. No live trial has run on these values. Issue #479 states the change they
+led to for the three roles, and issue #480 the need for a fallback thread.
+
+| Condition | Value |
+| --- | --- |
+| Dates | 2026-12-30 and 2026-12-31 |
+| Host | one cloud container with 4 processors |
+| Versions | Claude Code 2.1.358, the harness at `72f4119` |
+| Runs | headless, at most 45 minutes each, with the harness's payload and skills and without the ECC plugin |
+| Usage | the list value of a run's tokens at the prices of 2026-12-30. One dollar took about the same share of the subscription limit for Opus and for Sonnet |
+| Floors, set before the test | 80% for coding, 85% for analysis, 90% for the coordinator |
+| A coding check | the test script merged with the change, without the checks that two graders, blind to the models, found the issue's text does not ask for |
+
+| Role | Setting | Passed on the first try | 95% interval | Mean usage per run |
+| --- | --- | --- | --- | --- |
+| Coding, 14 merged changes of this repository, twice each | `claude-opus-5-6` `medium` | 24 of 28 | 67% to 96% | $2.46 |
+| Coding | `claude-sonnet-5-6` `high`, chosen | 24 of 28 | 67% to 96% | $1.10 |
+| Coding | `claude-sonnet-5-6` `medium` | 22 of 28 | 59% to 92% | $0.83 |
+| Coding | `claude-haiku-5-5` `medium` | 16 of 28 | 37% to 76% | $0.39 |
+| Analysis, 8 tasks, three times each | `claude-opus-5-6` `medium`, chosen | 24 of 24 | 86% to 100% | $1.82 |
+| Analysis | `claude-opus-5-6` `high` | 24 of 24 | 86% to 100% | $2.14 |
+| Analysis | `claude-opus-5-6` `xhigh` | 24 of 24 | 86% to 100% | $2.73 |
+| Analysis | `claude-sonnet-5` `high` | 20 of 24 | 63% to 95% | $1.84 |
+| Analysis | `claude-haiku-5-5` `high` | 18 of 24 | 53% to 90% | $0.16 |
+| Coordinator, 10 events, three times each | `claude-opus-5-6` `low` | 30 of 30 | 88% to 100% | $0.25 |
+| Coordinator | `claude-sonnet-5-6` `medium`, chosen | 30 of 30 | 88% to 100% | $0.18 |
+| Coordinator | `claude-sonnet-5-5` `medium` | 30 of 30 | 88% to 100% | $0.15 |
+
+Paired by task:
+
+| Role | Setting | Its usage | 95% interval |
+| --- | --- | --- | --- |
+| Coding | `claude-sonnet-5-6` `high` | 45% of `claude-opus-5-6` `medium` | 40% to 51% |
+| Analysis | `claude-opus-5-6` `medium` | 67% of `claude-opus-5-6` `xhigh` | 64% to 71% |
+| Coordinator | `claude-sonnet-5-6` `medium` | 73% of `claude-opus-5-6` `low` | 60% to 93% |
+
+- `claude-sonnet-5-6` at `medium` missed the coding floor by one run.
+- `claude-sonnet-5-5` was not chosen for the coordinator: the alias `sonnet`
+  resolves to Sonnet 5.6, and only `claude-sonnet-5-6` was also tried with a
+  long history, where it passed all 10 events.
+- With the uncut test scripts, the coding counts are 17, 16, 16 and 14 of 28,
+  in the order of the table. No model passed five of the 14 tasks then.
+- With one verification counted at $5.41, a finished coding part used $2.06 on
+  `claude-sonnet-5-6` `high` and $3.44 on `claude-opus-5-6` `medium`.
+
+The fallback thread's model comes from the parts `claude-sonnet-5-6` at `high`
+failed on the first try. Each was continued from the same state:
+
+| Continued by | Passed | Mean usage |
+| --- | --- | --- |
+| its own thread | 4 of 4 | $1.29 |
+| a new thread on `claude-sonnet-5-6` `xhigh`, chosen | 4 of 4 | $1.59 |
+| a new thread on `claude-opus-5-6` `medium` | 4 of 4 | $2.80 |
+
+The test does not show:
+
+- a fallback thread after a second failure: no part of a Sonnet or Opus model
+  failed twice;
+- a saving from the fallback thread;
+- the roles' work with reviewers, a decision record or a pull request, which no
+  run had;
+- coding outside shell scripts, which every coding task was;
+- the usage of real threads: the median real Opus task thread used $5.87, the
+  median `claude-opus-5-6` `medium` run $1.88;
+- the coordinator on `claude-opus-5-6` at `medium`;
+- the combinator, the deslop thread and test threads, which keep their models.
+
+Not tried: whether the thread tool accepts `sonnet` at `high` and at `xhigh`,
+and whether a cloud thread may push to a branch another thread created. The
+rules cover both answers to each.
+
 ### The control record for the project path
 
 The control is the project path of `my-harness:task-delegation`,
@@ -1706,7 +1783,7 @@ that routes a session in a Claude Code Project to them. The record follows
 | Permitted neighbour | A thread whose brief from the coordinator starts with its marker acts in that role, whether or not the app puts context before the brief. The live trial showed it by self-report for the combinator, after the harness `CLAUDE.md` text and the project context block, on 2026-12-15, and for two task threads, one with the project context block first and one with the marker as its first line, and for a test thread with the marker as its first line, on 2026-12-16. The second trial showed it with the skill's project path loaded, by self-report for the combinator and four task threads, on 2026-12-16. |
 | Bypass | No hook enforces the path: a coordinator that does the work itself, a thread started without a marker, and a project whose pasted instructions are older than the payload fall outside it. A thread limit or an approval given to the coordinator is an instruction, not an enforced setting. The coordinator loads no harness `CLAUDE.md`, so it holds the path only through the project instructions and the account's `my-harness` skills. A pull request body a thread posts can carry the Claude Code footer: the trial's combined pull request did. |
 | Host and revision | Windows 11; `scripts/test-project-rules.sh` at `66cf122`, text checks only. The live trial: a Claude Code Project on a private repository on 2026-12-15 and 2026-12-16, with the payload and `config/project-instructions.md` of `release/claude-code-projects` and the plugin from the default branch, so no thread loaded the skill's project path. The second trial, on 2026-12-16, ran the harness and the plugin of that branch at `423989a`, the plugin as `my-harness` `0.14.1-trial.2`. |
-| Cost | One coordinator conversation, one combinator thread per change, and one task thread per part, with the deslop and test threads; each running thread is a full session, the conversation uses tokens of its own, and a watching thread wakes on CI and review events. False blocks: none measured. Upkeep: a paste of `config/project-instructions.md` after each change to it, which stays at most 32,768 characters. |
+| Cost | One coordinator conversation, one combinator thread per change, and one task thread per part, with at most one fallback thread for a failed part, and the deslop and test threads; each running thread is a full session, the conversation uses tokens of its own, and a watching thread wakes on CI and review events. False blocks: none measured. Upkeep: a paste of `config/project-instructions.md` after each change to it, which stays at most 32,768 characters. |
 | Owner | The repository owner, `PvtKaefsky`. |
 | Removal condition | None recorded. |
 
