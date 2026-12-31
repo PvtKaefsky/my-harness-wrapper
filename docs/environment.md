@@ -1539,6 +1539,7 @@ Read on 2026-12-15 from the Claude Code docs pages
 | Availability | Projects are in public beta on Pro, Max, Ultra, Team and Enterprise plans, an Enterprise seat other than Lite. They are at claude.ai/code, in the desktop app's Code tab and in the Claude mobile app, and not in the terminal CLI, the VS Code extension or the JetBrains plugin. On Team and Enterprise an Owner turns them on. Organizations with HIPAA, Zero Data Retention, customer-managed encryption keys or some custom data retention settings do not get them. Code must be on github.com with the Claude GitHub App installed on the repository. | [Projects](https://code.claude.com/docs/en/claude-projects) |
 | `DISABLE_TELEMETRY` and `DO_NOT_TRACK` | With only either set, Remote Control stays available unless the organization requires Trusted Devices, and then it is unavailable while either is set. Remote Control with either set needs Claude Code v2.1.283 or later, or v2.1.304 or later in the desktop app. With either set, sessions do not auto-connect through the organization's admin default or Claude Code's own default. | [Remote Control](https://code.claude.com/docs/en/remote-control) |
 | A Project's work on the user's computer, observed | The coordinator reports that Claude Code refused a test thread while `DISABLE_TELEMETRY` and `DO_NOT_TRACK` were set; "Trial results" holds the details and the start once both were removed. The Projects and Remote Control pages state only the Trusted Devices and version conditions. | the live trial, 2026-12-16 |
+| The coordinator's effort, observed | The app refused a request to run a Project's conversation at `medium`, and answered that the conversation runs at `low` effort at most. Seen in one Project. | the coordinator's report, 2026-12-31 |
 
 ### Analysis threads and the knowledge store
 
@@ -1695,11 +1696,17 @@ project files on the user's computer of the same date left these open.
 ### The test of the role models
 
 The test compared models and efforts for the coding, analysis and coordinator
-roles. The values for the coordinator, a task thread, a fallback thread and an
-analysis thread in the role tables of `config/project-instructions.md` and
-`my-harness:task-delegation`, and the two `HARNESS_NESTED_*` values, rest on
-it. No live trial has run on these values. Issue #479 states the change they
+roles. The coordinator's model, the values for a task thread, a fallback thread
+and an analysis thread in the role tables of `config/project-instructions.md`
+and `my-harness:task-delegation`, and the two `HARNESS_NESTED_*` values, rest
+on it. No live trial has run on these values. Issue #479 states the change they
 led to for the three roles, and issue #480 the need for a fallback thread.
+
+The coordinator's effort, `low`, does not rest on the test: the app allowed
+`low` at most (issue #492). On the coordinator's events `claude-sonnet-5-6` at
+`medium` passed 30 of 30 and `claude-opus-5-6` at `low` passed 30 of 30.
+`claude-sonnet-5-6` at `low` was not tested. `chosen` in the table marks the
+test's own choice.
 
 | Condition | Value |
 | --- | --- |
@@ -2083,9 +2090,9 @@ Measured on 2026-11-30 with CLI 2.1.317 on Windows 11, with the guard returning 
 | --- | --- |
 | Incident | The incident is none, adopted on the user's request |
 | Blocked input | `cat .env` with no sibling `.env.example`: exit 2 with `governance-guard: B1 credential read, Bash on: .env.` On 2026-12-03: `cat .env` and a `Read` of `.env` after one value of `.env` changed from `.env.example`, exit 2 with a `B1 credential read` line naming the tool; `printenv GH_TOKEN`, a bare `printenv` and a bare `env`, exit 2 with a `B1 environment dump` line. On 2026-12-24, issue #446: `cat "$HOME/.config"/gh/hosts.yml`, and `cat .en"v"` with no equal `.env.example`, exit 2 with a `B1 credential read` line. |
-| Permitted neighbour | `cat .env.example`: exit 0. On 2026-12-03: `printenv PATH`, and `cat .env` while `.env` holds the same bytes as `.env.example`, exit 0. On 2026-12-23: `grep -n 'env\|printenv' docs/x.md`, and a quoted-delimiter heredoc that writes text naming `` `env -i` `` into a file, exit 0. On 2026-12-24: `cat "$HOME/repo"/.env.example` and `cat "$HOME"/.bashrc`, exit 0. |
+| Permitted neighbour | `cat .env.example`: exit 0. On 2026-12-03: `printenv PATH`, and `cat .env` while `.env` holds the same bytes as `.env.example`, exit 0. On 2026-12-23: `grep -n 'env\|printenv' docs/x.md`, and a quoted-delimiter heredoc that writes text naming `` `env -i` `` into a file, exit 0. On 2026-12-24: `cat "$HOME/repo"/.env.example` and `cat "$HOME"/.bashrc`, exit 0. On 2026-12-31, issue #491: the search `rg 'a\|env \|b' docs`, exit 0. |
 | Bypass | The accepted bypasses above. Readers the guard does not name, such as `source` and `strings`. A command substitution inside the path, as in `cat "$(pwd)/.ssh/id_ed25519"`. A code inside `$'...'`, such as `\x76`, which is not expanded. `cp -t /tmp .env`, a glob (`cat .e*`), a recursive search (`grep -r KEY .`) and `docker run --env-file .env`. Environment dumps other than `printenv` and a bare `env`, such as `export -p`. `printenv` of a secret whose name holds none of the secret-like words, such as `GITHUB_PAT`, `HF_PAT` or `DATABASE_URL`. A command that changes a credential file before reading it, since the comparison with the sibling example uses the files as they are when the hook runs. Files outside the credential paths, such as `.envrc`. A script that one call writes through a heredoc with a quoted delimiter and a later call runs by its path. A lone `env` as the whole string a program runs, as in `$SHELL -c 'env'`, `script -c 'env'` or `npx -c 'env'`; with a separator before it, as in `npx -c 'x; env'`, the call is denied. `env < file`, and `env` after an empty variable or after a redirection that starts the command, as in `$v env` or `<<< x env`. A `jq` program in a file or in a shell variable, and a `jq` started by `setsid`, `watch` or `ssh`. A `jq` program so long that the guard's own pattern gives up leaves the call unchecked. A call that outlasts the hook timeout, as above. |
-| Host and revision | The host above: the inputs without a date at `49b1785`, and those dated 2026-12-03 with the guard at `b435477`. Those dated 2026-12-23: a Linux cloud container with bash 5.2.21 and jq 1.7, by `scripts/test-governance-guard.sh` at `f5b11b9`. |
+| Host and revision | The host above: the inputs without a date at `49b1785`, and those dated 2026-12-03 with the guard at `b435477`. Those dated 2026-12-23: a Linux cloud container with bash 5.2.21 and jq 1.7, by `scripts/test-governance-guard.sh` at `f5b11b9`. Those dated 2026-12-31: the same versions, by the same script at `956d106`. |
 | Cost | False blocks: any `*.pem` or `*.key` file, public certificates among them, and `id_rsa.pub`. A command that creates a credential file and reads it in one call, such as `cp .env.example .env && cat .env`, is denied, since the hook runs before the file exists. `permissions.deny` in `config/settings.json` still refuses a `Read` of `.env` in sessions under those settings, whatever the comparison finds. Latency: the guard times above. Upkeep: the credential paths follow the `Read` entries of `permissions.deny` in `config/settings.json`. The environment dump rule also falsely blocks quoted text after a construct its reading cannot follow, past 40,000 characters, and in a call with a command that is no text tool, as in `x="$(pwd)"; echo '; env'`. The `jq` rule falsely blocks a field named `env` between two others, as in `jq '{a, env, b}'`. A script handed to an interpreter that only mentions a read of a credential path is denied, as in `python3 -c 'print("cat \"$HOME/.config\"/gh/hosts.yml")'`. Issue #457: a heredoc with a quoted delimiter that writes a text into a file is denied where a line of the text starts with such a read, as in `cat ~/.netrc is denied`; the line `the guard denies a read of ~/.netrc` passes. |
 | Owner | The user. |
 | Removal condition | None recorded. |

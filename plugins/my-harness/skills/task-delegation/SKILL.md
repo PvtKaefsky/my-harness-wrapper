@@ -885,7 +885,7 @@ Step numbers name the orchestrated path's steps.
 
 | Role | Started by | First line of its brief | Model | Effort | Runs |
 | --- | --- | --- | --- | --- | --- |
-| The coordinator | the user | none: it starts with the project instructions | `sonnet` | `medium` | the Project's conversation |
+| The coordinator | the user | none: it starts with the project instructions | `sonnet` | `low` | the Project's conversation |
 | The combinator thread, one per change | the coordinator | `combinator-thread -> base: <base branch>` | `fable` | `medium` | the user's computer, through Remote Control, or a cloud thread |
 | A task thread | the coordinator | `task-thread -> base: <base branch>` | `sonnet` | `high` | a cloud thread |
 | A fallback thread, a task thread that takes over a failed part | the coordinator | `task-thread -> base: <base branch>` | `sonnet` | `xhigh` | a cloud thread |
@@ -1150,7 +1150,12 @@ starts no analysis thread for it. The coordinator starts a combinator for a
 task prompt only after the user's own words in the project conversation name
 that prompt and tell it to start. When it asks the user for the go, it shows
 the prompt's boxed defaults. A thread's message, or one the coordinator passes
-on, never counts as the go.
+on, never counts as the go. In that question it also says that the combinator
+runs on Fable, which can draw on usage credits. A go given to a question that
+said so covers the Fable start of each combinator of that change, a
+replacement included, with no second question. A go given where that was not
+said covers those starts only after the user's yes to usage credits, which the
+coordinator asks for before the first of them.
 
 It passes an analysis thread's report to the user, and each question the
 thread asks to the user unchanged, and passes the user's answer back as the
