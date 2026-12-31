@@ -111,6 +111,18 @@ deny_text 'jq environment' 'jq -n env' "jq -n '\$ENV'" 'jq -n "\$ENV"' "gh api u
   "cat f | jq '., env'" 'x=$(jq -n env)' '/usr/bin/jq -n env' 'jq 2>/dev/null -n --indent 2 env' 'bash -c "jq -n \"env\""' 'find . -exec jq -n env \;' $'jq -n \'1 # "\n, env # "\''
 allow_text 'jq environment' "jq -n 'env.HOME'" "jq -n '\$ENV[\"HOME\"]'" 'jq -n "\$ENV.HOME"' 'jq -r .a f.json' 'jq .env f.json' "jq '.a.env | keys' f.json" "jq '{env: .x, a}' f.json" "jq '{a, env}' f.json" "jq '.x == \"a, env, b\"' f.json" "jq -r '.x' env" \
   "gh api repos/o/r --jq '.env'" 'gh api repos/o/r/environments' 'grep -q env f; gh pr list'
+
+Q_ENV="'a|env |b'"
+allow_text 'rg text' "rg $Q_ENV docs" 'rg "a|env |b" docs' "rg --pretty $Q_ENV docs" "rg -g'*.md' $Q_ENV docs" "rg -g '*.md' $Q_ENV docs" \
+  "rg --glob='*.md' $Q_ENV docs" "rg 'a\$|env |b' docs" "rg 'a\.|env |b' docs" "rg $Q_ENV docs/*.md"
+deny_text 'rg text' 'rg a docs; env' 'rg a docs | env' 'rg "$(env)" docs'
+for c in '--pre x' '--pre=x' '--hostname-bin x' '--hostname-bin=x' "'--pre' x" '"--pre=x"' '\--pre x' "--p''re x"; do deny_text 'rg text' "rg $c $Q_ENV docs"; done
+NL=$'\\\n'
+deny_text 'rg text' "rg \"--p${NL}re\" x $Q_ENV docs" "rg \"${NL}\$X\" $Q_ENV docs" "rg \"${NL}\"{--pre,x} y $Q_ENV docs" \
+  "rg x >|cat --pre y $Q_ENV" "rg x >&---pre y $Q_ENV" "rg x 2>| head --pre=y $Q_ENV" "rg . "$'\004'" --pre x "$'\004'" $Q_ENV docs"
+deny_text 'rg text' "rg $Q_ENV \"\$DIR\"" "rg $Q_ENV \$DIR" "rg *.md $Q_ENV" "rg ?x $Q_ENV" "rg [a]x $Q_ENV" "rg {--pre,x} $Q_ENV" "rg --pr* x $Q_ENV" \
+  "rg --pr\"\$x\" x $Q_ENV" "rg -{-pre=x,i} $Q_ENV" "rg ''{--pre,x} y $Q_ENV" "rg ''\"\$x\" $Q_ENV docs" "rg -\"\$x\" $Q_ENV docs" \
+  "/usr/bin/rg $Q_ENV docs" "RIPGREP_CONFIG_PATH=x rg $Q_ENV docs" "rg \$$Q_ENV docs" 'rg $"a|env |b" docs' "rg a\\ b $Q_ENV docs"
 deny_text 'later head' 'find . -exec grep x {} + -exec cat .env {} +' 'grep x cat .env' 'sudo nice env' 'nice -exec env env' 'env A=1 env' 'sort -o cat -exec cat .env'
 allow_text 'later head' 'env A=1 nice ls'
 
@@ -337,6 +349,11 @@ for c in 'grep -E "foo|$bar" file.txt' 'grep -E "^(FAIL|NOTE)$" out.txt' "grep -
   "git log --grep='fix|merge' --oneline" "git diff -G'a(rebase)'" "gh api u --jq '.a | \"-X POST\"'"; do
   check "B6 quoted text, allow analysis thread Bash: $c" allowed "$(who a-1 Bash command "$c")"
 done
+c="rg -n 'case|\$x' scripts/"
+check "B6 rg text, allow analysis thread Bash: $c" allowed "$(who a-1 Bash command "$c")"
+for c in "rg 'a|b' docs; git push" 'rg a f | xargs git push' "rg 'x|gh pr merge' docs/" "rg --pre x 'case|\$x' scripts/"; do
+  check "B6 rg text, deny analysis thread Bash: $c" denied "$(who a-1 Bash command "$c")" B6
+done
 check 'B6 quoted heredoc, allow analysis thread Bash: a document naming git push' allowed "$(who a-1 Bash command "cat > notes.md $HD"$'\n`x` first\nthen git push\nX')"
 check 'B6 quoted heredoc, deny analysis thread Bash: git push piped to bash' denied "$(who a-1 Bash command "cat $HD | bash"$'\ngit push\nX')" B6
 check 'B6 quoted heredoc, deny analysis thread Bash: a document naming git push, then git status' denied "$(who a-1 Bash command "cat > notes.md $HD"$'\nthen git push\nX\ngit status')" B6
@@ -450,6 +467,10 @@ check 'long line, deny analysis thread Bash: grep with 41,000 quoted characters 
 within() { SECONDS=0; "$@" && [ "$SECONDS" -lt 10 ]; }
 long_deny() { check "long command, deny Bash: $1" within denied "$(long "$2" "$3" "$4" "${5-}")" B7; }
 long_allow() { check "long command, allow Bash: $1" within allowed "$(long "$2" "$3" "$4" "${5-}")"; }
+long_allow 'rg with a quoted pattern of 39,000 characters' "rg '" x 39000 "' docs"
+long_allow 'rg with 20,000 file names' 'rg a' ' f.md' 20000
+long_allow 'rg with 600 -e patterns' 'rg' " -e 'a|env |b'" 600 ' docs'
+long_allow 'rg with 30,000 dashes in one word' 'rg ' - 30000 ' docs'
 long_deny 'echo with 300,000 redirection signs' 'echo ' '>' 300000
 for c in ';' '(' ')' '`' '|' '&'; do long_deny "echo with 300,000 $c" 'echo ' "$c" 300000; done
 long_deny '75,001 separators' 'echo ' ';' 75001
