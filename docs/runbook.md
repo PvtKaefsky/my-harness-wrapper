@@ -1115,8 +1115,9 @@ open.
    on it and push access from the connected GitHub account.
 2. In **Project settings > General**, set **Coordinator** to Sonnet, and
    **Threads** to Sonnet at effort `high`. The Projects page names no effort
-   setting for the coordinator: ask for `medium` in the project conversation.
-   The coordinator asks for each thread at the alias and effort of its role's
+   setting for the coordinator. Its conversation runs at `low` at most, by the
+   app's answer of 2026-12-31 in one Project, and nothing is left to set for
+   it. The coordinator asks for each thread at the alias and effort of its role's
    row in `config/project-instructions.md`, `fable` at `medium` for the
    combinator thread. It asks again by the full id where the thread tool
    refuses the alias, and stops where the tool accepts no model of that family
