@@ -6,7 +6,7 @@
 
 | Решение | Pull request | Дата | Статус | О чём |
 | --- | --- | --- | --- | --- |
-| [ADR-MHW-493](ADR-MHW-493-fallback-push-rg-effort/ADR-MHW-493-fallback-push-rg-effort.md) | [#493](https://github.com/PvtKaefsky/my-harness-wrapper/pull/493) | 2026-12-31 | На рассмотрении | Отправка из запасного потока без вопроса, поиск `rg` как текст, усилие `low` у координатора и согласие на Fable |
+| [ADR-MHW-493](ADR-MHW-493-fallback-push-rg-effort/ADR-MHW-493-fallback-push-rg-effort.md) | [#493](https://github.com/PvtKaefsky/my-harness-wrapper/pull/493) | 2026-12-31 | Принято | Отправка из запасного потока без вопроса, поиск `rg` как текст, усилие `low` у координатора и согласие на Fable |
 | [ADR-MHW-481](ADR-MHW-481-tested-role-models/ADR-MHW-481-tested-role-models.md) | [#481](https://github.com/PvtKaefsky/my-harness-wrapper/pull/481) | 2026-12-31 | Принято | Модели ролей по результатам сравнения и запасной поток |
 | [ADR-MHW-455](ADR-MHW-455-claude-science-rule/ADR-MHW-455-claude-science-rule.md) | [#455](https://github.com/PvtKaefsky/my-harness-wrapper/pull/455) | 2026-12-24 | Принято | Правило о Claude Science и задания GPU в потоках проекта, исправления governance guard |
 | [ADR-MHW-450](ADR-MHW-450-read-text-data/ADR-MHW-450-read-text-data.md) | [#450](https://github.com/PvtKaefsky/my-harness-wrapper/pull/450) | 2026-12-23 | Принято | Просьбы в прочитанном тексте и передача установки развёрнутому установщику |
