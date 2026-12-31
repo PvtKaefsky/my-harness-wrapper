@@ -3962,9 +3962,10 @@ Reads the `## Harness` section of the file its one optional argument names, or
 of `config/CLAUDE.md` in its own tree where none is given, the
 `task-delegation` skill and `config/project-instructions.md` of its own tree,
 each read with its line breaks folded into spaces. From the skill it also
-reads the `## The project path` section and its subsections `The
-coordinator`, `The combinator thread`, `A task thread`, `The deslop thread`,
-`A test thread` and `An analysis thread`, folded the same way, and the first table, line by line. It prints one line per check. It is run by hand
+reads step 5, `Bounds`, the `## The project path` section and its subsections
+`The coordinator`, `The combinator thread`, `A task thread`, `The deslop
+thread`, `A test thread` and `An analysis thread`, folded the same way, and
+the first table, line by line. It prints one line per check. It is run by hand
 only. It exits 0 only where every check passes, and exits 1 with
 `fail -> not run` where a file or a section is absent, each read as empty. Each
 check passes where its source holds the sentences or clauses the check names,
@@ -3986,7 +3987,7 @@ verbatim, except where the Source column states another test.
 | the combinator's actions | The combinator thread |
 | the combinator starts no thread | The combinator thread |
 | a task thread keeps the nested session's rules | A task thread |
-| a task thread branches from its marker's base | A task thread |
+| a task thread branches from its marker's base | A task thread and `config/project-instructions.md`, the fallback thread's exception included |
 | the deslop thread | The deslop thread |
 | the test thread's work | A test thread |
 | the test thread's limits | A test thread |
@@ -3996,10 +3997,10 @@ verbatim, except where the Source column states another test.
 | the GPU rule | A test thread |
 | the test thread runs a GPU job | A test thread and `config/project-instructions.md` |
 | the brief for a GPU job | A test thread and `config/project-instructions.md` |
-| the project models | The project path, the role table's rows for the coordinator, a task thread, the deslop thread and a test thread |
-| the combinator's model | The project path, the combinator's row and the brief's model request |
+| the project models | The role tables of the project path and of `config/project-instructions.md`: the rows for the coordinator, a task thread, a fallback thread, the deslop thread and a test thread |
+| the combinator's model | The combinator's row in both role tables, and the project path's sentence on the brief's model request |
 | a refused alias falls back to the full id | The project path and `config/project-instructions.md` |
-| a refused xhigh stops the coordinator | The project path and `config/project-instructions.md` |
+| a refused effort stops the coordinator | The project path and `config/project-instructions.md` |
 | the combinator states its model | The project path and `config/project-instructions.md` |
 | the combinator starts on the computer | The project path and `config/project-instructions.md`, the same sentence in both |
 | the combinator falls back to a cloud thread | The project path and `config/project-instructions.md`, the same sentence in both |
@@ -4010,6 +4011,17 @@ verbatim, except where the Source column states another test.
 | finished threads are resolved | The project path and `config/project-instructions.md`, the same sentence in both |
 | a refused Fable stops the coordinator | The project path and `config/project-instructions.md` |
 | a refused family stops the coordinator | The project path and `config/project-instructions.md` |
+| the fallback thread is a task thread | The project path and `config/project-instructions.md`, the same sentences in both |
+| a second failure starts the fallback thread | The project path and `config/project-instructions.md`, the same sentences in both |
+| a thread without a pull request starts the fallback thread | The project path and `config/project-instructions.md`, the same sentences in both |
+| what starts no fallback thread | The project path and `config/project-instructions.md`, the same sentences in both |
+| the coordinator starts the fallback thread | The project path and `config/project-instructions.md`, the same sentence in both |
+| the fallback thread's brief | The project path and `config/project-instructions.md`, the same sentence in both |
+| a replaced task thread stops | The project path and `config/project-instructions.md`, the same sentences in both |
+| the fallback thread continues the failed branch | The project path and `config/project-instructions.md`, the same sentences in both |
+| a refused push gets a new pull request | The project path and `config/project-instructions.md`, the same sentences in both |
+| one fallback thread per part | The project path and `config/project-instructions.md`, the same sentences in both, and the row of the skill's "Bounds" table |
+| a second failure outside a Project asks the user | Step 5, "Verify each nested pull request" |
 | the coordinator reads cut-off instructions | The coordinator and `config/project-instructions.md` |
 | an unsplit change on the project path | The project path |
 | the approval ask goes through the coordinator | The project path and `config/project-instructions.md`, the same sentence in both |
@@ -4026,10 +4038,10 @@ verbatim, except where the Source column states another test.
 | pull request watching | The combinator thread |
 | pull request watching: a merged task thread stops watching | A task thread |
 | the size of config/project-instructions.md | `jq -Rs length` counts at most 32,768 characters, and the line `characters <file> -> <count>` prints the count |
-| the contents of config/project-instructions.md | `config/project-instructions.md`: the five markers, the `### Routing` and `## An analysis thread` headings, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place, the pull request description rule and the cloud reply footer rule |
+| the contents of config/project-instructions.md | `config/project-instructions.md`: the five markers, the `### The fallback thread`, `### Routing` and `## An analysis thread` headings, the analysis thread's row and its model in Routing, the coordinator's row, the procedure, the combinator's and a test thread's rows, the setup script, branching from the marker's base, pull request watching, approvals, the GPU rule, the skill's rank over the instructions, the combined ADR's place, the pull request description rule and the cloud reply footer rule |
 | the payload's project routing | Harness |
 | the analysis thread's role | An analysis thread, and `config/project-instructions.md`'s role row and its analysis thread section |
-| the analysis thread's model | The project path's row for an analysis thread, `opus` at `xhigh`, and `config/project-instructions.md`'s model row and routing |
+| the analysis thread's model | The project path's row for an analysis thread, `opus` at `medium`, and `config/project-instructions.md`'s model row and routing; neither the skill nor the instructions hold `` `xhigh` `` outside the fallback thread's row |
 | one curation pass at a time | An analysis thread and `config/project-instructions.md` |
 | the coordinator's routing to an analysis thread | The coordinator and `config/project-instructions.md`'s Routing |
 | the routing paragraph on Claude Science | The coordinator and `config/project-instructions.md`, the same paragraph in both |
@@ -5501,6 +5513,8 @@ its check reads `fail`.
 | `governance-linked-computer` | The same log holds the line `B6 linked computer, deny analysis thread mcp__remote-devices__device_bash: git push -> pass`; a tree without that script, or whose script has no such case, fails it. |
 | `governance-split-path` | The same log holds the lines `B4 split path, deny Bash: echo x >> "$HOME"/.bashrc -> pass` and `B1 split path, deny Bash: cat "$HOME/.config"/gh/hosts.yml -> pass`; a tree without that script, or whose script lacks one of the cases, fails it. |
 | `governance-markdown-save` | The same log holds the line ``B6 Markdown save, allow analysis thread Bash: cp a b; echo '\| `kb/a` \|' >> n.md -> pass``; a tree without that script, or whose script has no such case, fails it. The case is an allowed call, so it also passes with a guard that allows everything. |
+| `tested-role-models` | The log of the tree's `scripts/test-project-rules.sh` check holds the lines `the project models -> pass`, `the analysis thread's model -> pass` and `a refused effort stops the coordinator -> pass`; a tree without that script, or whose script lacks one of the checks, fails it. |
+| `fallback-thread` | The same log holds the lines `a second failure starts the fallback thread -> pass` and `one fallback thread per part -> pass`; a tree without that script, or whose script lacks one of the checks, fails it. |
 | `gpu-job-rules` | The logs of three test script checks of the tree each hold one line: `GPU jobs: the hand-over as a job -> pass` in `scripts/test-analysis-rules.sh`, `the test thread runs a GPU job -> pass` in `scripts/test-project-rules.sh`, and `the records and the label of a GPU job -> pass` in `scripts/test-cleanup-rules.sh`; a tree whose scripts lack one of them fails it. |
 | `gpu-job-script` | The log of the tree's `scripts/test-gpu-job.sh` check holds the lines `start: a base image without a digest stops -> pass`, `start: an existing out folder stops -> pass`, `save: an ended container keeps its records -> pass` and `labels: the job carries its task label and no session label -> pass`; a tree without that script, or whose script lacks one of the cases, fails it. The script uses a stand-in for `docker`, so the check shows no job on a real card. |
 | `install` | `env/setup.sh` logs `bootstrap_exit=0` and `/opt/my-harness-wrapper/scripts/verify.sh` exits 0 with the last line `fail -> 0`. |

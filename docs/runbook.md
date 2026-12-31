@@ -1113,11 +1113,14 @@ open.
    the work needs under **Context**, or later in **Project settings >
    Environment**. Each is on github.com, with the Claude GitHub App installed
    on it and push access from the connected GitHub account.
-2. In **Project settings > General**, set **Coordinator** to Opus, and
-   **Threads** to Opus at effort `medium`. The coordinator asks for `fable` at
-   `medium` in the combinator thread's brief, asks again by the full Fable id
-   where the thread tool refuses the alias, and stops where it accepts no
-   Fable model.
+2. In **Project settings > General**, set **Coordinator** to Sonnet, and
+   **Threads** to Sonnet at effort `high`. The Projects page names no effort
+   setting for the coordinator: ask for `medium` in the project conversation.
+   The coordinator asks for each thread at the alias and effort of its role's
+   row in `config/project-instructions.md`, `fable` at `medium` for the
+   combinator thread. It asks again by the full id where the thread tool
+   refuses the alias, and stops where the tool accepts no model of that family
+   or refuses the effort.
 3. Paste the whole of `config/project-instructions.md`, read from `main`, into
    **Project settings > General > Project instructions**, before the project
    conversation's first message. In the live trial, instructions set after it
@@ -1134,9 +1137,7 @@ open.
    saves project memory, and the knowledge store has no index. Upload
    `project-instruction.md`, your Cowork instruction, to the Project's
    **Context** tab, where cloud threads read it at
-   `/mnt/project-files/project-instruction.md`. The coordinator asks for an
-   analysis thread at effort `xhigh`, and stops where the thread tool refuses
-   it.
+   `/mnt/project-files/project-instruction.md`.
 5. On the PC, in the desktop app, set the Remote Control dropdown to
    **Continue and start new sessions** or **Only start new sessions**, add to
    the app's **Folders** list the folder of every repository the Project
@@ -1181,6 +1182,17 @@ open.
    passes your message on to the combinator. Release a held change in your own
    words in the combinator thread. A permission prompt waits inside its own
    thread, and a message to the coordinator does not answer it.
+
+A part that fails its verification twice, or whose thread stops without a pull
+request, goes to one fallback thread before you are asked. The rules are in
+`config/project-instructions.md`, "The fallback thread".
+
+No live trial has run task threads on Sonnet. In the first changes, read the
+first Russian ADR from such a thread closely, and count the parts that pass
+their verification on the first try. Where fewer than 8 of the first 10 do, set
+task threads back to `opus` at `medium`, as a change to the harness.
+`docs/environment.md`, "The test of the role models", holds the test behind the
+models and what it does not show.
 
 ### Trying a branch before it merges
 

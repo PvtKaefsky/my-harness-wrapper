@@ -9,8 +9,8 @@
     "CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS": "1",
     "HARNESS_ORCHESTRATOR_MODEL": "claude-fable-5-2",
     "HARNESS_ORCHESTRATOR_EFFORT": "medium",
-    "HARNESS_NESTED_MODEL": "claude-opus-5-5",
-    "HARNESS_NESTED_EFFORT": "medium"
+    "HARNESS_NESTED_MODEL": "claude-sonnet-5-6",
+    "HARNESS_NESTED_EFFORT": "high"
   },
   "pluginConfigs": {
     "ponytail@ponytail": {
